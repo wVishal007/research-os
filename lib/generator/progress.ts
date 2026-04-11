@@ -1,8 +1,15 @@
 import { StringOutputParser } from "@langchain/core/output_parsers";
 import { ChatPromptTemplate } from "@langchain/core/prompts";
-import { createMistralModel } from "../model";
+import { createFastModel } from "../model";
 
-const model = createMistralModel("mistral-large-latest", 0.7);
+let model: ReturnType<typeof createFastModel> | null = null;
+
+function getModel() {
+  if (!model) {
+    model = createFastModel(0.7);
+  }
+  return model;
+}
 
 const progressPrompt =
   ChatPromptTemplate.fromTemplate(`You are an expert project manager and academic writer. Generate progress reports for a dissertation project based on the research.
@@ -131,7 +138,8 @@ export async function generateProgressReports(
   query: string,
 ): Promise<ProgressReports> {
   try {
-    const chain = progressPrompt.pipe(model).pipe(new StringOutputParser());
+    const chatModel = getModel();
+    const chain = progressPrompt.pipe(chatModel).pipe(new StringOutputParser());
     const result = await chain.invoke({ reportContent, query });
 
     return parseProgressReports(result);

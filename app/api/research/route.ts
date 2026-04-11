@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
 import { runResearchFlow } from "@/lib/langgraph/flow";
-import { generateDissertation } from "@/lib/generator/dissertation";
 import { generateSynopsis } from "@/lib/generator/synopsis";
 import { generateProgressReports } from "@/lib/generator/progress";
 import { saveResearchResult } from "@/lib/db/mongodb";
@@ -155,8 +154,7 @@ export async function POST(
       researchResult.state.reportResult?.markdown ||
       JSON.stringify(researchResult.state.synthesisResult);
 
-    const [dissertation, synopsis, progressReports] = await Promise.all([
-      generateDissertation(reportContent, body.query),
+    const [synopsis, progressReports] = await Promise.all([
       generateSynopsis(reportContent, body.query),
       generateProgressReports(reportContent, body.query),
     ]);
@@ -204,7 +202,7 @@ export async function POST(
             markdown: researchResult.state.reportResult.markdown,
           }
         : null,
-      dissertation: dissertation || null,
+      dissertation: null,
       synopsis: synopsis || null,
       progressReports: progressReports || null,
       confidenceScore: researchResult.state.confidenceScore,

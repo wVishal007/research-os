@@ -58,6 +58,7 @@ import {
 } from "@/components/ui/select";
 import AgentGraph from "@/components/AgentGraph";
 import AnalyticsCharts from "@/components/AnalyticsCharts";
+import ResearchProgress from "@/components/ResearchProgress";
 
 type ResearchDepth = "basic" | "medium" | "deep";
 type AgentStatus =
@@ -206,6 +207,8 @@ export default function Home() {
     Array<{ id: string; query: string; title: string; createdAt: string }>
   >([]);
   const [validationError, setValidationError] = useState<string | null>(null);
+  const [sourcesCount, setSourcesCount] = useState(0);
+  const [liveGraphData, setLiveGraphData] = useState<{ nodes: GraphNode[]; edges: GraphEdge[] }>({ nodes: [], edges: [] });
 
   const activeResult: ResearchResult | null = displayedResult || result;
 
@@ -223,58 +226,85 @@ export default function Home() {
     setIsLoading(true);
     setError(null);
     setResult(null);
+    setDisplayedResult(null);
     setCurrentStatus("planning");
     setProgress(5);
+    setSourcesCount(0);
+    setLiveGraphData({ nodes: [], edges: [] });
 
     try {
-      const response = await fetch("/api/research", {
+      const response = await fetch("/api/research/stream", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ query, depth }),
       });
 
-      const data = await response.json();
-
-      if (!data.success) {
-        setError(data.error || "Research failed");
-        setCurrentStatus("error");
-        return;
+      if (!response.ok) {
+        throw new Error("Request failed");
       }
 
-      setResult(data);
-      setCurrentStatus("complete");
-      setProgress(95);
+      const reader = response.body?.getReader();
+      if (!reader) {
+        throw new Error("No response body");
+      }
 
-      setIsLoading(false);
-      setIsTyping(true);
-      setDisplayedResult(null);
-      setTypingProgress(0);
+      const decoder = new TextDecoder();
+      let buffer = "";
 
-      const totalFields = 7;
-      let currentField = 0;
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
 
-      const typingInterval = setInterval(() => {
-        currentField++;
-        setTypingProgress(Math.round((currentField / totalFields) * 100));
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split("\n");
+        buffer = lines.pop() || "";
 
-        const partialData: Partial<ResearchResult> = {};
-        if (currentField >= 1)
-          partialData.confidenceScore = data.confidenceScore;
-        if (currentField >= 2) partialData.executionTime = data.executionTime;
-        if (currentField >= 3) partialData.sources = data.sources;
-        if (currentField >= 4) partialData.graphData = data.graphData;
-        if (currentField >= 5) partialData.report = data.report;
-        if (currentField >= 6) partialData.dissertation = data.dissertation;
-        if (currentField >= 7) {
-          partialData.synopsis = data.synopsis;
-          partialData.progressReports = data.progressReports;
-          clearInterval(typingInterval);
-          setIsTyping(false);
-          setProgress(100);
-          setDisplayedResult(data);
+        for (const line of lines) {
+          if (line.startsWith("data: ")) {
+            try {
+              const event = JSON.parse(line.slice(6));
+              
+              switch (event.type) {
+                case "stage":
+                  const stageData = event.data as { status: string; message: string };
+                  setCurrentStatus(stageData.status as AgentStatus);
+                  break;
+                case "progress":
+                  const progressData = event.data as { progress: number };
+                  setProgress(progressData.progress);
+                  break;
+                case "sources":
+                  const sourcesData = event.data as { count: number };
+                  setSourcesCount(sourcesData.count);
+                  break;
+                case "graph":
+                  setLiveGraphData(event.data as { nodes: GraphNode[]; edges: GraphEdge[] });
+                  break;
+                case "complete":
+                  const completeData = event.data;
+                  if (completeData.success) {
+                    setResult(completeData);
+                    setCurrentStatus("complete");
+                    setProgress(100);
+                    setDisplayedResult(completeData);
+                  } else {
+                    setError(completeData.error || "Research failed");
+                    setCurrentStatus("error");
+                  }
+                  setIsLoading(false);
+                  break;
+                case "error":
+                  setError(event.data.message);
+                  setCurrentStatus("error");
+                  setIsLoading(false);
+                  break;
+              }
+            } catch (e) {
+              console.error("Failed to parse event:", e);
+            }
+          }
         }
-        setDisplayedResult(partialData as ResearchResult);
-      }, 800);
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : "An error occurred");
       setCurrentStatus("error");
@@ -282,35 +312,6 @@ export default function Home() {
       setIsLoading(false);
     }
   }, [query, depth]);
-
-  useEffect(() => {
-    if (!isLoading) return;
-
-    const statusSequence: AgentStatus[] = [
-      "planning",
-      "researching",
-      "fact_checking",
-      "analyzing_contradictions",
-      "reflecting",
-      "synthesizing",
-      "generating_report",
-    ];
-
-    let currentIndex = 0;
-    const interval = setInterval(() => {
-      if (currentIndex < statusSequence.length) {
-        setCurrentStatus(statusSequence[currentIndex]);
-        setProgress(
-          10 + Math.round((currentIndex / statusSequence.length) * 80),
-        );
-        currentIndex++;
-      } else {
-        clearInterval(interval);
-      }
-    }, 2000);
-
-    return () => clearInterval(interval);
-  }, [isLoading]);
 
   const loadSavedQueries = useCallback(async () => {
     try {
@@ -572,87 +573,16 @@ export default function Home() {
                       <CardHeader>
                         <CardTitle className="flex items-center gap-2">
                           <Brain className="w-5 h-5 text-violet-500 animate-pulse" />
-                          Agent Status
+                          Research Progress
                         </CardTitle>
                       </CardHeader>
-                      <CardContent className="space-y-4">
-                        <div className="space-y-2">
-                          <div className="flex justify-between text-sm">
-                            <span className="text-muted-foreground">
-                              Progress
-                            </span>
-                            <span className="font-medium">
-                              {Math.round(progress)}%
-                            </span>
-                          </div>
-                          <Progress value={progress} className="h-2" />
-                        </div>
-
-                        <div className="space-y-2">
-                          {statusSteps.map((step, index) => {
-                            const currentIndex = statusSteps.findIndex(
-                              (s) => s.key === currentStatus,
-                            );
-                            const isComplete = index < currentIndex;
-                            const isActive = step.key === currentStatus;
-
-                            return (
-                              <motion.div
-                                key={step.key}
-                                initial={{ opacity: 0, x: -20 }}
-                                animate={{ opacity: 1, x: 0 }}
-                                transition={{ delay: index * 0.1 }}
-                                className={`flex items-center gap-3 p-2 rounded-lg transition-colors ${
-                                  isActive
-                                    ? "bg-violet-500/10"
-                                    : isComplete
-                                      ? "bg-green-500/10"
-                                      : "bg-white/5"
-                                }`}
-                              >
-                                <div
-                                  className={`p-1.5 rounded-md ${
-                                    isActive
-                                      ? "bg-violet-500 text-white"
-                                      : isComplete
-                                        ? "bg-green-500 text-white"
-                                        : "bg-white/10 text-muted-foreground"
-                                  }`}
-                                >
-                                  {isComplete ? (
-                                    <CheckCircle2 className="w-4 h-4" />
-                                  ) : (
-                                    step.icon
-                                  )}
-                                </div>
-                                <span
-                                  className={`text-sm ${
-                                    isActive
-                                      ? "text-white font-medium"
-                                      : isComplete
-                                        ? "text-green-500"
-                                        : "text-muted-foreground"
-                                  }`}
-                                >
-                                  {step.label}
-                                </span>
-                                {isActive && (
-                                  <motion.div
-                                    className="ml-auto"
-                                    animate={{ rotate: 360 }}
-                                    transition={{
-                                      duration: 2,
-                                      repeat: Infinity,
-                                      ease: "linear",
-                                    }}
-                                  >
-                                    <Loader2 className="w-4 h-4 text-violet-500" />
-                                  </motion.div>
-                                )}
-                              </motion.div>
-                            );
-                          })}
-                        </div>
+                      <CardContent>
+                        <ResearchProgress
+                          status={currentStatus as any}
+                          progress={progress}
+                          sourcesCount={sourcesCount}
+                          error={error}
+                        />
                       </CardContent>
                     </Card>
                   </motion.div>
@@ -837,8 +767,8 @@ export default function Home() {
                       <CardContent>
                         <div className="h-[300px] bg-white/5 rounded-lg overflow-hidden">
                           <AgentGraph
-                            nodes={activeResult?.graphData?.nodes ?? []}
-                            edges={activeResult?.graphData?.edges ?? []}
+                            nodes={isLoading ? liveGraphData.nodes : activeResult?.graphData?.nodes ?? []}
+                            edges={isLoading ? liveGraphData.edges : activeResult?.graphData?.edges ?? []}
                           />
                         </div>
                       </CardContent>
@@ -1002,15 +932,50 @@ export default function Home() {
                       <TabsContent value="dissertation">
                         <Card className="glass-card border-white/5">
                           <CardHeader>
-                            <CardTitle>
-                              {activeResult.dissertation?.title ||
-                                "Academic Dissertation"}
-                            </CardTitle>
-                            <CardDescription>
-                              {activeResult.dissertation?.totalChapters || 6}{" "}
-                              Chapters | ~
-                              {activeResult.dissertation?.wordCount || 0} words
-                            </CardDescription>
+                            <div className="flex items-center justify-between">
+                              <div>
+                                <CardTitle>
+                                  {activeResult.dissertation?.title ||
+                                    "Academic Dissertation"}
+                                </CardTitle>
+                                <CardDescription>
+                                  {activeResult.dissertation?.totalChapters || 6}{" "}
+                                  Chapters | ~
+                                  {activeResult.dissertation?.wordCount || 0} words
+                                </CardDescription>
+                              </div>
+                              {!activeResult.dissertation && (
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  onClick={async () => {
+                                    if (!activeResult?.report?.markdown) return;
+                                    try {
+                                      const response = await fetch("/api/dissertation", {
+                                        method: "POST",
+                                        headers: { "Content-Type": "application/json" },
+                                        body: JSON.stringify({
+                                          reportContent: activeResult.report.markdown,
+                                          query,
+                                        }),
+                                      });
+                                      const data = await response.json();
+                                      if (data.success && data.dissertation) {
+                                        setResult({
+                                          ...activeResult,
+                                          dissertation: data.dissertation,
+                                        } as ResearchResult);
+                                      }
+                                    } catch (err) {
+                                      console.error("Failed to generate dissertation:", err);
+                                    }
+                                  }}
+                                >
+                                  <FileText className="w-4 h-4 mr-2" />
+                                  Generate
+                                </Button>
+                              )}
+                            </div>
                           </CardHeader>
                           <CardContent>
                             <Accordion

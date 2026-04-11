@@ -1,8 +1,15 @@
 import { StringOutputParser } from "@langchain/core/output_parsers";
 import { ChatPromptTemplate } from "@langchain/core/prompts";
-import { createMistralModel } from "../model";
+import { createFastModel } from "../model";
 
-const model = createMistralModel("mistral-large-latest", 0.5);
+let model: ReturnType<typeof createFastModel> | null = null;
+
+function getModel() {
+  if (!model) {
+    model = createFastModel(0.5);
+  }
+  return model;
+}
 
 const researcherPrompt =
   ChatPromptTemplate.fromTemplate(`You are an expert research agent specializing in comprehensive information gathering and multi-hop reasoning.
@@ -46,6 +53,7 @@ export async function researcherAgent(
   context: string = "",
 ): Promise<ResearchResult> {
   try {
+    const chatModel = getModel();
     const formattedPrompt = await researcherPrompt.format({
       query,
       subQuestions: subQuestions.join("; "),
@@ -53,7 +61,7 @@ export async function researcherAgent(
       context,
     });
 
-    const chain = model.pipe(new StringOutputParser());
+    const chain = chatModel.pipe(new StringOutputParser());
     const result = await chain.invoke(formattedPrompt);
 
     const findings = subQuestions.map((question, index) => {

@@ -3,9 +3,16 @@ import { ChatPromptTemplate } from "@langchain/core/prompts";
 import type { FactCheckResult } from "./factChecker";
 import type { ContradictionResult } from "./contradiction";
 import type { ReflectionResult } from "./reflection";
-import { createMistralModel } from "../model";
+import { createFastModel } from "../model";
 
-const model = createMistralModel("mistral-large-latest", 0.7);
+let model: ReturnType<typeof createFastModel> | null = null;
+
+function getModel() {
+  if (!model) {
+    model = createFastModel(0.7);
+  }
+  return model;
+}
 
 const synthesisPrompt =
   ChatPromptTemplate.fromTemplate(`You are an expert synthesis agent. Your role is to combine all research findings into a cohesive, well-structured output.
@@ -88,7 +95,8 @@ export async function synthesisAgent(
   reflectionResults: ReflectionResult,
 ): Promise<SynthesisResult> {
   try {
-    const chain = synthesisPrompt.pipe(model).pipe(new StringOutputParser());
+    const chatModel = getModel();
+    const chain = synthesisPrompt.pipe(chatModel).pipe(new StringOutputParser());
     const result = await chain.invoke({
       query,
       depth,

@@ -1,8 +1,15 @@
 import { StringOutputParser } from "@langchain/core/output_parsers";
 import { ChatPromptTemplate } from "@langchain/core/prompts";
-import { createMistralModel } from "../model";
+import { createFastModel } from "../model";
 
-const model = createMistralModel("mistral-large-latest", 0.7);
+let model: ReturnType<typeof createFastModel> | null = null;
+
+function getModel() {
+  if (!model) {
+    model = createFastModel(0.7);
+  }
+  return model;
+}
 
 const dissertationPrompt =
   ChatPromptTemplate.fromTemplate(`You are an expert academic writer specializing in dissertations. Generate a comprehensive academic dissertation based on the provided research.
@@ -79,7 +86,8 @@ export async function generateDissertation(
   query: string,
 ): Promise<Dissertation> {
   try {
-    const chain = dissertationPrompt.pipe(model).pipe(new StringOutputParser());
+    const chatModel = getModel();
+    const chain = dissertationPrompt.pipe(chatModel).pipe(new StringOutputParser());
     const result = await chain.invoke({ reportContent, query });
 
     return parseDissertation(result, query);

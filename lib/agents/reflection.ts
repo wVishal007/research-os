@@ -1,8 +1,15 @@
 import { StringOutputParser } from "@langchain/core/output_parsers";
 import { ChatPromptTemplate } from "@langchain/core/prompts";
-import { createMistralModel } from "../model";
+import { createFastModel } from "../model";
 
-const model = createMistralModel("mistral-large-latest", 0.6);
+let model: ReturnType<typeof createFastModel> | null = null;
+
+function getModel() {
+  if (!model) {
+    model = createFastModel(0.6);
+  }
+  return model;
+}
 
 const reflectionPrompt =
   ChatPromptTemplate.fromTemplate(`You are an expert reflection and improvement agent. Your role is to critically analyze research content and improve its clarity, completeness, and depth.
@@ -53,7 +60,8 @@ export async function reflectionAgent(
   depth: string,
 ): Promise<ReflectionResult> {
   try {
-    const chain = reflectionPrompt.pipe(model).pipe(new StringOutputParser());
+    const chatModel = getModel();
+    const chain = reflectionPrompt.pipe(chatModel).pipe(new StringOutputParser());
     const result = await chain.invoke({
       researchContent,
       factCheckResults,

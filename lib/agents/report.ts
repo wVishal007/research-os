@@ -1,8 +1,15 @@
 import { StringOutputParser } from "@langchain/core/output_parsers";
 import { ChatPromptTemplate } from "@langchain/core/prompts";
-import { createMistralModel } from "../model";
+import { createFastModel } from "../model";
 
-const model = createMistralModel("mistral-large-latest", 0.6);
+let model: ReturnType<typeof createFastModel> | null = null;
+
+function getModel() {
+  if (!model) {
+    model = createFastModel(0.6);
+  }
+  return model;
+}
 
 const reportPrompt =
   ChatPromptTemplate.fromTemplate(`You are an expert report generation agent. Transform synthesized research into a polished, professional report.
@@ -75,7 +82,8 @@ export async function reportAgent(
   },
 ): Promise<ReportResult> {
   try {
-    const chain = reportPrompt.pipe(model).pipe(new StringOutputParser());
+    const chatModel = getModel();
+    const chain = reportPrompt.pipe(chatModel).pipe(new StringOutputParser());
     const result = await chain.invoke({
       query,
       depth,

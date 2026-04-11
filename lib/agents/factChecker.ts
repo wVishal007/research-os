@@ -1,8 +1,15 @@
 import { StringOutputParser } from "@langchain/core/output_parsers";
 import { ChatPromptTemplate } from "@langchain/core/prompts";
-import { createMistralModel } from "../model";
+import { createFastModel } from "../model";
 
-const model = createMistralModel("mistral-large-latest", 0.3);
+let model: ReturnType<typeof createFastModel> | null = null;
+
+function getModel() {
+  if (!model) {
+    model = createFastModel(0.3);
+  }
+  return model;
+}
 
 const factCheckPrompt =
   ChatPromptTemplate.fromTemplate(`You are an expert fact-checker and claim validator. Your role is to rigorously validate information against reliable sources.
@@ -48,7 +55,8 @@ export async function factCheckerAgent(
   query: string,
 ): Promise<FactCheckResult> {
   try {
-    const chain = factCheckPrompt.pipe(model).pipe(new StringOutputParser());
+    const chatModel = getModel();
+    const chain = factCheckPrompt.pipe(chatModel).pipe(new StringOutputParser());
     const result = await chain.invoke({ researchContent, query });
 
     try {

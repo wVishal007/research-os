@@ -1,8 +1,15 @@
 import { StringOutputParser } from "@langchain/core/output_parsers";
 import { ChatPromptTemplate } from "@langchain/core/prompts";
-import { createMistralModel } from "../model";
+import { createFastModel } from "../model";
 
-const model = createMistralModel("mistral-large-latest", 0.7);
+let model: ReturnType<typeof createFastModel> | null = null;
+
+function getModel() {
+  if (!model) {
+    model = createFastModel(0.7);
+  }
+  return model;
+}
 
 const synopsisPrompt =
   ChatPromptTemplate.fromTemplate(`You are an expert academic writer. Generate a concise academic synopsis based on the provided research.
@@ -55,7 +62,8 @@ export async function generateSynopsis(
   query: string,
 ): Promise<Synopsis> {
   try {
-    const chain = synopsisPrompt.pipe(model).pipe(new StringOutputParser());
+    const chatModel = getModel();
+    const chain = synopsisPrompt.pipe(chatModel).pipe(new StringOutputParser());
     const result = await chain.invoke({ reportContent, query });
 
     return parseSynopsis(result, query);
