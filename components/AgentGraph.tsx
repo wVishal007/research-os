@@ -1,0 +1,169 @@
+"use client";
+
+import { useCallback, useMemo } from "react";
+import ReactFlow, {
+  Node,
+  Edge,
+  Controls,
+  Background,
+  useNodesState,
+  useEdgesState,
+  MarkerType,
+  Handle,
+  Position,
+} from "reactflow";
+import "reactflow/dist/style.css";
+
+interface GraphNode {
+  id: string;
+  label: string;
+  status: "pending" | "active" | "complete" | "error";
+  duration?: number;
+}
+
+interface GraphEdge {
+  source: string;
+  target: string;
+}
+
+interface AgentGraphProps {
+  nodes: GraphNode[];
+  edges: GraphEdge[];
+}
+
+const nodeColors = {
+  pending: {
+    bg: "bg-slate-500/20",
+    border: "border-slate-500/50",
+    text: "text-slate-400",
+  },
+  active: {
+    bg: "bg-violet-500/20",
+    border: "border-violet-500",
+    text: "text-violet-400",
+  },
+  complete: {
+    bg: "bg-green-500/20",
+    border: "border-green-500",
+    text: "text-green-400",
+  },
+  error: {
+    bg: "bg-red-500/20",
+    border: "border-red-500",
+    text: "text-red-400",
+  },
+};
+
+function CustomNode({
+  data,
+}: {
+  data: { label: string; status: string; duration?: number };
+}) {
+  const colors =
+    nodeColors[data.status as keyof typeof nodeColors] || nodeColors.pending;
+
+  return (
+    <div
+      className={`px-4 py-3 rounded-xl border-2 ${colors.bg} ${colors.border} transition-all duration-300`}
+    >
+      <Handle
+        type="target"
+        position={Position.Left}
+        className="!bg-white/50 !w-2 !h-2"
+      />
+      <div className="flex items-center gap-2">
+        <div
+          className={`w-2 h-2 rounded-full ${data.status === "active" ? "bg-violet-500 animate-pulse" : data.status === "complete" ? "bg-green-500" : data.status === "error" ? "bg-red-500" : "bg-slate-500"}`}
+        />
+        <span className={`font-medium ${colors.text}`}>{data.label}</span>
+      </div>
+      {data.duration && (
+        <div className="text-xs text-muted-foreground mt-1">
+          {(data.duration / 1000).toFixed(1)}s
+        </div>
+      )}
+      <Handle
+        type="source"
+        position={Position.Right}
+        className="!bg-white/50 !w-2 !h-2"
+      />
+    </div>
+  );
+}
+
+const nodeTypes = {
+  custom: CustomNode,
+};
+
+export default function AgentGraph({ nodes, edges }: AgentGraphProps) {
+  const safeNodes = useMemo(() => nodes || [], [nodes]);
+  const safeEdges = useMemo(() => edges || [], [edges]);
+
+  const initialNodes = useMemo(() => {
+    if (safeNodes.length === 0) {
+      return [
+        {
+          id: "placeholder",
+          type: "custom",
+          position: { x: 250, y: 100 },
+          data: {
+            label: "No data",
+            status: "pending" as const,
+            duration: undefined,
+          },
+        },
+      ];
+    }
+    return safeNodes.map((node, index) => ({
+      id: node.id,
+      type: "custom",
+      position: {
+        x: 150 + (index % 4) * 200,
+        y: 50 + Math.floor(index / 4) * 100,
+      },
+      data: {
+        label: node.label || "Unknown",
+        status: node.status || "pending",
+        duration: node.duration,
+      },
+    }));
+  }, [safeNodes]);
+
+  const initialEdges = useMemo(() => {
+    if (safeEdges.length === 0) return [];
+    return safeEdges.map((edge, index) => ({
+      id: `edge-${index}`,
+      source: edge.source || "",
+      target: edge.target || "",
+      type: "smoothstep",
+      animated:
+        safeNodes.find((n) => n.id === edge.source)?.status === "active",
+      style: { stroke: "#8b5cf6", strokeWidth: 2 },
+      markerEnd: {
+        type: MarkerType.ArrowClosed,
+        color: "#8b5cf6",
+      },
+    }));
+  }, [safeEdges, safeNodes]);
+
+  const [flowNodes, setNodes, onNodesChange] = useNodesState(initialNodes);
+  const [flowEdges, setEdges, onEdgesChange] = useEdgesState(initialEdges);
+
+  return (
+    <div className="w-full h-full">
+      <ReactFlow
+        nodes={flowNodes}
+        edges={flowEdges}
+        onNodesChange={onNodesChange}
+        onEdgesChange={onEdgesChange}
+        nodeTypes={nodeTypes}
+        fitView
+        attributionPosition="bottom-left"
+        className="bg-slate-950/50"
+      >
+        <Background color="#334155" gap={20} />
+        <Controls className="!bg-slate-900 !border-slate-700 !shadow-xl [&>button]:!bg-slate-800 [&>button]:!border-slate-700 [&>button:hover]:!bg-slate-700" />
+      </ReactFlow>
+    </div>
+  );
+}

@@ -1,0 +1,90 @@
+# =========================
+# Node.js
+# =========================
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# =========================
+# Next.js
+# =========================
+.next/
+out/
+build/
+dist/
+
+# =========================
+# Environment variables
+# =========================
+.env
+.env.local
+.env.development
+.env.production
+.env.test
+
+# =========================
+# Logs
+# =========================
+logs/
+*.log
+
+# =========================
+# OS files
+# =========================
+.DS_Store
+Thumbs.db
+
+# =========================
+# IDE / Editor
+# =========================
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# =========================
+# Python (if using ML parts)
+# =========================
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.venv/
+venv/
+
+# =========================
+# Jupyter / ML
+# =========================
+.ipynb_checkpoints/
+
+# =========================
+# Database / local files
+# =========================
+*.sqlite
+*.db
+
+# =========================
+# Docker
+# =========================
+Dockerfile*
+.dockerignore
+docker-compose.yml
+
+# =========================
+# Coverage / testing
+# =========================
+coverage/
+.nyc_output/
+
+# =========================
+# Build artifacts
+# =========================
+*.tsbuildinfo
+
+# =========================
+# Misc
+# =========================
+*.pem
+*.key
