@@ -5,23 +5,34 @@ import { BaseChatModel } from '@langchain/core/language_models/chat_models';
 const DEFAULT_MODEL = 'mistral-small-latest';
 const LARGE_MODEL = 'mistral-large-latest';
 
+const modelCache: Map<string, BaseChatModel> = new Map();
+
 function createMistralModel(
   model: string = DEFAULT_MODEL,
   temperature: number = 0.7,
-) {
+): BaseChatModel {
+  const cacheKey = `${model}-${temperature}`;
+  
+  if (modelCache.has(cacheKey)) {
+    return modelCache.get(cacheKey)!;
+  }
+  
   const apiKey = getMistralApiKey();
   
   if (!apiKey) {
     console.warn('No MISTRAL_API_KEY found. AI responses may fail.');
   }
   
-  return new ChatMistralAI({
+  const instance = new ChatMistralAI({
     apiKey,
     modelName: model,
     temperature,
     maxRetries: 2,
     maxConcurrency: 5,
   });
+  
+  modelCache.set(cacheKey, instance);
+  return instance;
 }
 
 export function createFastModel(temperature: number = 0.5) {

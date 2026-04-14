@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { runResearchFlow, StreamEvent, ProgressCallback } from '@/lib/langgraph/flow';
 import { saveResearchResult, saveCachedResearch, getCachedResearch } from '@/lib/db/mongodb';
 import { isTestMode } from '@/lib/config';
+import { getServerSession } from 'next-auth';
+import { authOptions } from '@/lib/auth';
 
 interface ResearchRequest {
   query: string;
@@ -30,6 +32,8 @@ export async function POST(
       );
     }
 
+    const session = await getServerSession(authOptions) as { user?: { id?: string } } | null;
+    const userId = session?.user?.id || 'guest';
     const useCache = body.useCache !== false && !isTestMode();
 
     if (useCache) {
@@ -87,6 +91,7 @@ export async function POST(
 
           try {
             await saveResearchResult({
+              userId,
               id: Math.random().toString(36).substring(2, 15),
               query: body.query,
               depth,

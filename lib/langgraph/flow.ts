@@ -59,6 +59,28 @@ export interface AgentState {
   sourcesCount: number;
 }
 
+const initialState: AgentState = {
+  status: "idle",
+  progress: 0,
+  currentStep: "Initializing...",
+  query: "",
+  depth: "medium",
+  plannerOutput: null,
+  researchResult: null,
+  factCheckResult: null,
+  contradictionResult: null,
+  reflectionResult: null,
+  synthesisResult: null,
+  reportResult: null,
+  dissertationResult: null,
+  synopsisResult: null,
+  progressReports: null,
+  confidenceScore: 0,
+  error: null,
+  iterations: 0,
+  sourcesCount: 0,
+};
+
 export interface ResearchFlowResult {
   success: boolean;
   state: AgentState;
@@ -95,39 +117,6 @@ export interface StreamEvent {
 
 export type ProgressCallback = (event: StreamEvent) => void;
 
-const initialState: AgentState = {
-  status: "idle",
-  progress: 0,
-  currentStep: "Initializing...",
-  query: "",
-  depth: "medium",
-  plannerOutput: null,
-  researchResult: null,
-  factCheckResult: null,
-  contradictionResult: null,
-  reflectionResult: null,
-  synthesisResult: null,
-  reportResult: null,
-  dissertationResult: null,
-  synopsisResult: null,
-  progressReports: null,
-  confidenceScore: 0,
-  error: null,
-  iterations: 0,
-  sourcesCount: 0,
-};
-
-function getIterations(depth: string): number {
-  switch (depth) {
-    case "basic":
-      return 1;
-    case "deep":
-      return 3;
-    default:
-      return 2;
-  }
-}
-
 const STATUS_MESSAGES: Record<AgentStatus, string> = {
   idle: "Initializing...",
   planning: "🧠 Planning research strategy...",
@@ -161,6 +150,19 @@ function createGraphData(): AgentGraphData {
       { source: "synthesis", target: "report" },
     ],
   };
+}
+
+const nodeStatusCache = new Map<string, AgentGraphData["nodes"][0]["status"]>();
+
+function getIterations(depth: string): number {
+  switch (depth) {
+    case "basic":
+      return 1;
+    case "deep":
+      return 3;
+    default:
+      return 2;
+  }
 }
 
 export async function runResearchFlow(

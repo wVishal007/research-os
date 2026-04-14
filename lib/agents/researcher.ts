@@ -1,6 +1,7 @@
 import { StringOutputParser } from "@langchain/core/output_parsers";
 import { ChatPromptTemplate } from "@langchain/core/prompts";
 import { createFastModel } from "../model";
+import { searchWeb, SearchResult } from "../websearch";
 
 let model: ReturnType<typeof createFastModel> | null = null;
 
@@ -16,9 +17,10 @@ const researcherPrompt = ChatPromptTemplate.fromTemplate(
   "TOPIC: {query}. " +
   "DEPTH: {depth}. " +
   "Research Questions to Answer: {subQuestions}. " +
+  "WEB SEARCH RESULTS (use these for current information): {webResults}. " +
   "INSTRUCTIONS: " +
   "1. Write EXTENSIVE paragraphs (not bullet points) for EACH research question - minimum 500 words each. " +
-  "2. Include specific examples, statistics, case studies, and real-world applications. " +
+  "2. Include specific examples, statistics, case studies, and real-world applications from the web search results. " +
   "3. Reference specific organizations, studies, and experts. " +
   "4. Discuss both benefits AND concerns/risks. " +
   "5. Include diverse perspectives (positive, negative, neutral). " +
@@ -35,6 +37,7 @@ export interface ResearchResult {
   connections: string[];
   knowledgeGaps: string[];
   overallSummary: string;
+  webResults?: SearchResult[];
 }
 
 export async function researcherAgent(
@@ -44,21 +47,34 @@ export async function researcherAgent(
   context: string = "",
 ): Promise<ResearchResult> {
   try {
+    const searchResults = await searchWeb(query, 10);
+    const webResultsText = searchResults.results
+      .map(r => `Title: ${r.title}\nURL: ${r.url}\nContent: ${r.content.slice(0, 500)}`)
+      .join("\n\n");
+
+    const webSources = searchResults.results
+      .filter(r => r.url)
+      .map(r => r.url);
+
     const chatModel = getModel();
     
     const formattedPrompt = await researcherPrompt.format({
       query,
       subQuestions: subQuestions.join("\n- "),
       depth,
+      webResults: webResultsText || "No web results available",
     });
 
     const chain = chatModel.pipe(new StringOutputParser());
     const result = await chain.invoke(formattedPrompt);
 
+    const allSources = extractSources(result);
+    const uniqueSources = Array.from(new Set([...allSources, ...webSources])).slice(0, 20);
+
     const findings = subQuestions.map((question) => ({
       question,
       answer: result,
-      sources: extractSources(result),
+      sources: uniqueSources,
       confidence: calculateConfidence(result, depth),
     }));
 
@@ -67,6 +83,7 @@ export async function researcherAgent(
       connections: extractConnections(result),
       knowledgeGaps: extractGaps(result),
       overallSummary: generateSummary(result),
+      webResults: searchResults.results,
     };
   } catch (error) {
     console.error("Researcher agent error:", error);
@@ -80,6 +97,7 @@ export async function researcherAgent(
       connections: [],
       knowledgeGaps: ["Unable to complete research due to error"],
       overallSummary: "Research incomplete due to error",
+      webResults: [],
     };
   }
 }

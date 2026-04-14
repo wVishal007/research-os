@@ -7,11 +7,18 @@ const DB_NAME = config.dbName;
 let client: MongoClient | null = null;
 let db: Db | null = null;
 
+const connectionOptions = {
+  maxPoolSize: 10,
+  minPoolSize: 2,
+  socketTimeoutMS: 45000,
+  serverSelectionTimeoutMS: 5000,
+};
+
 export async function connectToDatabase(): Promise<Db> {
   if (db) return db;
 
   try {
-    client = new MongoClient(MONGODB_URI);
+    client = new MongoClient(MONGODB_URI, connectionOptions);
     await client.connect();
     db = client.db(DB_NAME);
     console.log('Connected to MongoDB');
@@ -21,6 +28,15 @@ export async function connectToDatabase(): Promise<Db> {
     throw error;
   }
 }
+
+async function getClient(): Promise<MongoClient> {
+  if (client) return client;
+  client = new MongoClient(MONGODB_URI, connectionOptions);
+  await client.connect();
+  return client;
+}
+
+export default getClient;
 
 export async function getCollection<T extends Document>(
   name: string,
@@ -36,6 +52,7 @@ export interface Document {
 }
 
 export interface ResearchDocument extends Document {
+  userId?: string;
   id: string;
   query: string;
   depth: string;
@@ -149,6 +166,7 @@ export interface ResearchDocument extends Document {
 }
 
 export interface SavedQuery extends Document {
+  userId?: string;
   id: string;
   query: string;
   title: string;
@@ -201,13 +219,16 @@ export async function getResearchResult(
 }
 
 export async function getRecentResearch(
+  userId?: string,
   limit: number = 10,
 ): Promise<ResearchDocument[]> {
   const collection = await getCollection<ResearchDocument>('research_results');
-  return collection.find({}).sort({ createdAt: -1 }).limit(limit).toArray();
+  const filter = userId ? { userId } : {};
+  return collection.find(filter).sort({ createdAt: -1 }).limit(limit).toArray();
 }
 
 export async function saveQuery(
+  userId: string,
   query: string,
   title: string,
   preview: string,
@@ -215,6 +236,7 @@ export async function saveQuery(
 ): Promise<string> {
   const collection = await getCollection<SavedQuery>('saved_queries');
   const document: Omit<SavedQuery, '_id'> = {
+    userId,
     id: Math.random().toString(36).substring(2, 15),
     query,
     title,
@@ -229,9 +251,10 @@ export async function saveQuery(
   return insertResult.insertedId.toString();
 }
 
-export async function getSavedQueries(): Promise<SavedQuery[]> {
+export async function getSavedQueries(userId?: string): Promise<SavedQuery[]> {
   const collection = await getCollection<SavedQuery>('saved_queries');
-  return collection.find({}).sort({ createdAt: -1 }).toArray();
+  const filter = userId ? { userId } : {};
+  return collection.find(filter).sort({ createdAt: -1 }).toArray();
 }
 
 export async function deleteSavedQuery(id: string): Promise<boolean> {

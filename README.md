@@ -19,12 +19,13 @@ A premium full-stack AI system that performs deep autonomous research using mult
 - **Synthesis Agent**: Combines all results
 - **Report Agent**: Generates structured output
 
-### Advanced RAG Pipeline
+### Authentication & User Management
 
-- Text chunking + embeddings
-- Store in vector store
-- Retrieve top-k documents
-- Multi-hop reasoning support
+- **NextAuth.js** with Google OAuth
+- Protected dashboard route
+- Per-user saved queries and history
+- Secure session management
+- Theme toggle (light/dark)
 
 ### Output Formats
 
@@ -40,11 +41,28 @@ A premium full-stack AI system that performs deep autonomous research using mult
 - Source distribution pie charts
 - Phase completion tracking
 
+### Web Search Integration
+
+- Live web search using Tavily API
+- Current information fetched during research
+- Sources automatically included in reports
+- Fallback to mock results in test mode
+
+### User Analytics Dashboard
+
+- Total research count
+- Average confidence scores
+- Average execution time
+- Depth distribution (Basic/Medium/Deep)
+- Activity by month (last 12 months)
+- Recent research list
+
 ## Tech Stack
 
 **Frontend:**
 
 - Next.js 14+ (App Router)
+- TypeScript
 - Tailwind CSS
 - Shadcn UI
 - Framer Motion
@@ -61,6 +79,12 @@ A premium full-stack AI system that performs deep autonomous research using mult
 **Database:**
 
 - MongoDB (optional)
+- NextAuth.js
+
+**Authentication:**
+
+- NextAuth.js
+- Google OAuth Provider
 
 ## Getting Started
 
@@ -68,6 +92,7 @@ A premium full-stack AI system that performs deep autonomous research using mult
 
 - Node.js 18+
 - Mistral AI API Key ([Get one here](https://console.mistral.ai/))
+- Google OAuth Credentials (for authentication)
 
 ### Installation
 
@@ -90,10 +115,28 @@ npm install
 cp .env.example .env.local
 ```
 
-4. Edit `.env.local` and add your Mistral API key:
+4. Edit `.env.local` and add your credentials:
 
 ```env
+# Mistral AI
 MISTRAL_API_KEY=your_api_key_here
+
+# Google OAuth (get from Google Cloud Console)
+GOOGLE_CLIENT_ID=your_client_id
+GOOGLE_CLIENT_SECRET=your_client_secret
+
+# NextAuth (generate a random secret)
+NEXTAUTH_SECRET=your_random_secret
+NEXTAUTH_URL=http://localhost:3000
+
+# MongoDB (optional)
+MONGODB_URI=mongodb://localhost:27017
+
+# Optional: Web Search (Tavily API)
+TAVILY_API_KEY=your_tavily_api_key_here
+
+# Optional
+TEST_MODE=false
 ```
 
 5. Start the development server:
@@ -104,7 +147,84 @@ npm run dev
 
 6. Open [http://localhost:3000](http://localhost:3000)
 
+## Project Structure
+
+```
+ros/
+├── app/                          # Next.js App Router
+│   ├── page.tsx                  # Landing page (redirects auth)
+│   ├── layout.tsx                # Root layout with providers
+│   ├── about/page.tsx            # Developer about page
+│   ├── dashboard/page.tsx        # Protected research dashboard
+│   ├── auth/
+│   │   └── signin/page.tsx       # Sign in page
+│   └── api/
+│       ├── auth/[...nextauth]/   # NextAuth endpoints
+│       ├── research/
+│       │   ├── route.ts          # Research endpoint
+│       │   ├── stream/route.ts  # Streaming research
+│       │   ├── history/route.ts # User research history
+│       │   ├── analytics/route.ts # User analytics
+│       │   ├── queries/route.ts # Save/load queries
+│       │   └── queries/[id]/    # Delete queries
+│       ├── dissertation/route.ts
+│       └── report/route.ts      # HTML export
+│
+├── components/                   # React components
+│   ├── AgentGraph.tsx           # React Flow visualization
+│   ├── AnalyticsCharts.tsx      # Recharts analytics
+│   ├── ResearchProgress.tsx      # Progress tracking
+│   ├── ProtectedRoute.tsx       # Auth protection
+│   ├── SessionProvider.tsx      # NextAuth wrapper
+│   ├── ThemeProvider.tsx        # Theme wrapper
+│   ├── Toast.tsx                # Toast notifications
+│   └── ui/                      # Shadcn UI components
+│
+├── lib/                          # Core library
+│   ├── auth.ts                  # NextAuth configuration
+│   ├── config.ts                # Configuration
+│   ├── model.ts                 # LLM model factory (cached)
+│   ├── utils.ts                 # Utility functions
+│   ├── websearch.ts             # Tavily web search
+│   │
+│   ├── agents/                  # AI Agents
+│   │   ├── planner.ts
+│   │   ├── researcher.ts
+│   │   ├── factChecker.ts
+│   │   ├── contradiction.ts
+│   │   ├── reflection.ts
+│   │   ├── synthesis.ts
+│   │   └── report.ts
+│   │
+│   ├── generator/               # Content generators
+│   │   ├── dissertation.ts
+│   │   ├── synopsis.ts
+│   │   └── progress.ts
+│   │
+│   ├── langgraph/               # Agent orchestration
+│   │   └── flow.ts              # Sequential pipeline
+│   │
+│   ├── db/                      # Database
+│   │   └── mongodb.ts           # MongoDB with connection pool
+│   │
+│   └── rag/                     # RAG pipeline
+│       ├── embeddings.ts
+│       └── retriever.ts
+│
+└── types/                       # TypeScript types
+    └── next-auth.d.ts
+```
+
 ## Usage
+
+### Authentication Flow
+
+1. Visit the landing page `/`
+2. Click "Sign In" to authenticate with Google
+3. Redirected to `/dashboard` after sign in
+4. Access saved queries and research history
+
+### Research Flow
 
 1. Enter your research query in the input field
 2. Select research depth (Basic, Medium, Deep)
@@ -112,91 +232,42 @@ npm run dev
 4. Watch the multi-agent system work in real-time
 5. View generated reports, dissertations, and analytics
 
+## Optimizations
+
+- **LLM Model Caching**: Models are cached to avoid recreation
+- **Connection Pooling**: MongoDB uses connection pooling (maxPoolSize: 10)
+- **Component Memoization**: AgentGraph wrapped with `memo()`
+- **Node Status Caching**: Tracks node statuses across flows
+
 ## API Reference
 
-### POST /api/research
+### POST /api/research/stream
 
-Run autonomous research with the multi-agent system.
+Run autonomous research with streaming updates.
 
-**Request Body:**
-
-```json
-{
-  "query": "string",
-  "depth": "basic" | "medium" | "deep"
-}
-```
-
-**Response:**
+**Request:**
 
 ```json
 {
-  "success": true,
-  "report": { ... },
-  "dissertation": { ... },
-  "synopsis": { ... },
-  "progressReports": { ... },
-  "confidenceScore": 85,
-  "sources": ["..."],
-  "graphData": { ... },
-  "executionTime": 45000
+  "query": "Impact of AI on healthcare",
+  "depth": "basic" | "medium" | "deep",
+  "useCache": true
 }
 ```
 
-## Project Structure
-
-```
-/app
-  /api
-    /research
-      route.ts          # Research API endpoint
-  globals.css           # Global styles
-  layout.tsx            # Root layout
-  page.tsx              # Main page
-
-/components
-  AgentGraph.tsx        # React Flow visualization
-  AnalyticsCharts.tsx   # Recharts analytics
-  /ui                   # Shadcn UI components
-
-/lib
-  /agents               # AI agents
-    planner.ts
-    researcher.ts
-    factChecker.ts
-    contradiction.ts
-    reflection.ts
-    synthesis.ts
-    report.ts
-  /generator            # Document generators
-    dissertation.ts
-    synopsis.ts
-    progress.ts
-  /langgraph
-    flow.ts             # Multi-agent orchestration
-  /rag                  # RAG pipeline
-    embeddings.ts
-    retriever.ts
-  /db
-    mongodb.ts          # Database connection
-  utils.ts              # Utility functions
-```
+**Response:** Server-Sent Events (SSE) stream
 
 ## Research Depth
 
-| Level  | Time     | Agents   | Thoroughness  |
-| ------ | -------- | -------- | ------------- |
-| Basic  | ~1-2 min | Standard | Overview      |
-| Medium | ~2-3 min | Enhanced | Comprehensive |
-| Deep   | ~3-5 min | Full     | Exhaustive    |
+| Level  | Time     | Iterations | Thoroughness  |
+| ------ | -------- | ---------- | ------------- |
+| Basic  | ~1-2 min | 1          | Overview      |
+| Medium | ~2-3 min | 2          | Comprehensive |
+| Deep   | ~3-5 min | 3          | Exhaustive    |
 
 ## License
 
-MIT License - See LICENSE file for details.
-
-## Contributing
-
-Contributions are welcome! Please read the contributing guidelines before submitting PRs.
+MIT License - See LICENSE file for details
 
 ---
 

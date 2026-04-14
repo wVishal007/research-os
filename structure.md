@@ -9,8 +9,9 @@ ResearchOS is an autonomous AI research system that orchestrates multiple AI age
 - **Framework**: Next.js 14 (App Router)
 - **Language**: TypeScript
 - **AI/LLM**: LangChain with Mistral AI
-- **Database**: MongoDB
-- **UI**: Tailwind CSS, shadcn/ui components, Framer Motion
+- **Database**: MongoDB (with connection pooling)
+- **Authentication**: NextAuth.js with Google OAuth
+- **UI**: Tailwind CSS, shadcn/ui, Framer Motion, React Flow
 - **Vector Store**: Custom embeddings with cosine similarity
 
 ---
@@ -19,53 +20,38 @@ ResearchOS is an autonomous AI research system that orchestrates multiple AI age
 
 ```
 ros/
-├── app/                          # Next.js App Router pages
-│   ├── page.tsx                  # Main UI component
-│   ├── layout.tsx                # Root layout
-│   ├── globals.css               # Global styles
-│   └── api/                      # API Routes
+├── app/                          # Next.js App Router
+│   ├── page.tsx                  # Landing page (redirects auth users)
+│   ├── layout.tsx                # Root layout (SessionProvider, ThemeProvider)
+│   ├── about/page.tsx            # Developer about page
+│   ├── dashboard/page.tsx        # Protected research dashboard
+│   ├── auth/
+│   │   └── signin/page.tsx       # Sign in page (redirects auth users)
+│   │
+│   └── api/
+│       ├── auth/[...nextauth]/   # NextAuth.js routes
+│       │   └── route.ts          # Google OAuth handler
+│       │
 │       ├── research/
 │       │   ├── route.ts          # Main research endpoint
-│       │   └── queries/
-│       │       ├── route.ts      # Save/load queries
-│       │       └── [id]/route.ts # Delete query by ID
-│       └── report/
-│           └── route.ts          # Report generation/export
-│
-├── lib/                          # Core library code
-│   ├── config.ts                 # Configuration (API keys, DB URI)
-│   ├── model.ts                 # LLM model factory (Mistral)
-│   ├── utils.ts                 # Utility functions
-│   │
-│   ├── agents/                  # AI Agent implementations
-│   │   ├── index.ts             # Agent exports
-│   │   ├── planner.ts           # Query planning agent
-│   │   ├── researcher.ts        # Research execution agent
-│   │   ├── factChecker.ts       # Fact validation agent
-│   │   ├── contradiction.ts     # Contradiction detection agent
-│   │   ├── reflection.ts        # Reflection/improvement agent
-│   │   ├── synthesis.ts         # Content synthesis agent
-│   │   └── report.ts            # Report generation agent
-│   │
-│   ├── generator/               # Content generators
-│   │   ├── dissertation.ts      # Academic dissertation generator
-│   │   ├── synopsis.ts         # Research synopsis generator
-│   │   └── progress.ts         # Progress report generator
-│   │
-│   ├── langgraph/               # Agent orchestration
-│   │   └── flow.ts              # Sequential agent pipeline
-│   │
-│   ├── db/                      # Database layer
-│   │   └── mongodb.ts           # MongoDB operations
-│   │
-│   └── rag/                     # Retrieval-Augmented Generation
-│       ├── embeddings.ts        # Text embeddings & vector store
-│       └── retriever.ts         # Multi-hop & simple retriever
+│       │   ├── stream/route.ts  # Streaming SSE research
+│       │   ├── history/route.ts # User research history (by userId)
+│       │   ├── queries/route.ts # Save/load queries (by userId)
+│       │   └── queries/[id]/     # Delete query by ID
+│       │
+│       ├── dissertation/route.ts # Dissertation generator
+│       └── report/route.ts      # HTML export
 │
 ├── components/                   # React components
-│   ├── AgentGraph.tsx           # Agent flow visualization
-│   ├── AnalyticsCharts.tsx      # Analytics dashboard
-│   └── ui/                      # shadcn/ui components
+│   ├── AgentGraph.tsx           # React Flow visualization (memoized)
+│   ├── AnalyticsCharts.tsx      # Recharts analytics
+│   ├── ResearchProgress.tsx      # Real-time progress tracking
+│   ├── ProtectedRoute.tsx       # Route protection HOC
+│   ├── SessionProvider.tsx      # NextAuth session wrapper
+│   ├── ThemeProvider.tsx        # Theme context wrapper
+│   ├── Toast.tsx                # Toast notifications
+│   │
+│   └── ui/                      # Shadcn UI components
 │       ├── button.tsx
 │       ├── card.tsx
 │       ├── input.tsx
@@ -73,7 +59,42 @@ ros/
 │       ├── tabs.tsx
 │       ├── accordion.tsx
 │       ├── progress.tsx
-│       └── badge.tsx
+│       ├── badge.tsx
+│       └── dialog.tsx
+│
+├── lib/                          # Core library
+│   ├── auth.ts                  # NextAuth configuration
+│   ├── config.ts                # Environment config
+│   ├── model.ts                 # LLM model factory (cached)
+│   ├── utils.ts                 # Utility functions
+│   │
+│   ├── agents/                  # AI Agent implementations
+│   │   ├── planner.ts           # Query planning
+│   │   ├── researcher.ts        # Research execution
+│   │   ├── factChecker.ts       # Fact validation
+│   │   ├── contradiction.ts     # Contradiction detection
+│   │   ├── reflection.ts        # Reflection/improvement
+│   │   ├── synthesis.ts         # Content synthesis
+│   │   ├── report.ts            # Report generation
+│   │   └── index.ts             # Agent exports
+│   │
+│   ├── generator/               # Document generators
+│   │   ├── dissertation.ts      # Academic dissertation
+│   │   ├── synopsis.ts         # Research synopsis
+│   │   └── progress.ts         # Progress reports
+│   │
+│   ├── langgraph/               # Agent orchestration
+│   │   └── flow.ts              # Sequential pipeline with SSE
+│   │
+│   ├── db/                      # Database layer
+│   │   └── mongodb.ts           # MongoDB with connection pool
+│   │
+│   └── rag/                     # RAG pipeline
+│       ├── embeddings.ts        # Text embeddings
+│       └── retriever.ts         # Multi-hop retriever
+│
+├── types/                       # TypeScript types
+│   └── next-auth.d.ts           # Session type extensions
 │
 └── public/                      # Static assets
 ```
@@ -85,23 +106,24 @@ ros/
 ```
 ┌─────────────────────────────────────────────────────────────────────────────┐
 │                              USER INTERFACE                                  │
-│                              (app/page.tsx)                                  │
+│                     (app/dashboard/page.tsx)                                │
 └────────────────────────────────┬────────────────────────────────────────────┘
                                  │
-                                 │ POST /api/research
+                                 │ POST /api/research/stream (SSE)
                                  ▼
 ┌─────────────────────────────────────────────────────────────────────────────┐
-│                        API ROUTE LAYER                                      │
-│                    (app/api/research/route.ts)                             │
+│                        API ROUTE LAYER                                       │
+│                    (app/api/research/stream/route.ts)                      │
 │                                                                             │
 │  1. Validate request (query, depth)                                        │
-│  2. Call runResearchFlow()                                                  │
-│  3. Generate dissertation/synopsis/progress in parallel                    │
-│  4. Save to MongoDB                                                        │
-│  5. Return combined response                                               │
+│  2. Check auth session → get userId                                        │
+│  3. Check cache → return if found                                         │
+│  4. Call runResearchFlow() → stream progress events                        │
+│  5. Save result to MongoDB with userId                                     │
+│  6. Cache result                                                            │
 └────────────────────────────────┬────────────────────────────────────────────┘
                                  │
-                                 │ runResearchFlow(query, depth)
+                                 │ runResearchFlow(query, depth, onProgress)
                                  ▼
 ┌─────────────────────────────────────────────────────────────────────────────┐
 │                    AGENT ORCHESTRATION LAYER                                │
@@ -128,18 +150,41 @@ ros/
 │                                         └─────────────────┘                 │
 └────────────────────────────────┬────────────────────────────────────────────┘
                                  │
-                                 │ Each agent uses createMistralModel()
+                                 │ SSE events: stage, progress, sources, graph, complete
                                  ▼
 ┌─────────────────────────────────────────────────────────────────────────────┐
 │                        MODEL LAYER                                          │
-│                    (lib/model.ts)                                           │
+│                    (lib/model.ts - CACHED)                                  │
 │                                                                             │
-│  createMistralModel(model, temperature)                                   │
+│  modelCache: Map<string, BaseChatModel>                                    │
 │       │                                                                     │
 │       └──▶ ChatMistralAI (@langchain/mistralai)                            │
 │                  │                                                          │
-│                  └──▶ getMistralApiKey() from config.ts                   │
+│                  └──▶ getMistralApiKey() from config.ts                    │
 └─────────────────────────────────────────────────────────────────────────────┘
+```
+
+---
+
+## Authentication Flow
+
+```
+┌─────────┐     /      ┌─────────┐   /auth/signin   ┌─────────┐
+│ Landing │ ──▶ │ ──▶  │ Sign In │ ──────────────▶  │Dashboard│
+│  Page   │     │      │   Page  │                  │  (auth) │
+└─────────┘     │      └─────────┘                  └─────────┘
+      │         │           │                            │
+      │         │           │ Google OAuth              │
+      │         │           ▼                            │
+      │         │      ┌──────────┐                       │
+      │         │      │ NextAuth │                       │
+      │         │      │ Session  │                       │
+      │         │      └──────────┘                       │
+      │         │           │                            │
+      │    session?         │                            │
+      │    redirect         │ callback                    │
+      │         │           ▼                            │
+      │         └───────▶ /dashboard                     │
 ```
 
 ---
@@ -160,40 +205,40 @@ ros/
 
 ## API Endpoints
 
-### POST /api/research
-Main research endpoint that triggers the full agent pipeline.
+### POST /api/research/stream
+Main research endpoint with SSE streaming.
 
 **Request:**
 ```json
 {
   "query": "Impact of AI on healthcare",
-  "depth": "medium"
+  "depth": "medium",
+  "useCache": true
 }
 ```
 
-**Response:**
-```json
-{
-  "success": true,
-  "report": { ... },
-  "dissertation": { ... },
-  "synopsis": { ... },
-  "progressReports": { ... },
-  "confidenceScore": 85,
-  "sources": [...],
-  "graphData": { nodes: [...], edges: [...] },
-  "executionTime": 45000
-}
-```
+**Response:** Server-Sent Events stream with events:
+- `stage`: Current agent stage
+- `progress`: Progress percentage
+- `sources`: Source count
+- `graph`: Graph data updates
+- `complete`: Final result
+- `error`: Error message
 
-### GET/POST /api/research/queries
-Manage saved queries in MongoDB.
+### GET /api/research/history
+Get user's research history (requires auth)
+
+### POST /api/research/queries
+Save a query to user's collection (requires auth)
 
 ### DELETE /api/research/queries/[id]
-Delete a saved query.
+Delete a saved query (requires auth)
+
+### POST /api/dissertation
+Generate academic dissertation from research
 
 ### POST /api/report
-Generate HTML export of research results.
+Generate HTML export of research results
 
 ---
 
@@ -203,6 +248,7 @@ Generate HTML export of research results.
 ```typescript
 {
   _id: ObjectId,
+  userId: string,              // Added for user isolation
   id: string,
   query: string,
   depth: "basic" | "medium" | "deep",
@@ -211,8 +257,8 @@ Generate HTML export of research results.
   researchResult: { findings: [...], connections, knowledgeGaps, overallSummary },
   factCheckResult: { validatedClaims: [...], overallReliability, verificationNotes },
   contradictionResult: { contradictions: [...], overallConsistency },
-  synthesisResult: { title, executiveSummary, keyInsights, sections, conclusion, references, confidenceScore },
-  reportResult: { title, executiveSummary, introduction, keyFindings, detailedAnalysis, implications, limitations, conclusion, references, markdown },
+  synthesisResult: { title, executiveSummary, keyInsights, sections, ... },
+  reportResult: { title, executiveSummary, introduction, keyFindings, ... },
   confidenceScore: number,
   executionTime: number,
   graphData: { nodes: [...], edges: [...] },
@@ -225,11 +271,24 @@ Generate HTML export of research results.
 ```typescript
 {
   _id: ObjectId,
+  userId: string,              // Added for user isolation
   id: string,
   query: string,
   title: string,
   preview: string,
   confidenceScore: number,
+  createdAt: Date,
+  updatedAt: Date
+}
+```
+
+### Collection: `cached_research`
+```typescript
+{
+  _id: ObjectId,
+  query: string,
+  depth: string,
+  result: { ... },
   createdAt: Date,
   updatedAt: Date
 }
@@ -241,46 +300,62 @@ Generate HTML export of research results.
 
 ```
 app/layout.tsx
-└── app/page.tsx
-    ├── Header (Brand, Badge, Command)
-    ├── Main Content Grid (2 columns on XL)
-    │   ├── Left Column
-    │   │   ├── Research Query Card
-    │   │   │   ├── Input (query)
-    │   │   │   ├── Select (depth)
-    │   │   │   └── Button (Start Research)
-    │   │   ├── Agent Status Card (while loading)
-    │   │   │   ├── Progress Bar
-    │   │   │   └── Status Steps (animated)
-    │   │   ├── Error Card (if error)
-    │   │   └── Saved Queries Card
-    │   │       └── List of saved queries
-    │   │
-    │   └── Right Column (Results)
-    │       ├── Typing Progress Card (while generating)
-    │       ├── Stats Cards (Confidence, Sources, Time)
-    │       ├── Agent Flow Visualization
-    │       │   └── AgentGraph Component
-    │       ├── Analytics Dashboard
-    │       │   └── AnalyticsCharts Component
-    │       └── Tabs
-    │           ├── Report Tab
-    │           │   ├── Executive Summary (Accordion)
-    │           │   ├── Key Findings (Accordion)
-    │           │   ├── Detailed Analysis (Accordion)
-    │           │   ├── Conclusion (Accordion)
-    │           │   └── References (Accordion)
-    │           ├── Dissertation Tab
-    │           │   └── Chapters (Accordion)
-    │           ├── Synopsis Tab
-    │           │   ├── Introduction
-    │           │   ├── Objectives
-    │           │   └── Chapter Plan
-    │           └── Progress Tab
-    │               └── Progress Reports (Accordion)
+├── SessionProvider (NextAuth)
+├── ThemeProvider (next-themes)
+└── app/page.tsx (or /dashboard)
+    ├── Header
+    │   ├── Logo + Branding
+    │   ├── Theme Toggle
+    │   ├── Test Mode Toggle (optional)
+    │   └── User Menu (Sign In/Out, Avatar)
     │
-    └── Empty State (when no results)
+    └── Main Content
+        ├── Research Query Card
+        │   ├── Input (query)
+        │   ├── Select (depth: basic/medium/deep)
+        │   └── Button (Start Research)
+        │
+        ├── Research Progress Card (SSE)
+        │   ├── Progress Bar
+        │   ├── Status Steps
+        │   └── Live Graph Update
+        │
+        ├── Error Card (if error)
+        │
+        ├── Saved Queries Card
+        │   └── List (filtered by userId)
+        │
+        └── Results Panel (when complete)
+            ├── Stats Cards (Confidence, Sources, Time)
+            ├── Agent Flow Visualization
+            ├── Analytics Dashboard
+            └── Tabs
+                ├── Report Tab
+                ├── Dissertation Tab
+                ├── Synopsis Tab
+                └── Progress Tab
 ```
+
+---
+
+## Optimizations
+
+1. **LLM Model Caching** (`lib/model.ts`)
+   - Models cached in Map by key `model-temperature`
+   - Avoids recreating ChatMistralAI instances
+
+2. **MongoDB Connection Pool** (`lib/db/mongodb.ts`)
+   - `maxPoolSize: 10`
+   - `minPoolSize: 2`
+   - `socketTimeoutMS: 45000`
+   - `serverSelectionTimeoutMS: 5000`
+
+3. **Component Memoization** (`components/AgentGraph.tsx`)
+   - Wrapped with `memo()` to prevent re-renders
+
+4. **Research Caching** (`app/api/research/stream/route.ts`)
+   - Caches results by query+depth
+   - Returns cached results without re-running agents
 
 ---
 
@@ -288,21 +363,38 @@ app/layout.tsx
 
 Environment variables (`.env.local`):
 ```env
+# Mistral AI (required)
 MISTRAL_API_KEY=your_mistral_api_key
-OPENAI_API_KEY=your_openai_api_key  # optional fallback
+
+# Google OAuth (required for auth)
+GOOGLE_CLIENT_ID=your_client_id
+GOOGLE_CLIENT_SECRET=your_client_secret
+
+# NextAuth (required)
+NEXTAUTH_SECRET=your_random_secret
+NEXTAUTH_URL=http://localhost:3000
+
+# MongoDB (optional)
 MONGODB_URI=mongodb://localhost:27017
+
+# Optional
+OPENAI_API_KEY=your_openai_api_key
+TEST_MODE=false
 ```
 
 ---
 
 ## Key Dependencies
 
-- `@langchain/mistralai` - Mistral AI LLM integration
-- `@langchain/core` - LangChain core (prompts, chains, output parsers)
+- `@langchain/mistralai` - Mistral AI LLM
+- `@langchain/core` - LangChain core
+- `next-auth` - Authentication
 - `mongodb` - MongoDB driver
 - `framer-motion` - Animations
 - `lucide-react` - Icons
-- `shadcn/ui` - UI component library (from @/components/ui)
+- `shadcn/ui` - UI components
+- `reactflow` - Graph visualization
+- `recharts` - Charts
 
 ---
 
@@ -310,6 +402,7 @@ MONGODB_URI=mongodb://localhost:27017
 
 1. **Add new agents**: Create in `lib/agents/` and add to `flow.ts`
 2. **RAG enhancement**: Use `lib/rag/embeddings.ts` and `lib/rag/retriever.ts`
-3. **New generators**: Add to `lib/generator/` (like dissertation/synopsis)
-4. **Database alternatives**: Replace MongoDB in `lib/db/mongodb.ts`
+3. **New generators**: Add to `lib/generator/`
+4. **Database alternatives**: Replace `lib/db/mongodb.ts`
 5. **UI components**: Add to `components/ui/` following shadcn patterns
+6. **OAuth providers**: Add to `lib/auth.ts` (GitHub, email, etc.)
