@@ -1,5 +1,5 @@
-import { MongoClient, Db, Collection } from "mongodb";
-import { config } from "../config";
+import { MongoClient, Db, Collection } from 'mongodb';
+import { config } from '../config';
 
 const MONGODB_URI = config.mongodbUri;
 const DB_NAME = config.dbName;
@@ -14,10 +14,10 @@ export async function connectToDatabase(): Promise<Db> {
     client = new MongoClient(MONGODB_URI);
     await client.connect();
     db = client.db(DB_NAME);
-    console.log("Connected to MongoDB");
+    console.log('Connected to MongoDB');
     return db;
   } catch (error) {
-    console.error("MongoDB connection error:", error);
+    console.error('MongoDB connection error:', error);
     throw error;
   }
 }
@@ -82,6 +82,9 @@ export interface ResearchDocument extends Document {
       heading: string;
       content: string;
     }>;
+    detailedAnalysis: string;
+    implications: string;
+    limitations: string;
     conclusion: string;
     references: string[];
     confidenceScore: number;
@@ -97,6 +100,37 @@ export interface ResearchDocument extends Document {
     conclusion: string;
     references: string[];
     markdown: string;
+  };
+  dissertationResult?: {
+    title: string;
+    chapters: Array<{ number: number; title: string; content: string }>;
+    references: string[];
+    totalChapters: number;
+    wordCount: number;
+  };
+  synopsisResult?: {
+    title: string;
+    introduction: string;
+    objectives: string[];
+    methodology: string;
+    chapterPlan: Array<{ chapter: string; title: string; description: string }>;
+    expectedOutcomes: string[];
+    references: string[];
+  };
+  progressReports?: {
+    reports: Array<{
+      reportNumber: number;
+      title: string;
+      period: string;
+      status: string;
+      sections: Array<{ heading: string; content: string }>;
+      completedTasks: string[];
+      pendingTasks: string[];
+      overallProgress: number;
+    }>;
+    totalProgress: number;
+    currentPhase: string;
+    estimatedCompletion: string;
   };
   confidenceScore: number;
   executionTime: number;
@@ -120,20 +154,32 @@ export interface SavedQuery extends Document {
   title: string;
   preview: string;
   confidenceScore: number;
-  createdAt: Date;
+}
+
+export interface CachedResearch extends Document {
+  query: string;
+  depth: string;
+  result: {
+    report: ResearchDocument['reportResult'] | null;
+    dissertation: ResearchDocument['dissertationResult'] | null;
+    synopsis: ResearchDocument['synopsisResult'] | null;
+    progressReports: ResearchDocument['progressReports'] | null;
+    confidenceScore: number;
+    sources: string[];
+    graphData: ResearchDocument['graphData'];
+    executionTime: number;
+  };
 }
 
 export async function saveResearchResult(
-  result: Omit<ResearchDocument, "_id" | "createdAt" | "updatedAt">,
+  result: Omit<ResearchDocument, '_id' | 'createdAt' | 'updatedAt'>,
 ): Promise<string> {
-  const collection = await getCollection<ResearchDocument>("research_results");
-
-  const document: Omit<ResearchDocument, "_id"> = {
+  const collection = await getCollection<ResearchDocument>('research_results');
+  const document: Omit<ResearchDocument, '_id'> = {
     ...result,
     createdAt: new Date(),
     updatedAt: new Date(),
   };
-
   const insertResult = await collection.insertOne(
     document as unknown as ResearchDocument,
   );
@@ -145,11 +191,11 @@ export async function getResearchResult(
 ): Promise<ResearchDocument | null> {
   try {
     const collection =
-      await getCollection<ResearchDocument>("research_results");
-    const { ObjectId } = await import("mongodb");
+      await getCollection<ResearchDocument>('research_results');
+    const { ObjectId } = await import('mongodb');
     return await collection.findOne({ _id: new ObjectId(id) } as any);
   } catch (error) {
-    console.error("Error fetching research result:", error);
+    console.error('Error fetching research result:', error);
     return null;
   }
 }
@@ -157,7 +203,7 @@ export async function getResearchResult(
 export async function getRecentResearch(
   limit: number = 10,
 ): Promise<ResearchDocument[]> {
-  const collection = await getCollection<ResearchDocument>("research_results");
+  const collection = await getCollection<ResearchDocument>('research_results');
   return collection.find({}).sort({ createdAt: -1 }).limit(limit).toArray();
 }
 
@@ -167,9 +213,8 @@ export async function saveQuery(
   preview: string,
   confidenceScore: number,
 ): Promise<string> {
-  const collection = await getCollection<SavedQuery>("saved_queries");
-
-  const document: Omit<SavedQuery, "_id"> = {
+  const collection = await getCollection<SavedQuery>('saved_queries');
+  const document: Omit<SavedQuery, '_id'> = {
     id: Math.random().toString(36).substring(2, 15),
     query,
     title,
@@ -178,7 +223,6 @@ export async function saveQuery(
     createdAt: new Date(),
     updatedAt: new Date(),
   };
-
   const insertResult = await collection.insertOne(
     document as unknown as SavedQuery,
   );
@@ -186,17 +230,63 @@ export async function saveQuery(
 }
 
 export async function getSavedQueries(): Promise<SavedQuery[]> {
-  const collection = await getCollection<SavedQuery>("saved_queries");
+  const collection = await getCollection<SavedQuery>('saved_queries');
   return collection.find({}).sort({ createdAt: -1 }).toArray();
 }
 
 export async function deleteSavedQuery(id: string): Promise<boolean> {
-  const collection = await getCollection<SavedQuery>("saved_queries");
-  const result = await collection.deleteOne({ id } as FilterQuery);
+  const collection = await getCollection<SavedQuery>('saved_queries');
+  const result = await collection.deleteOne({ id } as { id: string });
   return result.deletedCount > 0;
 }
 
-type FilterQuery = { id: string };
+export async function saveCachedResearch(
+  query: string,
+  depth: string,
+  result: CachedResearch['result'],
+): Promise<void> {
+  const collection = await getCollection<CachedResearch>('cached_research');
+  await collection.updateOne(
+    { query, depth },
+    {
+      $set: {
+        ...result,
+        query,
+        depth,
+        updatedAt: new Date(),
+      },
+      $setOnInsert: {
+        createdAt: new Date(),
+      },
+    },
+    { upsert: true },
+  );
+}
+
+export async function getCachedResearch(
+  query: string,
+  depth: string,
+): Promise<CachedResearch['result'] | null> {
+  try {
+    const collection = await getCollection<CachedResearch>('cached_research');
+    const cached = await collection.findOne({ query, depth });
+    return cached?.result || null;
+  } catch (error) {
+    console.error('Error fetching cached research:', error);
+    return null;
+  }
+}
+
+export async function getAllCachedResearch(): Promise<CachedResearch[]> {
+  const collection = await getCollection<CachedResearch>('cached_research');
+  return collection.find({}).sort({ createdAt: -1 }).toArray();
+}
+
+export async function deleteCachedResearch(query: string): Promise<boolean> {
+  const collection = await getCollection<CachedResearch>('cached_research');
+  const result = await collection.deleteOne({ query });
+  return result.deletedCount > 0;
+}
 
 export async function closeDatabase(): Promise<void> {
   if (client) {

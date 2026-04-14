@@ -40,7 +40,7 @@ interface ResearchResponse {
     objectives: string[];
     methodology: string;
     chapterPlan: Array<{
-      chapter: number;
+      chapter: string;
       title: string;
       description: string;
     }>;

@@ -29,7 +29,7 @@ import {
   ArrowRight,
   Moon,
   Sun,
-  Command,
+  History,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -56,9 +56,16 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import AgentGraph from "@/components/AgentGraph";
 import AnalyticsCharts from "@/components/AnalyticsCharts";
 import ResearchProgress from "@/components/ResearchProgress";
+import { ToastContainer, toast } from "@/components/Toast";
 
 type ResearchDepth = "basic" | "medium" | "deep";
 type AgentStatus =
@@ -110,7 +117,7 @@ interface ResearchResult {
     introduction: string;
     objectives: string[];
     methodology: string;
-    chapterPlan: Array<{ chapter: number; title: string; description: string }>;
+    chapterPlan: Array<{ chapter: string; title: string; description: string }>;
     expectedOutcomes: string[];
     references: string[];
   } | null;
@@ -120,9 +127,9 @@ interface ResearchResult {
       title: string;
       period: string;
       status: string;
-      sections: Array<{ heading: string; content: string }>;
-      completedTasks: string[];
-      pendingTasks: string[];
+      sections?: Array<{ heading: string; content: string }>;
+      completedTasks?: string[];
+      pendingTasks?: string[];
       overallProgress: number;
     }>;
     totalProgress: number;
@@ -209,6 +216,9 @@ export default function Home() {
   const [validationError, setValidationError] = useState<string | null>(null);
   const [sourcesCount, setSourcesCount] = useState(0);
   const [liveGraphData, setLiveGraphData] = useState<{ nodes: GraphNode[]; edges: GraphEdge[] }>({ nodes: [], edges: [] });
+  const [testMode, setTestMode] = useState(false);
+  const [history, setHistory] = useState<Array<{ _id: string; query: string; createdAt: string; confidenceScore: number }>>([]);
+  const [showHistory, setShowHistory] = useState(false);
 
   const activeResult: ResearchResult | null = displayedResult || result;
 
@@ -225,22 +235,30 @@ export default function Home() {
 
     setIsLoading(true);
     setError(null);
-    setResult(null);
+setResult(null);
     setDisplayedResult(null);
-    setCurrentStatus("planning");
+    setCurrentStatus('planning');
     setProgress(5);
     setSourcesCount(0);
     setLiveGraphData({ nodes: [], edges: [] });
 
     try {
-      const response = await fetch("/api/research/stream", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ query, depth }),
+      const response = await fetch('/api/research/stream', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ query, depth, useCache: !testMode }),
       });
 
       if (!response.ok) {
-        throw new Error("Request failed");
+        const errorText = await response.text();
+        throw new Error(`Request failed: ${response.status} - ${errorText}`);
+      }
+
+      const contentType = response.headers.get("content-type");
+
+      if (!contentType?.includes("text/event-stream")) {
+        const text = await response.text();
+        throw new Error("Invalid response type - expected streaming");
       }
 
       const reader = response.body?.getReader();
@@ -263,7 +281,7 @@ export default function Home() {
           if (line.startsWith("data: ")) {
             try {
               const event = JSON.parse(line.slice(6));
-              
+
               switch (event.type) {
                 case "stage":
                   const stageData = event.data as { status: string; message: string };
@@ -281,17 +299,22 @@ export default function Home() {
                   setLiveGraphData(event.data as { nodes: GraphNode[]; edges: GraphEdge[] });
                   break;
                 case "complete":
-                  const completeData = event.data;
-                  if (completeData.success) {
-                    setResult(completeData);
-                    setCurrentStatus("complete");
-                    setProgress(100);
-                    setDisplayedResult(completeData);
-                  } else {
-                    setError(completeData.error || "Research failed");
-                    setCurrentStatus("error");
+                case "flow_complete":
+                  if (event.type === "complete") {
+                    const completeData = event.data as any;
+                    const isSuccess = completeData.success === true;
+
+                    if (isSuccess) {
+                      setResult(completeData);
+                      setCurrentStatus("complete");
+                      setProgress(100);
+                      setDisplayedResult(completeData);
+                    } else {
+                      setError(completeData.error || "Research failed");
+                      setCurrentStatus("error");
+                    }
+                    setIsLoading(false);
                   }
-                  setIsLoading(false);
                   break;
                 case "error":
                   setError(event.data.message);
@@ -311,7 +334,7 @@ export default function Home() {
     } finally {
       setIsLoading(false);
     }
-  }, [query, depth]);
+  }, [query, depth, testMode]);
 
   const loadSavedQueries = useCallback(async () => {
     try {
@@ -322,6 +345,18 @@ export default function Home() {
       }
     } catch (err) {
       console.error("Failed to load saved queries:", err);
+    }
+  }, []);
+
+  const loadHistory = useCallback(async () => {
+    try {
+      const response = await fetch("/api/research/history");
+      const data = await response.json();
+      if (data.success) {
+        setHistory(data.results || []);
+      }
+    } catch (err) {
+      console.error("Failed to load history:", err);
     }
   }, []);
 
@@ -403,9 +438,13 @@ export default function Home() {
         const blob = new Blob([data.html], { type: "text/html" });
         const url = URL.createObjectURL(blob);
         window.open(url, "_blank");
+        toast({ title: "Report opened", description: "Full report in new tab", variant: "success" });
+      } else {
+        toast({ title: "Failed to generate report", description: data.error, variant: "error" });
       }
     } catch (err) {
       console.error("Failed to generate report:", err);
+      toast({ title: "Failed to generate report", variant: "error" });
     }
   }, [activeResult, query]);
 
@@ -436,9 +475,13 @@ export default function Home() {
         a.download = `research-report-${Date.now()}.html`;
         a.click();
         URL.revokeObjectURL(url);
+        toast({ title: "Report downloaded", description: "Check your downloads folder", variant: "success" });
+      } else {
+        toast({ title: "Failed to download report", description: data.error, variant: "error" });
       }
     } catch (err) {
-      console.error("Failed to generate PDF:", err);
+      console.error("Failed to download report:", err);
+      toast({ title: "Failed to download report", variant: "error" });
     }
   }, [activeResult, query]);
 
@@ -474,12 +517,21 @@ export default function Home() {
               </div>
 
               <div className="flex items-center gap-4">
-                <Badge variant="premium" className="hidden sm:flex gap-1">
-                  <Zap className="w-3 h-3" />
-                  AI Powered
-                </Badge>
-                <Button variant="ghost" size="icon">
-                  <Command className="w-4 h-4" />
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => { setTestMode(!testMode); toast({ title: testMode ? "Test mode disabled" : "Test mode enabled", description: testMode ? "Using real API calls" : "Using mock responses", variant: testMode ? "default" : "success" }); }}
+                  className={testMode ? "text-green-500" : ""}
+                >
+                  <Zap className={`w-4 h-4 mr-1 ${testMode ? "text-green-500" : ""}`} />
+                  Test
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  onClick={() => { loadHistory(); setShowHistory(true); }}
+                >
+                  <History className="w-4 h-4" />
                 </Button>
               </div>
             </div>
@@ -558,6 +610,7 @@ export default function Home() {
                           : "1-2"}{" "}
                       min
                     </Badge>
+                    <Button variant='outline' size='sm' onClick={() => { if (confirm('Enable test mode? Uses mock responses')) window.location.href = '/?test=true'; }}>Test</Button>
                   </div>
                 </CardContent>
               </Card>
@@ -858,13 +911,12 @@ export default function Home() {
                               <AccordionItem value="findings">
                                 <AccordionTrigger>
                                   Key Findings (
-                                  {activeResult.report?.keyFindings?.length ||
-                                    0}
+                                  {(activeResult.report?.keyFindings || []).length || 0}
                                   )
                                 </AccordionTrigger>
                                 <AccordionContent>
                                   <ul className="space-y-2">
-                                    {activeResult?.report?.keyFindings?.map(
+                                    {(activeResult?.report?.keyFindings || []).map(
                                       (finding, i) => (
                                         <li
                                           key={i}
@@ -872,7 +924,7 @@ export default function Home() {
                                         >
                                           <CheckCircle2 className="w-4 h-4 text-green-500 mt-1 shrink-0" />
                                           <span className="text-muted-foreground">
-                                            {finding}
+                                            {typeof finding === 'string' ? finding : JSON.stringify(finding)}
                                           </span>
                                         </li>
                                       ),
@@ -906,18 +958,18 @@ export default function Home() {
                               <AccordionItem value="references">
                                 <AccordionTrigger>
                                   References (
-                                  {activeResult.report?.references?.length || 0}
+                                  {(activeResult.report?.references || []).length || 0}
                                   )
                                 </AccordionTrigger>
                                 <AccordionContent>
                                   <ul className="space-y-1">
-                                    {activeResult?.report?.references?.map(
+                                    {(activeResult?.report?.references || []).map(
                                       (ref, i) => (
                                         <li
                                           key={i}
                                           className="text-sm text-muted-foreground"
                                         >
-                                          {i + 1}. {ref}
+                                          {i + 1}. {typeof ref === 'string' ? ref : JSON.stringify(ref)}
                                         </li>
                                       ),
                                     )}
@@ -944,18 +996,23 @@ export default function Home() {
                                   {activeResult.dissertation?.wordCount || 0} words
                                 </CardDescription>
                               </div>
-                              {!activeResult.dissertation && (
+                              {!activeResult.dissertation ? (
                                 <Button
                                   variant="outline"
                                   size="sm"
                                   onClick={async () => {
-                                    if (!activeResult?.report?.markdown) return;
+                                    const synthesisData = JSON.stringify({
+                                      title: activeResult.report?.title || query,
+                                      executiveSummary: activeResult.report?.executiveSummary || "",
+                                      keyInsights: activeResult.report?.keyFindings || [],
+                                      sections: activeResult.report?.detailedAnalysis ? [{ heading: "Analysis", content: activeResult.report.detailedAnalysis }] : [],
+                                    });
                                     try {
                                       const response = await fetch("/api/dissertation", {
                                         method: "POST",
                                         headers: { "Content-Type": "application/json" },
                                         body: JSON.stringify({
-                                          reportContent: activeResult.report.markdown,
+                                          synthesisData,
                                           query,
                                         }),
                                       });
@@ -974,31 +1031,74 @@ export default function Home() {
                                   <FileText className="w-4 h-4 mr-2" />
                                   Generate
                                 </Button>
+                              ) : (
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  onClick={async () => {
+                                    const synthesisData = JSON.stringify({
+                                      title: activeResult.report?.title || query,
+                                      executiveSummary: activeResult.report?.executiveSummary || "",
+                                      keyInsights: activeResult.report?.keyFindings || [],
+                                      sections: activeResult.report?.detailedAnalysis ? [{ heading: "Analysis", content: activeResult.report.detailedAnalysis }] : [],
+                                    });
+                                    try {
+                                      const response = await fetch("/api/dissertation", {
+                                        method: "POST",
+                                        headers: { "Content-Type": "application/json" },
+                                        body: JSON.stringify({
+                                          synthesisData,
+                                          query,
+                                        }),
+                                      });
+                                      const data = await response.json();
+                                      if (data.success && data.dissertation) {
+                                        setResult({
+                                          ...activeResult,
+                                          dissertation: data.dissertation,
+                                        } as ResearchResult);
+                                      }
+                                    } catch (err) {
+                                      console.error("Failed to regenerate dissertation:", err);
+                                    }
+                                  }}
+                                >
+                                  <RefreshCw className="w-4 h-4 mr-2" />
+                                  Regenerate
+                                </Button>
                               )}
                             </div>
                           </CardHeader>
                           <CardContent>
-                            <Accordion
-                              type="single"
+<Accordion
+                              type='single'
                               collapsible
-                              className="w-full"
+                              className='w-full'
                             >
-                              {activeResult?.dissertation?.chapters?.map(
-                                (chapter) => (
-                                  <AccordionItem
-                                    key={chapter.number}
-                                    value={`chapter-${chapter.number}`}
-                                  >
-                                    <AccordionTrigger>
-                                      Chapter {chapter.number}: {chapter.title}
-                                    </AccordionTrigger>
-                                    <AccordionContent>
-                                      <p className="text-muted-foreground leading-relaxed whitespace-pre-wrap">
-                                        {chapter.content}
-                                      </p>
-                                    </AccordionContent>
-                                  </AccordionItem>
-                                ),
+                              {activeResult?.dissertation?.chapters && activeResult.dissertation.chapters.length > 0 ? (
+                                activeResult.dissertation.chapters.map(
+                                  (chapter) => (
+                                    <AccordionItem
+                                      key={chapter.number}
+                                      value={`chapter-${chapter.number}`}
+                                    >
+                                      <AccordionTrigger>
+                                        Chapter {chapter.number}: {chapter.title || 'Untitled'}
+                                      </AccordionTrigger>
+                                      <AccordionContent>
+                                        <p className='text-muted-foreground leading-relaxed whitespace-pre-wrap'>
+                                          {typeof chapter.content === 'string' ? chapter.content : JSON.stringify(chapter.content) || 'No content available'}
+                                        </p>
+                                      </AccordionContent>
+                                    </AccordionItem>
+                                  ),
+                                )
+                              ) : (
+                                <div className='text-center py-8 text-muted-foreground'>
+                                  <FileText className='w-12 h-12 mx-auto mb-3 opacity-50' />
+                                  <p>No dissertation available</p>
+                                  <p className='text-xs mt-1'>Click Generate to create one</p>
+                                </div>
                               )}
                             </Accordion>
                           </CardContent>
@@ -1020,21 +1120,21 @@ export default function Home() {
                             <div>
                               <h4 className="font-medium mb-2">Introduction</h4>
                               <p className="text-muted-foreground text-sm">
-                                {activeResult.synopsis?.introduction}
+                                {activeResult.synopsis?.introduction || 'No introduction available'}
                               </p>
                             </div>
 
                             <div>
                               <h4 className="font-medium mb-2">Objectives</h4>
                               <ul className="space-y-1">
-                                {activeResult?.synopsis?.objectives?.map(
+                                {(activeResult?.synopsis?.objectives || []).map(
                                   (obj, i) => (
                                     <li
                                       key={i}
                                       className="text-sm text-muted-foreground flex items-start gap-2"
                                     >
                                       <Target className="w-4 h-4 text-violet-500 mt-0.5" />
-                                      {obj}
+                                      {typeof obj === 'string' ? obj : JSON.stringify(obj)}
                                     </li>
                                   ),
                                 )}
@@ -1044,20 +1144,20 @@ export default function Home() {
                             <div>
                               <h4 className="font-medium mb-2">Chapter Plan</h4>
                               <div className="space-y-2">
-                                {activeResult?.synopsis?.chapterPlan?.map(
-                                  (ch) => (
+                                {(activeResult?.synopsis?.chapterPlan || []).map(
+                                  (ch, idx) => (
                                     <div
-                                      key={ch.chapter}
+                                      key={ch?.chapter || idx}
                                       className="p-3 bg-white/5 rounded-lg"
                                     >
                                       <span className="text-violet-500 font-medium">
-                                        Chapter {ch.chapter}:{" "}
+                                        Chapter {ch?.chapter || idx + 1}:{" "}
                                       </span>
                                       <span className="text-sm">
-                                        {ch.title}
+                                        {ch?.title || 'Untitled'}
                                       </span>
                                       <p className="text-xs text-muted-foreground mt-1">
-                                        {ch.description}
+                                        {ch?.description || ''}
                                       </p>
                                     </div>
                                   ),
@@ -1093,71 +1193,79 @@ export default function Home() {
                               collapsible
                               className="w-full"
                             >
-                              {activeResult?.progressReports?.reports?.map(
-                                (report) => (
-                                  <AccordionItem
-                                    key={report.reportNumber}
-                                    value={`report-${report.reportNumber}`}
-                                  >
-                                    <AccordionTrigger className="hover:no-underline">
-                                      <div className="flex items-center gap-3">
-                                        <Badge
-                                          variant={
-                                            report.status === "COMPLETED"
-                                              ? "success"
-                                              : report.status === "IN PROGRESS"
-                                                ? "warning"
-                                                : "secondary"
-                                          }
-                                        >
-                                          {report.status}
-                                        </Badge>
-                                        <span>
-                                          Report {report.reportNumber}:{" "}
-                                          {report.title}
-                                        </span>
-                                      </div>
-                                    </AccordionTrigger>
-                                    <AccordionContent>
-                                      <div className="space-y-3">
-                                        <p className="text-sm text-muted-foreground">
-                                          <strong>Period:</strong>{" "}
-                                          {report.period}
-                                        </p>
-                                        {report.sections.map((section, i) => (
-                                          <div key={i}>
-                                            <h5 className="text-sm font-medium">
-                                              {section.heading}
-                                            </h5>
-                                            <p className="text-sm text-muted-foreground mt-1">
-                                              {section.content}
-                                            </p>
-                                          </div>
-                                        ))}
-                                        {report.completedTasks.length > 0 && (
-                                          <div>
-                                            <h5 className="text-sm font-medium text-green-500">
-                                              Completed Tasks
-                                            </h5>
-                                            <ul className="mt-1 space-y-1">
-                                              {report.completedTasks.map(
-                                                (task, i) => (
-                                                  <li
-                                                    key={i}
-                                                    className="text-sm text-muted-foreground flex items-center gap-2"
-                                                  >
-                                                    <CheckCircle2 className="w-3 h-3 text-green-500" />
-                                                    {task}
-                                                  </li>
-                                                ),
-                                              )}
-                                            </ul>
-                                          </div>
-                                        )}
-                                      </div>
-                                    </AccordionContent>
-                                  </AccordionItem>
-                                ),
+                              {activeResult?.progressReports?.reports && activeResult.progressReports.reports.length > 0 ? (
+                                activeResult.progressReports.reports.map(
+                                  (report) => (
+                                    <AccordionItem
+                                      key={report.reportNumber}
+                                      value={`report-${report.reportNumber}`}
+                                    >
+                                      <AccordionTrigger className="hover:no-underline">
+                                        <div className="flex items-center gap-3">
+                                          <Badge
+                                            variant={
+                                              report.status === "COMPLETED"
+                                                ? "success"
+                                                : report.status === "IN PROGRESS"
+                                                  ? "warning"
+                                                  : "secondary"
+                                            }
+                                          >
+                                            {report.status}
+                                          </Badge>
+                                          <span>
+                                            Report {report.reportNumber}:{" "}
+                                            {report.title}
+                                          </span>
+                                        </div>
+                                      </AccordionTrigger>
+                                      <AccordionContent>
+                                        <div className="space-y-3">
+                                          <p className="text-sm text-muted-foreground">
+                                            <strong>Period:</strong>{" "}
+                                            {report.period}
+                                          </p>
+                                          {(report.sections || []).map((section, i) => (
+                                            <div key={i}>
+                                              <h5 className="text-sm font-medium">
+                                                {section?.heading || ''}
+                                              </h5>
+                                              <p className="text-sm text-muted-foreground mt-1">
+                                                {typeof section?.content === 'string' ? section.content : JSON.stringify(section?.content) || ''}
+                                              </p>
+                                            </div>
+                                          ))}
+                                          {(report.completedTasks?.length || 0) > 0 && (
+                                            <div>
+                                              <h5 className="text-sm font-medium text-green-500">
+                                                Completed Tasks
+                                              </h5>
+                                              <ul className="mt-1 space-y-1">
+                                                {(report.completedTasks || []).map(
+                                                  (task, i) => (
+                                                    <li
+                                                      key={i}
+                                                      className="text-sm text-muted-foreground flex items-center gap-2"
+                                                    >
+                                                      <CheckCircle2 className="w-3 h-3 text-green-500" />
+                                                      {typeof task === 'string' ? task : JSON.stringify(task)}
+                                                    </li>
+                                                  ),
+                                                )}
+                                              </ul>
+                                            </div>
+                                          )}
+                                        </div>
+                                      </AccordionContent>
+                                    </AccordionItem>
+                                  ),
+                                )
+                              ) : (
+                                <div className="text-center py-8 text-muted-foreground">
+                                  <Clock className="w-12 h-12 mx-auto mb-3 opacity-50" />
+                                  <p>No progress reports available</p>
+                                  <p className="text-xs mt-1">Click Generate to create one</p>
+                                </div>
                               )}
                             </Accordion>
                           </CardContent>
@@ -1207,6 +1315,79 @@ export default function Home() {
             </div>
           </div>
         </main>
+        <Dialog open={showHistory} onOpenChange={setShowHistory}>
+          <DialogContent className="max-w-2xl">
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2">
+                <History className="w-5 h-5" />
+                Research History
+              </DialogTitle>
+            </DialogHeader>
+            <div className="space-y-2 max-h-96 overflow-auto">
+              {history.length > 0 ? (
+                history.map((item) => (
+                  <div
+                    key={item._id}
+                    className="p-3 bg-white/5 rounded-lg hover:bg-white/10 cursor-pointer transition-colors"
+                    onClick={async () => {
+                      try {
+                        const response = await fetch(`/api/research/history?id=${item._id}`);
+                        const data = await response.json();
+                        if (data.success && data.research) {
+                          const r = data.research;
+                          const researchData = {
+                            report: r.reportResult ? {
+                              title: r.reportResult.title,
+                              executiveSummary: r.reportResult.executiveSummary,
+                              introduction: r.reportResult.introduction,
+                              keyFindings: r.reportResult.keyFindings,
+                              detailedAnalysis: r.reportResult.detailedAnalysis,
+                              implications: r.reportResult.implications,
+                              limitations: r.reportResult.limitations,
+                              conclusion: r.reportResult.conclusion,
+                              references: r.reportResult.references,
+                              markdown: r.reportResult.markdown,
+                            } : null,
+                            dissertation: r.dissertationResult || null,
+                            synopsis: r.synopsisResult || null,
+                            progressReports: r.progressReports || null,
+                            confidenceScore: r.confidenceScore || 0,
+                            sources: [],
+                            graphData: r.graphData || { nodes: [], edges: [] },
+                            executionTime: r.executionTime || 0,
+                          };
+                          setResult(researchData);
+                          setQuery(r.query);
+                          setShowHistory(false);
+                          toast({ title: "Research loaded", description: r.query, variant: "success" });
+                        }
+                      } catch (err) {
+                        toast({ title: "Failed to load research", variant: "error" });
+                      }
+                    }}
+                  >
+                    <p className="font-medium text-sm">{item.query}</p>
+                    <div className="flex items-center gap-2 mt-1">
+                      <span className="text-xs text-muted-foreground">
+                        {new Date(item.createdAt).toLocaleDateString()}
+                      </span>
+                      <span className={`text-xs px-2 py-0.5 rounded ${item.confidenceScore >= 70 ? 'bg-green-500/20 text-green-400' : 'bg-yellow-500/20 text-yellow-400'}`}>
+                        {item.confidenceScore}% confidence
+                      </span>
+                    </div>
+                  </div>
+                ))
+              ) : (
+                <div className="text-center py-8 text-muted-foreground">
+                  <History className="w-12 h-12 mx-auto mb-3 opacity-50" />
+                  <p>No research history found</p>
+                  <p className="text-xs mt-1">Complete a research to see it here</p>
+                </div>
+              )}
+            </div>
+          </DialogContent>
+        </Dialog>
+        <ToastContainer />
       </div>
     </div>
   );

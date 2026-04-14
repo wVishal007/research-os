@@ -6,27 +6,28 @@ let model: ReturnType<typeof createFastModel> | null = null;
 
 function getModel() {
   if (!model) {
-    model = createFastModel(0.7);
+    model = createFastModel(0.5);
   }
   return model;
 }
 
-const plannerPrompt =
-  ChatPromptTemplate.fromTemplate(`You are an expert research planner. Your task is to break down a complex research query into structured, manageable sub-questions.
+const plannerPrompt = ChatPromptTemplate.fromTemplate(`You are a senior research strategist. Your job is to create a COMPREHENSIVE research plan.
 
-Original Query: {query}
+QUERY: {query}
+DEPTH: {depth}
 
-Research Depth: {depth}
+Create 5-8 detailed research questions that will lead to a thorough research report. For "medium" or "deep" depth, cover:
+- Historical background and current state
+- Benefits and positive impacts
+- Challenges, risks, and negative aspects
+- Real-world examples and case studies
+- Future trends and implications
+- Ethical considerations and controversies
 
-Analyze the query and break it down into clear, researchable sub-questions that will guide the research process. Consider:
-1. Core concepts and definitions needed
-2. Key aspects to investigate
-3. Related topics and dependencies
-4. Logical flow of information gathering
+Return ONLY valid JSON in this exact format:
+{{"subQuestions": ["1. Detailed question...", "2. Another detailed question...", ...], "searchTerms": ["term1", "term2", ...]}}
 
-Return a JSON array of sub-questions that cover all aspects of the query. Format as:
-{{"subQuestions": ["question1", "question2", ...], "searchTerms": ["term1", "term2", ...]}}
-`);
+Ensure questions are open-ended and will generate extensive research, not short answers.`);
 
 export async function plannerAgent(query: string, depth: string) {
   try {

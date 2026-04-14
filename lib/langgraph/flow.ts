@@ -8,6 +8,9 @@ import {
 import { reflectionAgent, ReflectionResult } from "@/lib/agents/reflection";
 import { synthesisAgent, SynthesisResult } from "@/lib/agents/synthesis";
 import { reportAgent, ReportResult } from "@/lib/agents/report";
+import { generateDissertation, Dissertation } from "@/lib/generator/dissertation";
+import { generateSynopsis, Synopsis } from "@/lib/generator/synopsis";
+import { generateProgressReports, ProgressReports } from "@/lib/generator/progress";
 
 const LLM_TIMEOUT_MS = 180000; // 3 minute timeout per LLM call
 
@@ -47,6 +50,9 @@ export interface AgentState {
   reflectionResult: ReflectionResult | null;
   synthesisResult: SynthesisResult | null;
   reportResult: ReportResult | null;
+  dissertationResult: Dissertation | null;
+  synopsisResult: Synopsis | null;
+  progressReports: ProgressReports | null;
   confidenceScore: number;
   error: string | null;
   iterations: number;
@@ -78,6 +84,7 @@ export type StreamEventType =
   | "progress"
   | "sources"
   | "graph"
+  | "flow_complete"
   | "complete"
   | "error";
 
@@ -101,6 +108,9 @@ const initialState: AgentState = {
   reflectionResult: null,
   synthesisResult: null,
   reportResult: null,
+  dissertationResult: null,
+  synopsisResult: null,
+  progressReports: null,
   confidenceScore: 0,
   error: null,
   iterations: 0,
@@ -345,13 +355,17 @@ export async function runResearchFlow(
     updateNodeStatus("report", "active");
     const reportStart = Date.now();
 
+    const synthesisContent = [
+      synthesisResult.executiveSummary,
+      ...synthesisResult.keyInsights.map(i => `- ${i}`),
+      ...synthesisResult.sections.map(s => `${s.heading}: ${s.content.slice(0, 500)}`),
+    ].join("\n\n");
+
     const reportResult = await withTimeout(
       reportAgent(
         query,
         depth,
-        synthesisResult.executiveSummary +
-          "\n\n" +
-          synthesisResult.sections.map((s) => s.content).join("\n\n"),
+        synthesisContent.slice(0, 4000),
         factCheckResult,
         state.contradictionResult,
       ),
@@ -363,10 +377,31 @@ export async function runResearchFlow(
     graphData.nodes.find((n) => n.id === "report")!.duration =
       Date.now() - reportStart;
 
+    // Generate dissertation, synopsis, and progress reports using structured synthesis data
+    const synthesisJson = JSON.stringify({
+      title: synthesisResult.title,
+      executiveSummary: synthesisResult.executiveSummary,
+      keyInsights: synthesisResult.keyInsights,
+      sections: synthesisResult.sections.map(s => ({ heading: s.heading, content: s.content.slice(0, 800) })),
+      conclusion: synthesisResult.conclusion,
+      implications: synthesisResult.implications,
+      limitations: synthesisResult.limitations,
+    });
+
+    const [dissertationResult, synopsisResult, progressResult] = await Promise.all([
+      withTimeout(generateDissertation(synthesisJson, query), LLM_TIMEOUT_MS, "Dissertation generator"),
+      withTimeout(generateSynopsis(synthesisJson, query), LLM_TIMEOUT_MS, "Synopsis generator"),
+      withTimeout(generateProgressReports(synthesisJson, query), LLM_TIMEOUT_MS, "Progress generator"),
+    ]);
+
+    state.dissertationResult = dissertationResult;
+    state.synopsisResult = synopsisResult;
+    state.progressReports = progressResult;
+
     state.progress = 100;
     state.status = "complete";
     state.currentStep = "Research complete!";
-    emit("complete", { state, graphData });
+    emit("flow_complete", { state, graphData }); // Different event name for internal flow completion
 
     const executionTime = Date.now() - startTime;
 

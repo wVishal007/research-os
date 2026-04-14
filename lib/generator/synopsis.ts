@@ -1,6 +1,7 @@
 import { StringOutputParser } from "@langchain/core/output_parsers";
 import { ChatPromptTemplate } from "@langchain/core/prompts";
 import { createFastModel } from "../model";
+import { validateAndCleanOutput } from "../utils";
 
 let model: ReturnType<typeof createFastModel> | null = null;
 
@@ -11,37 +12,11 @@ function getModel() {
   return model;
 }
 
-const synopsisPrompt =
-  ChatPromptTemplate.fromTemplate(`You are an expert academic writer. Generate a concise academic synopsis based on the provided research.
-
-Research Report:
-{reportContent}
-
-Original Query: {query}
-
-Generate a professional synopsis with the following structure:
-
----
-TITLE: [Dissertation Title]
-
-1. INTRODUCTION
-[Brief introduction to the research topic and its importance]
-
-2. OBJECTIVES
-[List of research objectives]
-
-3. METHODOLOGY
-[Overview of research methods and approach]
-
-4. CHAPTER PLAN
-[Outline of dissertation chapters]
-
-5. EXPECTED OUTCOMES
-[Anticipated results and contributions]
-
-6. REFERENCES
-[Key references in APA format]
----`);
+const synopsisPrompt = ChatPromptTemplate.fromTemplate(
+  "Write a detailed research synopsis about: {query}. " +
+  "Use this research data: {synthesisData}. " +
+  "Return ONLY JSON format with title, introduction, objectives array, methodology, chapterPlan array, expectedOutcomes array, and references array."
+);
 
 export interface Synopsis {
   title: string;
@@ -49,7 +24,7 @@ export interface Synopsis {
   objectives: string[];
   methodology: string;
   chapterPlan: Array<{
-    chapter: number;
+    chapter: string;
     title: string;
     description: string;
   }>;
@@ -58,13 +33,13 @@ export interface Synopsis {
 }
 
 export async function generateSynopsis(
-  reportContent: string,
+  synthesisData: string,
   query: string,
 ): Promise<Synopsis> {
   try {
     const chatModel = getModel();
     const chain = synopsisPrompt.pipe(chatModel).pipe(new StringOutputParser());
-    const result = await chain.invoke({ reportContent, query });
+    const result = await chain.invoke({ synthesisData, query });
 
     return parseSynopsis(result, query);
   } catch (error) {
@@ -82,28 +57,43 @@ export async function generateSynopsis(
 }
 
 function parseSynopsis(text: string, fallbackTitle: string): Synopsis {
+  try {
+    const jsonMatch = text.match(/\{[\s\S]*\}/);
+    if (jsonMatch) {
+      const parsed = JSON.parse(jsonMatch[0]);
+      const cleaned = validateAndCleanOutput(parsed as Record<string, unknown>) as Record<string, unknown>;
+      return {
+        title: (cleaned.title as string) || fallbackTitle,
+        introduction: (cleaned.introduction as string) || "",
+        objectives: Array.isArray(cleaned.objectives) ? cleaned.objectives as string[] : [],
+        methodology: (cleaned.methodology as string) || "",
+        chapterPlan: Array.isArray(cleaned.chapterPlan) ? (cleaned.chapterPlan as Array<{chapter: string; title: string; description: string}>).map((ch: any, idx: number) => ({
+          chapter: ch.chapter || `Chapter ${idx + 1}`,
+          title: ch.title || "",
+          description: ch.description || "",
+        })) : [],
+        expectedOutcomes: Array.isArray(cleaned.expectedOutcomes) ? cleaned.expectedOutcomes as string[] : [],
+        references: Array.isArray(cleaned.references) ? cleaned.references as string[] : [],
+      };
+    }
+  } catch (e) {
+    // Fall through to markdown parser
+  }
+
+  // Fallback: parse markdown format
   const titleMatch = text.match(/TITLE[:\s]*(.+)/i);
   const title = titleMatch ? titleMatch[1].trim() : fallbackTitle;
 
-  const introMatch = text.match(
-    /1\.\s*INTRODUCTION\s*\n([\s\S]*?)(?=2\.\s*OBJECTIVES|$)/i,
-  );
+  const introMatch = text.match(/1\.\s*INTRODUCTION\s*\n([\s\S]*?)(?=2\.\s*OBJECTIVES|$)/i);
   const introduction = introMatch ? introMatch[1].trim() : "";
 
-  const objectivesMatch = text.match(
-    /2\.\s*OBJECTIVES\s*\n([\s\S]*?)(?=3\.\s*METHODOLOGY|$)/i,
-  );
+  const objectivesMatch = text.match(/2\.\s*OBJECTIVES\s*\n([\s\S]*?)(?=3\.\s*METHODOLOGY|$)/i);
   const objectives = objectivesMatch
-    ? objectivesMatch[1]
-        .split("\n")
-        .filter((l) => l.trim().startsWith("-") || l.trim().match(/^\d+\./))
-        .map((l) => l.replace(/^[-\d.]\s*/, "").trim())
-        .filter(Boolean)
+    ? objectivesMatch[1].split("\n").filter((l) => l.trim().startsWith("-") || l.trim().match(/^\d+\./))
+        .map((l) => l.replace(/^[-\d.]\s*/, "").trim()).filter(Boolean)
     : [];
 
-  const methodologyMatch = text.match(
-    /3\.\s*METHODOLOGY\s*\n([\s\S]*?)(?=4\.\s*CHAPTER|$)/i,
-  );
+  const methodologyMatch = text.match(/3\.\s*METHODOLOGY\s*\n([\s\S]*?)(?=4\.\s*CHAPTER|$)/i);
   const methodology = methodologyMatch ? methodologyMatch[1].trim() : "";
 
   const chapterPlan: Synopsis["chapterPlan"] = [];
@@ -113,30 +103,22 @@ function parseSynopsis(text: string, fallbackTitle: string): Synopsis {
     const chapterNum = parseInt(match[1]);
     if (chapterNum >= 4 && chapterNum <= 8) {
       chapterPlan.push({
-        chapter: chapterNum - 3,
+        chapter: `Chapter ${chapterNum - 3}`,
         title: match[2].trim(),
         description: match[3].trim(),
       });
     }
   }
 
-  const outcomesMatch = text.match(
-    /5\.\s*EXPECTED\s*OUTCOMES\s*\n([\s\S]*?)(?=6\.\s*REFERENCES|$)/i,
-  );
+  const outcomesMatch = text.match(/5\.\s*EXPECTED\s*OUTCOMES\s*\n([\s\S]*?)(?=6\.\s*REFERENCES|$)/i);
   const expectedOutcomes = outcomesMatch
-    ? outcomesMatch[1]
-        .split("\n")
-        .filter((l) => l.trim().startsWith("-") || l.trim().match(/^\d+\./))
-        .map((l) => l.replace(/^[-\d.]\s*/, "").trim())
-        .filter(Boolean)
+    ? outcomesMatch[1].split("\n").filter((l) => l.trim().startsWith("-") || l.trim().match(/^\d+\./))
+        .map((l) => l.replace(/^[-\d.]\s*/, "").trim()).filter(Boolean)
     : [];
 
   const referencesMatch = text.match(/6\.\s*REFERENCES\s*\n([\s\S]*?)$/i);
   const references = referencesMatch
-    ? referencesMatch[1]
-        .split("\n")
-        .filter((l) => l.trim())
-        .map((l) => l.trim())
+    ? referencesMatch[1].split("\n").filter((l) => l.trim()).map((l) => l.trim())
     : [];
 
   return {

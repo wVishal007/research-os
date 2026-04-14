@@ -1,6 +1,7 @@
 import { StringOutputParser } from "@langchain/core/output_parsers";
 import { ChatPromptTemplate } from "@langchain/core/prompts";
 import { createFastModel } from "../model";
+import { validateAndCleanOutput } from "../utils";
 
 let model: ReturnType<typeof createFastModel> | null = null;
 
@@ -11,52 +12,11 @@ function getModel() {
   return model;
 }
 
-const reportPrompt =
-  ChatPromptTemplate.fromTemplate(`You are an expert report generation agent. Transform synthesized research into a polished, professional report.
-
-Query: {query}
-Depth: {depth}
-
-Synthesized Research Content:
-{synthesisContent}
-
-Fact-Check Summary:
-{factCheckSummary}
-
-Contradiction Analysis:
-{contradictionSummary}
-
-Generate a professional research report with the following format:
-
----
-TITLE: [Professional title]
-
-EXECUTIVE SUMMARY
-[3-4 paragraphs covering the essence of the research]
-
-1. INTRODUCTION
-[Background and context]
-
-2. KEY FINDINGS
-[Major discoveries organized thematically]
-
-3. DETAILED ANALYSIS
-[In-depth exploration of each key area]
-
-4. IMPLICATIONS
-[Practical and theoretical implications]
-
-5. LIMITATIONS
-[Any constraints on the research]
-
-6. CONCLUSION
-[Summary and recommendations]
-
-REFERENCES
-[List of sources in academic format]
----
-
-Ensure the report is comprehensive, well-structured, and ready for academic or professional use.`);
+const reportPrompt = ChatPromptTemplate.fromTemplate(
+  "Write a comprehensive research report about: {query}. " +
+  "Use this research data: {synthesisContent}. " +
+  "Return ONLY JSON format with title, executive_summary, introduction, key_findings array, detailed_analysis, implications, limitations, conclusion, and references array."
+);
 
 export interface ReportResult {
   title: string;
@@ -76,10 +36,7 @@ export async function reportAgent(
   depth: string,
   synthesisContent: string,
   factCheckSummary: { overallReliability: number; validatedClaims: unknown[] },
-  contradictionSummary: {
-    overallConsistency: number;
-    contradictions: unknown[];
-  },
+  contradictionSummary: { overallConsistency: number; contradictions: unknown[] },
 ): Promise<ReportResult> {
   try {
     const chatModel = getModel();
@@ -87,12 +44,12 @@ export async function reportAgent(
     const result = await chain.invoke({
       query,
       depth,
-      synthesisContent,
-      factCheckSummary: JSON.stringify(factCheckSummary),
-      contradictionSummary: JSON.stringify(contradictionSummary),
+      synthesisContent: synthesisContent.slice(0, 3000),
+      factCheckSummary: `Reliability: ${factCheckSummary.overallReliability}%`,
+      contradictionSummary: `Consistency: ${contradictionSummary.overallConsistency}%`,
     });
 
-    return parseReportResult(result);
+    return parseReportResult(result, query);
   } catch (error) {
     console.error("Report agent error:", error);
     return {
@@ -100,87 +57,81 @@ export async function reportAgent(
       executiveSummary: "Report generation failed",
       introduction: "",
       keyFindings: [],
-      detailedAnalysis: "",
+      detailedAnalysis: "Unable to generate analysis",
       implications: "",
-      limitations: "Report generation encountered errors",
-      conclusion: "Unable to generate conclusion",
+      limitations: "Error during generation",
+      conclusion: "Unable to generate",
       references: [],
       markdown: "# Report Generation Failed",
     };
   }
 }
 
-function parseReportResult(text: string): ReportResult {
-  const titleMatch = text.match(/TITLE:\s*(.+)/i) || text.match(/^#\s*(.+)/m);
-  const title = titleMatch ? titleMatch[1].trim() : "Research Report";
+function parseReportResult(text: string, fallbackQuery: string): ReportResult {
+  try {
+    const jsonMatch = text.match(/\{[\s\S]*\}/);
+    if (jsonMatch) {
+      const parsed = JSON.parse(jsonMatch[0]);
+      const cleaned = validateAndCleanOutput(parsed as Record<string, unknown>) as Record<string, unknown>;
+      return {
+        title: (cleaned.title as string) || fallbackQuery,
+        executiveSummary: (cleaned.executive_summary as string) || (cleaned.executiveSummary as string) || "",
+        introduction: (cleaned.introduction as string) || "",
+        keyFindings: Array.isArray(cleaned.key_findings) ? cleaned.key_findings as string[] : Array.isArray(cleaned.keyFindings) ? cleaned.keyFindings as string[] : [],
+        detailedAnalysis: (cleaned.detailed_analysis as string) || (cleaned.detailedAnalysis as string) || "",
+        implications: (cleaned.implications as string) || "",
+        limitations: (cleaned.limitations as string) || "",
+        conclusion: (cleaned.conclusion as string) || "",
+        references: Array.isArray(cleaned.references) ? cleaned.references as string[] : [],
+        markdown: text,
+      };
+    }
+  } catch (e) {
+    // Fall through to old parser
+  }
 
-  const summaryMatch = text.match(
-    /EXECUTIVE\s*SUMMARY\s*\n([\s\S]*?)(?=\d+\.|INTRODUCTION)/i,
-  );
-  const executiveSummary = summaryMatch ? cleanText(summaryMatch[1]) : "";
+  // Fallback to old parser
+  const titleMatch = text.match(/TITLE:\s*(.+)/i);
+  const title = titleMatch ? titleMatch[1].trim() : fallbackQuery;
 
-  const introMatch = text.match(
-    /INTRODUCTION\s*\n([\s\S]*?)(?=\d+\.|KEY\s*FINDINGS)/i,
-  );
-  const introduction = introMatch ? cleanText(introMatch[1]) : "";
+  const execMatch = text.match(/EXECUTIVE_SUMMARY:\s*([\s\S]*?)(?=INTRODUCTION)/i);
+  const executiveSummary = execMatch ? execMatch[1].trim().slice(0, 600) : text.slice(0, 400);
 
-  const findingsMatch = text.match(
-    /KEY\s*FINDINGS\s*\n([\s\S]*?)(?=\d+\.|DETAILED\s*ANALYSIS)/i,
-  );
+  const introMatch = text.match(/INTRODUCTION:\s*([\s\S]*?)(?=KEY_FINDINGS)/i);
+  const introduction = introMatch ? introMatch[1].trim().slice(0, 1000) : "";
+
+  const findingsMatch = text.match(/KEY_FINDINGS:\s*([\s\S]*?)(?=DETAILED_ANALYSIS)/i);
   const keyFindings = findingsMatch
-    ? findingsMatch[1]
-        .split("\n")
-        .filter((l) => l.trim().startsWith("-") || l.trim().match(/^\d+\./))
-        .map((l) => l.replace(/^[-\d.]\s*/, "").trim())
-        .filter(Boolean)
-    : [];
+    ? findingsMatch[1].split("\n").filter(l => l.trim().startsWith("[")).map(l => l.replace(/^\[\d+\]\s*/, "").trim()).filter(Boolean)
+    : text.slice(0, 500).split(".").filter(Boolean).slice(0, 5).map(s => s.trim() + ".");
 
-  const analysisMatch = text.match(
-    /DETAILED\s*ANALYSIS\s*\n([\s\S]*?)(?=\d+\.|(?:IMPLICATIONS|LIMITATIONS|CONCLUSION))/i,
-  );
-  const detailedAnalysis = analysisMatch ? cleanText(analysisMatch[1]) : "";
+  const analysisMatch = text.match(/DETAILED_ANALYSIS:\s*([\s\S]*?)(?=IMPLICATIONS|LIMITATIONS|CONCLUSION)/i);
+  const detailedAnalysis = analysisMatch ? analysisMatch[1].trim().slice(0, 2000) : text.slice(0, 1000);
 
-  const implicationsMatch = text.match(
-    /IMPLICATIONS\s*\n([\s\S]*?)(?=\d+\.|LIMITATIONS|CONCLUSION)/i,
-  );
-  const implications = implicationsMatch ? cleanText(implicationsMatch[1]) : "";
+  const implMatch = text.match(/IMPLICATIONS:\s*([\s\S]*?)(?=LIMITATIONS|CONCLUSION)/i);
+  const implications = implMatch ? implMatch[1].trim().slice(0, 500) : "";
 
-  const limitationsMatch = text.match(
-    /LIMITATIONS\s*\n([\s\S]*?)(?=\d+\.|(?:CONCLUSION|REFERENCES))/i,
-  );
-  const limitations = limitationsMatch ? cleanText(limitationsMatch[1]) : "";
+  const limitMatch = text.match(/LIMITATIONS:\s*([\s\S]*?)(?=CONCLUSION)/i);
+  const limitations = limitMatch ? limitMatch[1].trim().slice(0, 500) : "";
 
-  const conclusionMatch = text.match(
-    /CONCLUSION\s*\n([\s\S]*?)(?=REFERENCES|$)/i,
-  );
-  const conclusion = conclusionMatch ? cleanText(conclusionMatch[1]) : "";
+  const concMatch = text.match(/CONCLUSION:\s*([\s\S]*?)(?=REFERENCES)/i);
+  const conclusion = concMatch ? concMatch[1].trim().slice(0, 600) : "";
 
-  const referencesMatch = text.match(/REFERENCES\s*\n([\s\S]*?)$/i);
-  const references = referencesMatch
-    ? referencesMatch[1]
-        .split("\n")
-        .filter((l) => l.trim())
-        .map((l) => l.replace(/^\d+\.\s*/, "").trim())
+  const refsMatch = text.match(/REFERENCES:\s*([\s\S]*?)$/i);
+  const references = refsMatch
+    ? refsMatch[1].split(",").map(r => r.replace(/^\[\d+\]\s*/, "").trim()).filter(Boolean).slice(0, 10)
     : [];
 
   return {
     title,
-    executiveSummary,
-    introduction,
-    keyFindings,
-    detailedAnalysis,
-    implications,
-    limitations,
-    conclusion,
+    executiveSummary: executiveSummary || text.slice(0, 400),
+    introduction: introduction || text.slice(0, 800),
+    keyFindings: keyFindings.length > 0 ? keyFindings : ["Comprehensive findings from research analysis"],
+    detailedAnalysis: detailedAnalysis || text.slice(0, 1500),
+    implications: implications || "Research has significant implications for practice and policy.",
+    limitations: limitations || "Limitations include scope and available data.",
+    conclusion: conclusion || "Further research is needed to explore these findings.",
     references,
     markdown: text,
   };
-}
-
-function cleanText(text: string): string {
-  return text
-    .split("\n")
-    .map((line) => line.trim())
-    .filter(Boolean)
-    .join("\n\n");
 }

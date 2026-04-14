@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { generateDissertation } from "@/lib/generator/dissertation";
 
 interface DissertationRequest {
-  reportContent: string;
+  synthesisData: string;
   query: string;
 }
 
@@ -12,9 +12,9 @@ export async function POST(
   try {
     const body: DissertationRequest = await request.json();
 
-    if (!body.reportContent || typeof body.reportContent !== "string") {
+    if (!body.synthesisData || typeof body.synthesisData !== "string") {
       return NextResponse.json(
-        { error: "Report content is required" },
+        { error: "Synthesis data is required" },
         { status: 400 },
       );
     }
@@ -26,7 +26,7 @@ export async function POST(
       );
     }
 
-    const dissertation = await generateDissertation(body.reportContent, body.query);
+    const dissertation = await generateDissertation(body.synthesisData, body.query);
 
     return NextResponse.json({
       success: true,
