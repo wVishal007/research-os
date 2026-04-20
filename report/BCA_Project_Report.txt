@@ -1,0 +1,618 @@
+# RESEARCHOS - AUTONOMOUS AI RESEARCH AND DISSERTATION GENERATOR
+
+## A BCA PROJECT REPORT
+
+---
+
+### Submitted in Partial Fulfilment of the Requirements for the Award of
+
+# BACHELOR OF COMPUTER APPLICATIONS (BCA)
+
+---
+
+**Submitted To:**
+
+**Delhi Skill and Entrepreneurship University**
+
+**Delhi**
+
+---
+
+**Submitted By:**
+
+**Vishal Singh**
+
+**Enrollment No.:** _______________
+
+**Roll No.:** _______________
+
+**Batch:** 2023-2026
+
+**Semester:** 6th Semester
+
+**Session:** 2023-2026
+
+---
+
+**Project Guide:**
+
+_____________________
+
+**Designation:** _______________
+
+---
+
+**Date of Submission:** _______________
+
+---
+
+# CERTIFICATE
+
+This is to certify that the project work entitled **"ResearchOS - Autonomous AI Research and Dissertation Generator"** is a bona fide work carried out by **Mr. Vishal Singh** in partial fulfillment of the requirement for the award of the degree of **Bachelor of Computer Applications (BCA)** from **Delhi Skill and Entrepreneurship University**, Delhi.
+
+The project work has been carried out under my guidance and supervision. The work submitted has not been submitted to any other University/Institution for the award of any degree.
+
+To the best of my knowledge, the project is an authentic work based on the resources listed.
+
+---
+
+**Project Guide**                                    **External Examiner**
+
+_____________________                              _____________________
+
+Name: _______________                         Name: _______________
+
+Designation: ___________                     Designation: ___________
+
+Date: _______________                        Date: _______________
+
+Seal: _______________                       Seal: _______________
+
+---
+
+# ACKNOWLEDGEMENT
+
+I would like to express my sincere gratitude to all those who have contributed to the successful completion of this project.
+
+First and foremost, I am deeply grateful to **Prof. _______________** (HOD, Department of Computer Applications) for providing me the opportunity to work on this project and for his valuable guidance and support throughout.
+
+I would like to thank my project guide **________________** for his continuous support, encouragement, and valuable suggestions throughout the project work. His timely guidance and critical suggestions helped me to complete the project successfully.
+
+I am also thankful to all the faculty members of the Department of Computer Applications for their valuable guidance and support during the entire period of my project work.
+
+Last but not the least, I would like to thank my family and friends for their constant encouragement and support without which this project would not have been possible.
+
+---
+
+**Vishal Singh**
+
+BCA, Semester VI
+
+Delhi Skill and Entrepreneurship University
+
+2023-2026
+
+---
+
+# ABSTRACT
+
+**ResearchOS** is an autonomous AI-powered research platform that leverages multi-agent architecture, Large Language Models (LLMs), and modern web technologies to automate the research process. This project implements a sequential pipeline of seven specialized AI agents that work collaboratively to conduct comprehensive research on any given topic.
+
+The system enables users to generate research reports, academic dissertations (6 chapters), research synopses, and progress reports with minimal manual intervention. It integrates Google OAuth for authentication and MongoDB for data persistence.
+
+Key features include real-time agent flow visualization using React Flow, user analytics dashboard, light/dark theme support, and fully responsive web design.
+
+**Keywords:** AI Research, Multi-Agent System, LLM, LangChain, Next.js, MongoDB
+
+---
+
+# TABLE OF CONTENTS
+
+| Chapter | Title | Page No. |
+|---------|-------|----------|
+| 1 | Introduction | 1 |
+| 2 | Literature Survey | 2 |
+| 3 | System Design and Architecture | 3 |
+| 4 | Implementation | 4 |
+| 5 | Testing | 5 |
+| 6 | Results and Discussion | 6 |
+| 7 | Conclusion and Future Scope | 7 |
+| | References | |
+| | Appendices | |
+
+---
+
+# LIST OF FIGURES
+
+| Figure No. | Title | Page No. |
+|------------|-------|----------|
+| 1.1 | System Architecture Diagram | - |
+| 3.1 | Flow Chart of Research Process | - |
+| 3.2 | Agent Pipeline Diagram | - |
+
+---
+
+# LIST OF TABLES
+
+| Table No. | Title | Page No. |
+|-----------|-------|----------|
+| 1.1 | Technology Stack | - |
+| 3.1 | Agent Functions | - |
+| 3.2 | API Endpoints | - |
+| 5.1 | Test Cases | - |
+
+---
+
+# CHAPTER 1: INTRODUCTION
+
+## 1.1 Introduction
+
+In the digital age, the volume of information available on any topic is overwhelming. Researchers, students, and professionals spend countless hours gathering, organizing, and synthesizing information from multiple sources. Traditional research methods are time-consuming and often prone to human error, inconsistency, and incomplete coverage.
+
+The emergence of Large Language Models (LLMs) and AI-powered agents has revolutionized the way we approach research and knowledge discovery. These technologies can process vast amounts of information, identify patterns, and generate coherent, well-structured outputs that rival human-generated content.
+
+**ResearchOS** is an autonomous AI research platform that leverages the power of multi-agent architecture, LLMs, and modern web technologies to automate the research process. It enables users to generate comprehensive research reports, academic dissertations, and research synopses with minimal manual intervention.
+
+## 1.2 Problem Statement
+
+The existing research tools and platforms suffer from several limitations:
+
+1. **Time-Consuming Research**: Manual research requires extensive time for literature review, data collection, and analysis.
+
+2. **Lack of Automation**: Most research tools require users to perform repetitive tasks manually.
+
+3. **Inconsistent Quality**: Human-generated research varies in quality, depth, and structure.
+
+4. **Limited Access to Advanced Tools**: Sophisticated research tools are often expensive or require technical expertise.
+
+5. **No Real-Time Processing**: Users cannot see the progress of research in real-time.
+
+6. **No Authentication**: Many platforms lack proper user authentication, making it difficult to save and manage research history.
+
+## 1.3 Objectives
+
+The primary objectives of this project are:
+
+1. To develop an autonomous AI research system that can conduct comprehensive research on any given topic using multiple AI agents.
+
+2. To implement a multi-agent architecture where each agent specializes in a specific task including planning, research, fact-checking, contradiction detection, reflection, synthesis, and reporting.
+
+3. To provide user authentication using Google OAuth and persist research data in MongoDB.
+
+4. To enable real-time visualization of the research process with an interactive agent flow graph.
+
+5. To generate multiple output formats including research reports, academic dissertations, and research synopses.
+
+6. To integrate live web search for up-to-date information retrieval.
+
+7. To provide analytics for users to track their research history and statistics.
+
+## 1.4 Scope of the Project
+
+**In-Scope:**
+- Multi-agent AI research system with 7 specialized agents
+- User authentication via Google OAuth
+- MongoDB database for data persistence
+- Real-time agent flow visualization using React Flow
+- Research report generation
+- Academic dissertation generation (6 chapters)
+- Research synopsis generation
+- Progress report generation
+- Web search integration using Tavily API
+- User analytics dashboard
+- Light/Dark theme support
+- Fully responsive web design
+
+**Out of Scope:**
+- Mobile application
+- Payment gateway integration
+- Email notifications
+- Team collaboration features
+- Offline mode
+
+## 1.5 Technology Stack
+
+| Component | Technology Used |
+|-----------|------------------|
+| Frontend Framework | Next.js 14 (App Router) |
+| Programming Language | TypeScript |
+| Styling | Tailwind CSS |
+| UI Components | Shadcn UI |
+| Animations | Framer Motion |
+| Graph Visualization | React Flow |
+| Charts | Recharts |
+| AI/LLM Framework | LangChain |
+| AI Orchestration | LangGraph |
+| Language Model | Mistral AI |
+| Web Search | Tavily API |
+| Authentication | NextAuth.js |
+| Database | MongoDB |
+| Icons | Lucide React |
+
+---
+
+# CHAPTER 2: LITERATURE SURVEY
+
+## 2.1 Existing Systems
+
+Several research tools and AI assistants exist in the market:
+
+| S.No. | Tool | Features | Limitations |
+|-------|------|----------|-------------|
+| 1 | ChatGPT | Conversational AI, code generation | No structured research format |
+| 2 | Perplexity | Web search + AI | Limited agent system |
+| 3 | Claude | Advanced reasoning | No multi-agent architecture |
+| 4 | Semantic Scholar | Academic search | No AI generation |
+| 5 | ResearchRabbit | Literature management | No AI writing |
+
+## 2.2 Research Gap
+
+While existing tools provide valuable assistance, there is a clear gap in the market:
+
+1. **Autonomous Multi-Agent Research**: Most tools use a single AI model rather than a coordinated multi-agent system.
+
+2. **Structured Academic Output**: Few tools can generate complete academic dissertations with proper chapter structure.
+
+3. **Real-Time Visualization**: Users cannot see the research process as it happens.
+
+4. **User Management**: Many tools lack proper authentication and data persistence.
+
+5. **Integrated Analytics**: Users cannot track their research history and statistics.
+
+## 2.3 Proposed Solution
+
+ResearchOS addresses these gaps by providing:
+
+1. A sequential multi-agent pipeline where each agent contributes to the research process.
+
+2. Structured output generation for reports, dissertations, and synopses.
+
+3. Real-time SSE (Server-Sent Events) for live progress updates.
+
+4. Full authentication with Google OAuth and session management.
+
+5. MongoDB persistence for user data and research history.
+
+6. Analytics dashboard for tracking research statistics.
+
+---
+
+# CHAPTER 3: SYSTEM DESIGN AND ARCHITECTURE
+
+## 3.1 System Architecture
+
+The system follows a three-tier architecture:
+
+1. **Presentation Layer**: Next.js frontend with React components
+2. **Application Layer**: Next.js API routes with LangGraph orchestration
+3. **Data Layer**: MongoDB database
+
+**Data Flow:**
+- User interacts with the web interface
+- API routes handle requests and authenticate users
+- LangGraph orchestrates the multi-agent pipeline
+- Each agent calls Mistral AI LLM for processing
+- Results are stored in MongoDB
+- Real-time updates sent via Server-Sent Events (SSE)
+
+## 3.2 Agent Pipeline
+
+The research process is executed through a sequential pipeline of 7 specialized agents:
+
+| Step | Agent | Function | Input | Output |
+|------|-------|----------|-------|--------|
+| 1 | Planner | Break query into sub-questions | query, depth | subQuestions, searchTerms |
+| 2 | Researcher | Gather information | query, subQuestions | findings, connections, gaps |
+| 3 | Fact-Checker | Validate claims | researchContent | validatedClaims, reliability |
+| 4 | Contradiction | Detect conflicts | researchContent | contradictions, consistency |
+| 5 | Reflection | Improve content | all previous outputs | enhancedContent, score |
+| 6 | Synthesis | Combine all findings | all agent outputs | title, summary, sections |
+| 7 | Report | Generate final output | synthesisResult | markdown report |
+
+## 3.3 Database Design
+
+### Research Results Collection
+
+```json
+{
+  "_id": ObjectId,
+  "userId": string,
+  "query": string,
+  "depth": "basic" | "medium" | "deep",
+  "status": string,
+  "plannerOutput": { "subQuestions": [], "searchTerms": [] },
+  "researchResult": { "findings": [], "connections": [], "knowledgeGaps": [] },
+  "factCheckResult": { "validatedClaims": [], "overallReliability": 0 },
+  "contradictionResult": { "contradictions": [], "overallConsistency": 0 },
+  "synthesisResult": { "title": "", "executiveSummary": "", "sections": [] },
+  "reportResult": { "title": "", "markdown": "", "references": [] },
+  "dissertationResult": { "title": "", "chapters": [], "totalChapters": 6 },
+  "synopsisResult": { "title": "", "objectives": [], "methodology": "" },
+  "progressReports": { "reports": [], "totalProgress": 0 },
+  "confidenceScore": number,
+  "executionTime": number,
+  "graphData": { "nodes": [], "edges": [] },
+  "createdAt": Date,
+  "updatedAt": Date
+}
+```
+
+### Saved Queries Collection
+
+```json
+{
+  "_id": ObjectId,
+  "userId": string,
+  "id": string,
+  "query": string,
+  "title": string,
+  "preview": string,
+  "confidenceScore": number,
+  "createdAt": Date,
+  "updatedAt": Date
+}
+```
+
+## 3.4 API Endpoints
+
+| S.No. | Endpoint | Method | Description |
+|-------|----------|--------|-------------|
+| 1 | `/api/research/stream` | POST | Main research with SSE |
+| 2 | `/api/research/history` | GET | Get user history |
+| 3 | `/api/research/queries` | GET/POST | Save/load queries |
+| 4 | `/api/research/queries/[id]` | DELETE | Delete query |
+| 5 | `/api/research/analytics` | GET | Get user analytics |
+| 6 | `/api/dissertation` | POST | Generate dissertation |
+| 7 | `/api/report` | POST | Generate HTML report |
+| 8 | `/api/auth/[...nextauth]` | GET/POST | Authentication |
+
+---
+
+# CHAPTER 4: IMPLEMENTATION
+
+## 4.1 Project Structure
+
+```
+research-os/
+├── app/
+│   ├─�� page.tsx                    # Landing page
+│   ├── layout.tsx                  # Root layout
+│   ├── about/page.tsx             # Developer about
+│   ├── dashboard/page.tsx         # Main research app
+│   ├── auth/signin/page.tsx       # Sign in page
+│   └── api/
+│       ├── auth/[...nextauth]/    # NextAuth routes
+│       ├── research/              # Research APIs
+│       │   ├── stream/route.ts
+│       │   ├── history/route.ts
+│       │   ├── analytics/route.ts
+│       │   ├── queries/route.ts
+│       │   └── queries/[id]/route.ts
+│       ├── dissertation/route.ts
+│       └── report/route.ts
+│
+├── components/                     # React components
+│   ├── AgentGraph.tsx            # React Flow visualization
+│   ├── AnalyticsCharts.tsx       # Recharts charts
+│   ├── ResearchProgress.tsx       # Progress tracking
+│   ├── Toast.tsx                  # Notifications
+│   └── ui/                        # Shadcn components
+│
+├── lib/                           # Core library
+│   ├── auth.ts                   # NextAuth config
+│   ├── config.ts                 # Environment config
+│   ├── model.ts                  # LLM model factory
+│   ├── websearch.ts              # Tavily search
+│   ├── agents/                   # AI agents (7 agents)
+│   ├── generator/                # Output generators
+│   ├── langgraph/               # Agent orchestration
+│   └── db/mongodb.ts            # Database functions
+│
+├── middleware.ts                  # Route protection
+├── globals.css                    # Global styles
+└── package.json                   # Dependencies
+```
+
+## 4.2 Key Implementation Details
+
+### 4.2.1 Authentication (NextAuth.js)
+
+- Google OAuth provider is configured
+- JWT session strategy is used
+- User ID is added to session
+- Protected dashboard route via middleware
+
+### 4.2.2 Multi-Agent System
+
+- Sequential execution via LangGraph
+- Each agent is a separate function
+- State is passed between agents
+- Real-time progress via SSE
+
+### 4.2.3 Database Connection
+
+- MongoDB with connection pooling is implemented
+- Max pool size: 10
+- User data isolation by userId
+- Database indexes created for faster queries
+
+### 4.2.4 Model Caching
+
+- LLM models are cached in Map
+- Avoids recreation on each call
+- Improves performance
+
+### 4.2.5 Web Search
+
+- Tavily API integration is done
+- Fallback mock results in test mode
+- Sources included in output
+
+---
+
+# CHAPTER 5: TESTING
+
+## 5.1 Test Cases
+
+| S.No. | Test Case | Description | Expected Result | Status |
+|-------|----------|-------------|------------------|--------|
+| 1 | User Login | Sign in with Google | Redirect to dashboard | Pass |
+| 2 | User Logout | Click logout button | Redirect to home | Pass |
+| 3 | Start Research | Enter query, click Start | Research begins with progress | Pass |
+| 4 | View History | Click history tab | Shows previous research | Pass |
+| 5 | Theme Toggle | Click theme button | Switch light/dark | Pass |
+| 6 | Generate Report | Click generate | Report displayed | Pass |
+| 7 | Generate Dissertation | Click generate | 6-chapter dissertation | Pass |
+| 8 | Analytics | Click analytics icon | Stats displayed | Pass |
+
+## 5.2 Build Verification
+
+- Compiled successfully
+- Type checking passed
+- All routes generated
+- No critical errors
+
+---
+
+# CHAPTER 6: RESULTS AND DISCUSSION
+
+## 6.1 Features Implemented
+
+1. Multi-agent AI research system (7 specialized agents)
+2. User authentication via Google OAuth
+3. MongoDB data persistence
+4. Real-time agent flow visualization using React Flow
+5. Research report generation
+6. Academic dissertation generation (6 chapters)
+7. Research synopsis generation
+8. Progress report generation
+9. Web search integration using Tavily API
+10. User analytics dashboard
+11. Light/Dark theme support
+12. Fully responsive web design
+13. Protected routes using middleware
+14. Search history viewing
+15. Save queries feature
+
+## 6.2 Performance Metrics
+
+- **Build Size**: 232 KB (dashboard)
+- **First Load JS**: 343 KB
+- **Build Time**: ~30 seconds
+
+## 6.3 User Experience
+
+- Clean, modern UI with glass-morphism
+- Smooth animations with Framer Motion
+- Real-time progress updates
+- Professional color scheme
+- Fully responsive design
+
+---
+
+# CHAPTER 7: CONCLUSION AND FUTURE SCOPE
+
+## 7.1 Conclusion
+
+ResearchOS successfully implements an autonomous AI research platform with the following achievements:
+
+1. **Proven Concept**: Demonstrated that multi-agent AI can effectively conduct comprehensive research autonomously.
+
+2. **Full-Stack Implementation**: Built a complete full-stack application with modern technologies.
+
+3. **User Management**: Implemented secure authentication and data persistence.
+
+4. **Professional UI**: Created a polished, responsive user interface.
+
+5. **Real-Time Features**: Enabled live progress tracking and visualization.
+
+The project successfully meets all the objectives outlined and serves as a solid demonstration of AI-powered research automation.
+
+## 7.2 Future Scope
+
+Possible improvements for future versions:
+
+1. **PDF Export**: Generate downloadable PDF reports
+2. **Citation Formats**: Export in BibTeX, APA, MLA formats
+3. **Multiple LLM Support**: Add OpenAI, Anthropic as alternatives
+4. **Research Templates**: Pre-built templates for common research types
+5. **Collaboration**: Share research with team members
+6. **Mobile App**: PWA or native mobile application
+7. **Scheduled Research**: Queue research for later execution
+
+---
+
+# REFERENCES
+
+1. Next.js Documentation - https://nextjs.org/docs
+
+2. LangChain Documentation - https://js.langchain.com/docs
+
+3. Mistral AI - https://mistral.ai/
+
+4. NextAuth.js - https://next-auth.js.org/
+
+5. MongoDB Documentation - https://www.mongodb.com/docs
+
+6. Tailwind CSS - https://tailwindcss.com/docs
+
+7. React Flow - https://reactflow.dev/docs
+
+8. Tavily Search API - https://tavily.com/
+
+---
+
+# APPENDICES
+
+## Appendix A: Environment Variables
+
+```
+MISTRAL_API_KEY=your_api_key
+GOOGLE_CLIENT_ID=your_client_id
+GOOGLE_CLIENT_SECRET=your_client_secret
+NEXTAUTH_SECRET=your_secret
+NEXTAUTH_URL=http://localhost:3000
+MONGODB_URI=mongodb://localhost:27017
+TAVILY_API_KEY=your_tavily_key
+```
+
+## Appendix B: Installation Steps
+
+1. Clone repository using: `git clone <repository-url>`
+2. Install dependencies: `npm install`
+3. Copy `.env.example` to `.env.local`
+4. Add your API keys
+5. Run development server: `npm run dev`
+6. Open URL: http://localhost:3000
+
+## Appendix C: Key Dependencies
+
+```
+{
+  "next": "14.1.0",
+  "react": "^18",
+  "next-auth": "^4.24.5",
+  "@langchain/mistralai": "^0.0.1",
+  "mongodb": "^6.3.0",
+  "lucide-react": "^0.300.0",
+  "framer-motion": "^10.16.0",
+  "reactflow": "^11.10.0",
+  "recharts": "^2.10.0"
+}
+```
+
+---
+
+**Submitted By:**
+
+**Vishal Singh**
+
+**BCA, Semester VI**
+
+**Delhi Skill and Entrepreneurship University**
+
+**2023-2026**
+
+---
+
+*This project report is submitted in partial fulfillment of the requirements for the degree of Bachelor of Computer Applications (BCA).*

@@ -35,9 +35,11 @@ export async function POST(
     const session = await getServerSession(authOptions) as { user?: { id?: string } } | null;
     const userId = session?.user?.id || 'guest';
     const useCache = body.useCache !== false && !isTestMode();
+    
+    const normalizedQuery = body.query.toLowerCase().trim();
 
     if (useCache) {
-      const cached = await getCachedResearch(body.query, depth);
+      const cached = await getCachedResearch(normalizedQuery, depth);
       if (cached) {
         console.log('Using cached research result for:', body.query);
         const encoder = new TextEncoder();
@@ -151,7 +153,7 @@ export async function POST(
 
           if (useCache) {
             try {
-              await saveCachedResearch(body.query, depth, {
+              await saveCachedResearch(normalizedQuery, depth, {
                 report: resultData.report,
                 dissertation: resultData.dissertation,
                 synopsis: resultData.synopsis,

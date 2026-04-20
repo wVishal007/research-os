@@ -548,48 +548,50 @@ setResult(null);
 
       <div className="relative z-10">
         <header className="border-b border-white/5 bg-background/50 backdrop-blur-xl sticky top-0 z-50">
-          <div className="container mx-auto px-6 py-4">
+          <div className="container mx-auto px-3 md:px-4 lg:px-6 py-3 md:py-4">
             <div className="flex items-center justify-between">
-              <div className="flex items-center gap-3">
+              <div className="flex items-center gap-2 md:gap-3">
                 <Button
                   variant="ghost"
                   size="icon"
                   onClick={() => setSidebarOpen(!sidebarOpen)}
-                  className="mr-2"
+                  className="mr-1 md:mr-2"
                 >
-                  {sidebarOpen ? <PanelLeftClose className="w-5 h-5" /> : <PanelLeft className="w-5 h-5" />}
+                  {sidebarOpen ? <PanelLeftClose className="w-4 h-4 md:w-5 md:h-5" /> : <PanelLeft className="w-4 h-4 md:w-5 md:h-5" />}
                 </Button>
-                <div className="relative">
-                  <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-violet-600 to-purple-600 flex items-center justify-center shadow-lg shadow-violet-500/25">
-                    <Brain className="w-6 h-6 text-white" />
+                <div className="relative hidden sm:block">
+                  <div className="w-8 h-8 md:w-10 md:h-10 rounded-xl bg-gradient-to-br from-violet-600 to-purple-600 flex items-center justify-center shadow-lg shadow-violet-500/25">
+                    <Brain className="w-4 h-4 md:w-6 md:h-6 text-white" />
                   </div>
                   <div className="absolute -inset-1 bg-gradient-to-r from-violet-600 to-purple-600 rounded-xl blur opacity-30 -z-10 animate-pulse" />
                 </div>
                 <div>
-                  <h1 className="text-xl font-bold bg-gradient-to-r from-white to-white/80 bg-clip-text text-transparent">
+                  <h1 className="text-base md:text-xl font-bold bg-gradient-to-r from-white to-white/80 bg-clip-text text-transparent">
                     ResearchOS
                   </h1>
-                  <p className="text-xs text-muted-foreground">
+                  <p className="text-xs text-muted-foreground hidden md:block">
                     Autonomous AI Research
                   </p>
                 </div>
               </div>
 
-              <div className="flex items-center gap-4">
+              <div className="flex items-center gap-2 md:gap-4">
                 <Button
                   variant="ghost"
                   size="icon"
                   onClick={() => { setShowAnalytics(true); loadAnalytics(); }}
                   title="Analytics"
+                  className="w-8 h-8 md:w-9 md:h-9"
                 >
-                  <TrendingUp className="w-4 h-4" />
+                  <TrendingUp className="w-3.5 h-3.5 md:w-4 md:h-4" />
                 </Button>
                 <Button
                   variant="ghost"
                   size="icon"
                   onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
+                  className="w-8 h-8 md:w-9 md:h-9"
                 >
-                  {theme === "dark" ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+                  {theme === "dark" ? <Sun className="w-3.5 h-3.5 md:w-4 md:h-4" /> : <Moon className="w-3.5 h-3.5 md:w-4 md:h-4" />}
                 </Button>
                 <Button
                   variant="ghost"
@@ -623,64 +625,64 @@ setResult(null);
           </div>
         </header>
 
-        <div className="flex">
+        <div className="flex flex-1">
           {sidebarOpen && (
-            <aside className="w-64 min-h-[calc(100vh-73px)] border-r border-white/5 bg-background/30 p-4 space-y-2">
+            <aside className="w-48 md:w-56 lg:w-64 min-h-[calc(100vh-57px)] md:min-h-[calc(100vh-73px)] border-r border-white/5 bg-background/30 p-2 md:p-4 space-y-1 md:space-y-2 fixed md:relative z-40">
               <button
                 onClick={() => setActiveTab("research")}
-                className={`w-full flex items-center gap-3 px-4 py-3 rounded-lg transition-colors ${
+                className={`w-full flex items-center gap-2 md:gap-3 px-2 md:px-4 py-2 md:py-3 rounded-lg transition-colors ${
                   activeTab === "research" 
                     ? "bg-violet-500/20 text-violet-400" 
                     : "hover:bg-white/5 text-muted-foreground"
                 }`}
               >
-                <FileSearch className="w-5 h-5" />
-                <span>Research</span>
+                <FileSearch className="w-4 h-4 md:w-5 md:h-5" />
+                <span className="text-sm">Research</span>
               </button>
               <button
                 onClick={() => setActiveTab("history")}
-                className={`w-full flex items-center gap-3 px-4 py-3 rounded-lg transition-colors ${
+                className={`w-full flex items-center gap-2 md:gap-3 px-2 md:px-4 py-2 md:py-3 rounded-lg transition-colors ${
                   activeTab === "history" 
                     ? "bg-violet-500/20 text-violet-400" 
                     : "hover:bg-white/5 text-muted-foreground"
                 }`}
               >
-                <History className="w-5 h-5" />
-                <span>History</span>
+                <History className="w-4 h-4 md:w-5 md:h-5" />
+                <span className="text-sm">History</span>
               </button>
               <button
                 onClick={() => { setShowAnalytics(true); loadAnalytics(); }}
-                className={`w-full flex items-center gap-3 px-4 py-3 rounded-lg transition-colors ${
+                className={`w-full flex items-center gap-2 md:gap-3 px-2 md:px-4 py-2 md:py-3 rounded-lg transition-colors ${
                   activeTab === "analytics" 
                     ? "bg-violet-500/20 text-violet-400" 
                     : "hover:bg-white/5 text-muted-foreground"
                 }`}
               >
-                <TrendingUp className="w-5 h-5" />
-                <span>Analytics</span>
+                <TrendingUp className="w-4 h-4 md:w-5 md:h-5" />
+                <span className="text-sm">Analytics</span>
               </button>
-              <div className="pt-4 border-t border-white/5">
+              <div className="pt-2 md:pt-4 border-t border-white/5">
                 <Link 
                   href="/"
-                  className="w-full flex items-center gap-3 px-4 py-3 rounded-lg hover:bg-white/5 text-muted-foreground transition-colors"
+                  className="w-full flex items-center gap-2 md:gap-3 px-2 md:px-4 py-2 md:py-3 rounded-lg hover:bg-white/5 text-muted-foreground transition-colors"
                 >
-                  <LayoutDashboard className="w-5 h-5" />
-                  <span>Home</span>
+                  <LayoutDashboard className="w-4 h-4 md:w-5 md:h-5" />
+                  <span className="text-sm">Home</span>
                 </Link>
                 <button
                   onClick={() => signOut({ callbackUrl: "/" })}
-                  className="w-full flex items-center gap-3 px-4 py-3 rounded-lg hover:bg-white/5 text-muted-foreground transition-colors"
+                  className="w-full flex items-center gap-2 md:gap-3 px-2 md:px-4 py-2 md:py-3 rounded-lg hover:bg-white/5 text-muted-foreground transition-colors"
                 >
-                  <LogOut className="w-5 h-5" />
-                  <span>Logout</span>
+                  <LogOut className="w-4 h-4 md:w-5 md:h-5" />
+                  <span className="text-sm">Logout</span>
                 </button>
               </div>
             </aside>
           )}
 
-          <main className="flex-1 container mx-auto px-6 py-8">
-          <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
-            <div className="xl:col-span-1 space-y-6">
+          <main className="flex-1 container mx-auto px-2 md:px-4 lg:px-6 py-4 md:py-8 w-full overflow-x-hidden">
+          <div className="grid grid-cols-1 xl:grid-cols-3 gap-4 md:gap-6">
+            <div className="xl:col-span-1 space-y-4 md:space-y-6">
               <Card className="glass-card border-white/5">
                 <CardHeader>
                   <CardTitle className="flex items-center gap-2">
@@ -1011,13 +1013,13 @@ setResult(null);
 
                     <Card className="glass-card border-white/5">
                       <CardHeader>
-                        <div className="flex items-center justify-between">
+                        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
                           <div>
-                            <CardTitle className="flex items-center gap-2">
-                              <Eye className="w-5 h-5 text-violet-500" />
-                              Agent Flow Visualization
+                            <CardTitle className="flex items-center gap-2 text-sm md:text-base">
+                              <Eye className="w-4 h-4 md:w-5 md:h-5 text-violet-500" />
+                              Agent Flow
                             </CardTitle>
-                            <CardDescription>
+                            <CardDescription className="text-xs">
                               Real-time multi-agent orchestration
                             </CardDescription>
                           </div>
@@ -1026,13 +1028,13 @@ setResult(null);
                             size="sm"
                             onClick={() => window.location.reload()}
                           >
-                            <RefreshCw className="w-4 h-4 mr-2" />
-                            New Research
+                            <RefreshCw className="w-3 h-3 md:w-4 md:h-4 mr-1 md:mr-2" />
+                            <span className="hidden sm:inline">New Research</span>
                           </Button>
                         </div>
                       </CardHeader>
                       <CardContent>
-                        <div className="h-[300px] bg-white/5 rounded-lg overflow-hidden">
+                        <div className="h-[200px] md:h-[300px] bg-white/5 rounded-lg overflow-hidden">
                           <AgentGraph
                             nodes={isLoading ? liveGraphData.nodes : activeResult?.graphData?.nodes ?? []}
                             edges={isLoading ? liveGraphData.edges : activeResult?.graphData?.edges ?? []}
@@ -1054,13 +1056,13 @@ setResult(null);
                     </Card>
 
                     <Tabs defaultValue="report" className="space-y-4">
-                      <TabsList className="bg-white/5">
-                        <TabsTrigger value="report">Report</TabsTrigger>
-                        <TabsTrigger value="dissertation">
+                      <TabsList className="bg-white/5 flex overflow-x-auto">
+                        <TabsTrigger value="report" className="text-xs md:text-sm">Report</TabsTrigger>
+                        <TabsTrigger value="dissertation" className="text-xs md:text-sm">
                           Dissertation
                         </TabsTrigger>
-                        <TabsTrigger value="synopsis">Synopsis</TabsTrigger>
-                        <TabsTrigger value="progress">Progress</TabsTrigger>
+                        <TabsTrigger value="synopsis" className="text-xs md:text-sm">Synopsis</TabsTrigger>
+                        <TabsTrigger value="progress" className="text-xs md:text-sm">Progress</TabsTrigger>
                       </TabsList>
 
                       <TabsContent value="report">
@@ -1720,11 +1722,11 @@ setResult(null);
         </Dialog>
         <ToastContainer />
         
-        <footer className="border-t border-white/5 py-6 mt-auto">
-          <div className="container mx-auto px-6">
-            <div className="flex flex-col md:flex-row items-center justify-between gap-4 text-sm text-muted-foreground">
+        <footer className="border-t border-white/5 py-4 md:py-6 mt-auto">
+          <div className="container mx-auto px-3 md:px-6">
+            <div className="flex flex-col md:flex-row items-center justify-between gap-2 md:gap-4 text-xs md:text-sm text-muted-foreground">
               <p>© 2026 ResearchOS. Built by Vishal Singh.</p>
-              <div className="flex items-center gap-4">
+              <div className="flex items-center gap-3 md:gap-4">
                 <a href="https://github.com/wVishal007" target="_blank" rel="noopener noreferrer" className="hover:text-foreground transition-colors">GitHub</a>
                 <a href="https://linkedin.com/in/vishal-singh-188013324" target="_blank" rel="noopener noreferrer" className="hover:text-foreground transition-colors">LinkedIn</a>
                 <a href="https://vishal4u.vercel.app" target="_blank" rel="noopener noreferrer" className="hover:text-foreground transition-colors">Portfolio</a>

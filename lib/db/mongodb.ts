@@ -22,10 +22,28 @@ export async function connectToDatabase(): Promise<Db> {
     await client.connect();
     db = client.db(DB_NAME);
     console.log('Connected to MongoDB');
+    
+    await createIndexes(db);
     return db;
   } catch (error) {
     console.error('MongoDB connection error:', error);
     throw error;
+  }
+}
+
+async function createIndexes(database: Db) {
+  try {
+    const researchCollection = database.collection('research_results');
+    const queriesCollection = database.collection('saved_queries');
+    
+    await researchCollection.createIndex({ userId: 1, createdAt: -1 });
+    await researchCollection.createIndex({ query: 1, depth: 1 });
+    
+    await queriesCollection.createIndex({ userId: 1, createdAt: -1 });
+    
+    console.log('Database indexes created');
+  } catch (error) {
+    console.error('Error creating indexes:', error);
   }
 }
 

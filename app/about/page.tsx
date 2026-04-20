@@ -2,21 +2,40 @@
 
 import Link from "next/link";
 import { Brain, Github, Linkedin, Mail, ExternalLink, Code2, Database, Sparkles, CheckCircle2, MapPin, Phone, Globe, Zap, Shield, Database as DbIcon, Cloud, Bot } from "lucide-react";
+import { useTheme } from "next-themes";
+import { useEffect, useState } from "react";
+import { Sun, Moon } from "lucide-react";
 
 export default function AboutPage() {
+  const { theme, setTheme } = useTheme();
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  if (!mounted) return null;
+
   return (
-    <div className="min-h-screen bg-background">
+    <div className="min-h-screen bg-background flex flex-col">
       <nav className="border-b border-white/5 bg-background/50 backdrop-blur-xl sticky top-0 z-50">
-        <div className="container mx-auto px-6 py-4">
+        <div className="container mx-auto px-4 md:px-6 py-3 md:py-4">
           <div className="flex items-center justify-between">
-            <Link href="/" className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-violet-600 to-purple-600 flex items-center justify-center">
-                <Brain className="w-6 h-6 text-white" />
+            <Link href="/" className="flex items-center gap-2 md:gap-3">
+              <div className="w-8 h-8 md:w-10 md:h-10 rounded-xl bg-gradient-to-br from-violet-600 to-purple-600 flex items-center justify-center">
+                <Brain className="w-4 h-4 md:w-6 md:h-6 text-white" />
               </div>
-              <span className="text-xl font-bold">ResearchOS</span>
+              <span className="text-lg md:text-xl font-bold">ResearchOS</span>
             </Link>
-            <div className="flex items-center gap-4">
-              <Link href="/" className="text-sm text-muted-foreground hover:text-foreground transition-colors">
+            <div className="flex items-center gap-3 md:gap-4">
+              <button
+                onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
+                className="p-2 rounded-lg hover:bg-white/5 transition-colors"
+                aria-label="Toggle theme"
+              >
+                {theme === "dark" ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+              </button>
+              <Link href="/" className="text-xs md:text-sm text-muted-foreground hover:text-foreground transition-colors">
                 Back to App
               </Link>
             </div>
@@ -24,52 +43,52 @@ export default function AboutPage() {
         </div>
       </nav>
 
-      <main className="container mx-auto px-6 py-16">
-        <div className="max-w-5xl mx-auto space-y-16">
+      <main className="flex-1 container mx-auto px-4 md:px-6 py-8 md:py-16">
+        <div className="max-w-5xl mx-auto space-y-10 md:space-y-16">
           {/* Hero Section */}
-          <section className="text-center space-y-6">
+          <section className="text-center space-y-4 md:space-y-6">
             <div className="relative inline-block">
-              <div className="w-32 h-32 mx-auto rounded-2xl bg-gradient-to-br from-violet-600 to-purple-600 flex items-center justify-center shadow-2xl shadow-violet-500/25">
-                <span className="text-5xl font-bold text-white">VS</span>
+              <div className="w-20 h-20 md:w-32 md:h-32 mx-auto rounded-2xl bg-gradient-to-br from-violet-600 to-purple-600 flex items-center justify-center shadow-2xl shadow-violet-500/25">
+                <span className="text-3xl md:text-5xl font-bold text-white">VS</span>
               </div>
               <div className="absolute -inset-2 bg-gradient-to-r from-violet-600 to-purple-600 rounded-2xl blur opacity-30 -z-10" />
             </div>
             <div>
-              <h1 className="text-4xl md:text-5xl font-bold">Vishal Singh</h1>
-              <p className="text-xl text-violet-400 mt-2 font-medium">
+              <h1 className="text-2xl md:text-4xl md:text-5xl font-bold">Vishal Singh</h1>
+              <p className="text-base md:text-xl text-violet-400 mt-1 md:mt-2 font-medium">
                 Full-Stack AI Engineer
               </p>
-              <p className="text-muted-foreground mt-2">
+              <p className="text-sm md:text-base text-muted-foreground mt-1 md:mt-2">
                 BCA @ Delhi Skill and Entrepreneurship University (2026)
               </p>
             </div>
-            <div className="flex items-center justify-center gap-4 flex-wrap">
+            <div className="flex items-center justify-center gap-2 md:gap-4 flex-wrap">
               <a href="https://github.com/wVishal007" target="_blank" rel="noopener noreferrer" 
-                className="flex items-center gap-2 px-4 py-2 bg-white/5 hover:bg-white/10 rounded-lg transition-colors">
-                <Github className="w-5 h-5" />
-                <span>wVishal007</span>
+                className="flex items-center gap-2 px-3 py-2 md:px-4 md:py-2 bg-white/5 hover:bg-white/10 rounded-lg transition-colors text-sm">
+                <Github className="w-4 h-4 md:w-5 md:h-5" />
+                <span className="hidden sm:inline">wVishal007</span>
               </a>
               <a href="https://linkedin.com/in/vishal-singh-188013324" target="_blank" rel="noopener noreferrer"
-                className="flex items-center gap-2 px-4 py-2 bg-white/5 hover:bg-white/10 rounded-lg transition-colors">
-                <Linkedin className="w-5 h-5" />
-                <span>Vishal Singh</span>
+                className="flex items-center gap-2 px-3 py-2 md:px-4 md:py-2 bg-white/5 hover:bg-white/10 rounded-lg transition-colors text-sm">
+                <Linkedin className="w-4 h-4 md:w-5 md:h-5" />
+                <span className="hidden sm:inline">LinkedIn</span>
               </a>
               <a href="https://vishal4u.vercel.app" target="_blank" rel="noopener noreferrer"
-                className="flex items-center gap-2 px-4 py-2 bg-white/5 hover:bg-white/10 rounded-lg transition-colors">
-                <Globe className="w-5 h-5" />
-                <span>Portfolio</span>
+                className="flex items-center gap-2 px-3 py-2 md:px-4 md:py-2 bg-white/5 hover:bg-white/10 rounded-lg transition-colors text-sm">
+                <Globe className="w-4 h-4 md:w-5 md:h-5" />
+                <span className="hidden sm:inline">Portfolio</span>
               </a>
               <a href="mailto:vishalsingh31879@gmail.com"
-                className="flex items-center gap-2 px-4 py-2 bg-white/5 hover:bg-white/10 rounded-lg transition-colors">
-                <Mail className="w-5 h-5" />
-                <span>Email</span>
+                className="flex items-center gap-2 px-3 py-2 md:px-4 md:py-2 bg-white/5 hover:bg-white/10 rounded-lg transition-colors text-sm">
+                <Mail className="w-4 h-4 md:w-5 md:h-5" />
+                <span className="hidden md:inline">Email</span>
               </a>
             </div>
-            <div className="flex items-center justify-center gap-2 text-muted-foreground">
-              <MapPin className="w-4 h-4" />
+            <div className="flex items-center justify-center gap-2 text-xs md:text-sm text-muted-foreground">
+              <MapPin className="w-3 h-3 md:w-4 md:h-4" />
               <span>Delhi, India</span>
-              <span className="mx-2">•</span>
-              <Phone className="w-4 h-4" />
+              <span className="hidden sm:block mx-2">•</span>
+              <Phone className="w-3 h-3 md:w-4 md:h-4" />
               <span>7290908461</span>
             </div>
           </section>
@@ -77,7 +96,7 @@ export default function AboutPage() {
           {/* Profile Summary */}
           <section className="space-y-6">
             <h2 className="text-2xl font-bold">Profile Summary</h2>
-            <div className="glass-card border-white/10 bg-card/50 backdrop-blur-xl rounded-2xl p-6">
+            <div className="glass-card border-white/10 bg-card/50 backdrop-blur-xl rounded-xl md:rounded-2xl p-4 md:p-6">
               <p className="text-muted-foreground leading-relaxed">
                 Full-Stack AI Engineer with hands-on experience building scalable web platforms and AI-powered 
                 systems integrating LLMs, Retrieval-Augmented Generation (RAG), and real-time architectures. 
@@ -283,22 +302,22 @@ export default function AboutPage() {
           </section>
 
           {/* Contact CTA */}
-          <section className="text-center space-y-6 py-12">
-            <h2 className="text-2xl font-bold">Let's Connect!</h2>
-            <p className="text-muted-foreground">Open to collaborations, projects, and opportunities.</p>
-            <div className="flex items-center justify-center gap-4 flex-wrap">
+          <section className="text-center space-y-4 md:space-y-6 py-8 md:py-12">
+            <h2 className="text-xl md:text-2xl font-bold">Let's Connect!</h2>
+            <p className="text-sm md:text-base text-muted-foreground">Open to collaborations, projects, and opportunities.</p>
+            <div className="flex items-center justify-center gap-3 md:gap-4 flex-wrap">
               <a href="mailto:vishalsingh31879@gmail.com" 
-                className="inline-flex items-center gap-2 px-6 py-3 bg-violet-600 hover:bg-violet-500 rounded-xl font-medium transition-colors">
+                className="inline-flex items-center gap-2 px-4 md:px-6 py-2 md:py-3 bg-violet-600 hover:bg-violet-500 rounded-xl font-medium transition-colors text-sm md:text-base">
                 <Mail className="w-4 h-4" />
                 Email Me
               </a>
               <a href="https://github.com/wVishal007" target="_blank" rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 px-6 py-3 bg-white/5 hover:bg-white/10 rounded-xl font-medium transition-colors">
+                className="inline-flex items-center gap-2 px-4 md:px-6 py-2 md:py-3 bg-white/5 hover:bg-white/10 rounded-xl font-medium transition-colors text-sm md:text-base">
                 <Github className="w-4 h-4" />
                 GitHub
               </a>
               <a href="https://linkedin.com/in/vishal-singh-188013324" target="_blank" rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 px-6 py-3 bg-white/5 hover:bg-white/10 rounded-xl font-medium transition-colors">
+                className="inline-flex items-center gap-2 px-4 md:px-6 py-2 md:py-3 bg-white/5 hover:bg-white/10 rounded-xl font-medium transition-colors text-sm md:text-base">
                 <Linkedin className="w-4 h-4" />
                 LinkedIn
               </a>
@@ -307,8 +326,8 @@ export default function AboutPage() {
         </div>
       </main>
 
-      <footer className="border-t border-white/5 py-8">
-        <div className="container mx-auto px-6 text-center text-sm text-muted-foreground">
+      <footer className="border-t border-white/5 py-6 md:py-8">
+        <div className="container mx-auto px-4 md:px-6 text-center text-xs md:text-sm text-muted-foreground">
           <p>© 2026 Vishal Singh. Built with Next.js & AI.</p>
         </div>
       </footer>
