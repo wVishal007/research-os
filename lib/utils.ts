@@ -21,3 +21,64 @@ export function truncate(str: string, length: number): string {
 export function generateId(): string {
   return Math.random().toString(36).substring(2, 15);
 }
+
+export function validateAndCleanOutput(obj: Record<string, unknown>): Record<string, unknown> {
+  const cleaned: Record<string, unknown> = {};
+  
+  for (const [key, value] of Object.entries(obj)) {
+    if (value === null || value === undefined) {
+      cleaned[key] = "";
+      continue;
+    }
+    
+    if (typeof value === "string") {
+      const trimmed = value.trim();
+      if (trimmed.length === 0) {
+        cleaned[key] = "";
+        continue;
+      }
+      cleaned[key] = removeDuplicateSentences(trimmed);
+      continue;
+    }
+    
+    if (Array.isArray(value)) {
+      if (value.length === 0) {
+        cleaned[key] = [];
+        continue;
+      }
+      if (typeof value[0] === "string") {
+        cleaned[key] = value.map((v: string) => removeDuplicateSentences(v.trim())).filter(Boolean);
+      } else {
+        cleaned[key] = value.map((v: unknown) => 
+          typeof v === "object" && v !== null ? validateAndCleanOutput(v as Record<string, unknown>) : v
+        );
+      }
+      continue;
+    }
+    
+    if (typeof value === "object") {
+      cleaned[key] = validateAndCleanOutput(value as Record<string, unknown>);
+      continue;
+    }
+    
+    cleaned[key] = value;
+  }
+  
+  return cleaned;
+}
+
+function removeDuplicateSentences(text: string): string {
+  const sentences = text.split(/(?<=[.!?])\s+/);
+  const seen = new Set<string>();
+  const unique: string[] = [];
+  
+  for (const sentence of sentences) {
+    const normalized = sentence.toLowerCase().trim().slice(0, 50);
+    if (!seen.has(normalized)) {
+      seen.add(normalized);
+      unique.push(sentence);
+    }
+  }
+  
+  return unique.join(" ");
+}

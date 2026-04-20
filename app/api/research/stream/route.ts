@@ -1,0 +1,226 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { runResearchFlow, StreamEvent, ProgressCallback } from '@/lib/langgraph/flow';
+import { saveResearchResult, saveCachedResearch, getCachedResearch } from '@/lib/db/mongodb';
+import { isTestMode } from '@/lib/config';
+import { getServerSession } from 'next-auth';
+import { authOptions } from '@/lib/auth';
+
+interface ResearchRequest {
+  query: string;
+  depth: 'basic' | 'medium' | 'deep';
+  useCache?: boolean;
+}
+
+export async function POST(
+  request: NextRequest,
+): Promise<NextResponse> {
+  try {
+    const body: ResearchRequest = await request.json();
+
+    if (!body.query || typeof body.query !== 'string') {
+      return NextResponse.json(
+        { error: 'Query is required' },
+        { status: 400 },
+      );
+    }
+
+    const depth = body.depth || 'medium';
+    if (!['basic', 'medium', 'deep'].includes(depth)) {
+      return NextResponse.json(
+        { error: 'Invalid depth. Must be basic, medium, or deep' },
+        { status: 400 },
+      );
+    }
+
+    const session = await getServerSession(authOptions) as { user?: { id?: string } } | null;
+    const userId = session?.user?.id || 'guest';
+    const useCache = body.useCache !== false && !isTestMode();
+    
+    const normalizedQuery = body.query.toLowerCase().trim();
+
+    if (useCache) {
+      const cached = await getCachedResearch(normalizedQuery, depth);
+      if (cached) {
+        console.log('Using cached research result for:', body.query);
+        const encoder = new TextEncoder();
+        const stream = new ReadableStream({
+          start(controller) {
+            controller.enqueue(encoder.encode('data: {\"type\":\"stage\",\"data\":{\"status\":\"complete\",\"message\":\"Using cached result\"}}\n\n'));
+            controller.enqueue(encoder.encode(`data: {\"type\":\"complete\",\"data\":${JSON.stringify({ ...cached, success: true })}}\n\n`));
+            controller.close();
+          },
+        });
+        return new NextResponse(stream, {
+          headers: {
+            'Content-Type': 'text/event-stream',
+            'Cache-Control': 'no-cache',
+          },
+        });
+      }
+    }
+
+    const encoder = new TextEncoder();
+    const stream = new ReadableStream({
+      async start(controller) {
+        const sendEvent = (event: StreamEvent) => {
+          const data = `data: ${JSON.stringify(event)}\n\n`;
+          controller.enqueue(encoder.encode(data));
+        };
+
+        const onProgress: ProgressCallback = (event) => {
+          sendEvent(event);
+        };
+
+        try {
+          sendEvent({ type: 'stage', data: { status: 'planning', message: '🧠 Planning research strategy...' } });
+
+          const researchResult = await runResearchFlow(body.query, depth, onProgress);
+
+          if (!researchResult.success) {
+            sendEvent({ 
+              type: 'error', 
+              data: { message: researchResult.state.error || 'Research failed' } 
+            });
+            controller.close();
+            return;
+          }
+
+          const sources =
+            researchResult.state.researchResult?.findings
+              .flatMap((f) => f.sources)
+              .filter((s, i, arr) => arr.indexOf(s) === i)
+              .slice(0, 10) || [];
+
+          try {
+            await saveResearchResult({
+              userId,
+              id: Math.random().toString(36).substring(2, 15),
+              query: body.query,
+              depth,
+              status: 'completed',
+              plannerOutput: researchResult.state.plannerOutput!,
+              researchResult: researchResult.state.researchResult!,
+              factCheckResult: researchResult.state.factCheckResult!,
+              contradictionResult: researchResult.state.contradictionResult!,
+              synthesisResult: {
+                title: researchResult.state.synthesisResult?.title || '',
+                executiveSummary: researchResult.state.synthesisResult?.executiveSummary || '',
+                keyInsights: researchResult.state.synthesisResult?.keyInsights || [],
+                sections: researchResult.state.synthesisResult?.sections || [],
+                detailedAnalysis: researchResult.state.synthesisResult?.detailedAnalysis || '',
+                implications: researchResult.state.synthesisResult?.implications || '',
+                limitations: researchResult.state.synthesisResult?.limitations || '',
+                conclusion: researchResult.state.synthesisResult?.conclusion || '',
+                references: researchResult.state.synthesisResult?.references || [],
+                confidenceScore: researchResult.state.synthesisResult?.confidenceScore || 0,
+              },
+              reportResult: researchResult.state.reportResult!,
+              dissertationResult: researchResult.state.dissertationResult || undefined,
+              synopsisResult: researchResult.state.synopsisResult || undefined,
+              progressReports: researchResult.state.progressReports || undefined,
+              confidenceScore: researchResult.state.confidenceScore,
+              executionTime: researchResult.executionTime,
+              graphData: researchResult.graphData,
+            });
+          } catch (dbError) {
+            console.error('Failed to save to database:', dbError);
+          }
+
+          const resultData = {
+            success: true,
+            report: researchResult.state.reportResult
+              ? {
+                  title: researchResult.state.reportResult.title,
+                  executiveSummary: researchResult.state.reportResult.executiveSummary,
+                  introduction: researchResult.state.reportResult.introduction,
+                  keyFindings: researchResult.state.reportResult.keyFindings,
+                  detailedAnalysis: researchResult.state.reportResult.detailedAnalysis,
+                  implications: researchResult.state.reportResult.implications,
+                  limitations: researchResult.state.reportResult.limitations,
+                  conclusion: researchResult.state.reportResult.conclusion,
+                  references: researchResult.state.reportResult.references,
+                  markdown: researchResult.state.reportResult.markdown,
+                }
+              : null,
+            dissertation: researchResult.state.dissertationResult || null,
+            synopsis: researchResult.state.synopsisResult || null,
+            progressReports: researchResult.state.progressReports || null,
+            confidenceScore: researchResult.state.confidenceScore,
+            sources,
+            graphData: researchResult.graphData,
+            executionTime: researchResult.executionTime,
+          };
+
+          if (useCache) {
+            try {
+              await saveCachedResearch(normalizedQuery, depth, {
+                report: resultData.report,
+                dissertation: resultData.dissertation,
+                synopsis: resultData.synopsis,
+                progressReports: resultData.progressReports,
+                confidenceScore: resultData.confidenceScore,
+                sources,
+                graphData: resultData.graphData,
+                executionTime: resultData.executionTime,
+              });
+            } catch (cacheError) {
+              console.error('Failed to save cache:', cacheError);
+            }
+          }
+
+          sendEvent({
+            type: 'complete',
+            data: resultData,
+          });
+
+        } catch (error) {
+          console.error('Research flow error:', error);
+          try {
+            sendEvent({ 
+              type: 'error', 
+              data: { message: error instanceof Error ? error.message : 'Internal server error' } 
+            });
+          } catch (sendError) {
+            console.error('Failed to send error event:', sendError);
+          }
+        }
+
+        controller.close();
+      },
+    });
+
+    return new NextResponse(stream, {
+      headers: {
+        'Content-Type': 'text/event-stream',
+        'Cache-Control': 'no-cache',
+        'Connection': 'keep-alive',
+      },
+    });
+  } catch (error) {
+    console.error('Research API error:', error);
+    return NextResponse.json(
+      { error: error instanceof Error ? error.message : 'Internal server error' },
+      { status: 500 },
+    );
+  }
+}
+
+export async function GET(): Promise<NextResponse> {
+  return NextResponse.json({
+    message: 'ResearchOS Streaming API',
+    version: '1.0.0',
+    testMode: isTestMode(),
+    endpoints: {
+      POST: {
+        path: '/api/research/stream',
+        description: 'Run autonomous research with streaming updates',
+        body: {
+          query: 'string (required)',
+          depth: 'basic | medium | deep',
+          useCache: 'boolean (optional, default true)',
+        },
+        response: 'Server-Sent Events (SSE) stream',
+      },
+    },
+  });
+}

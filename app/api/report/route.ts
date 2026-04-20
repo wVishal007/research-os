@@ -334,7 +334,7 @@ function generateReportHTML(data: ReportData): string {
       ? `
   <h2>Key Findings</h2>
   <ul class="findings-list">
-    ${report.keyFindings.map((f) => `<li>${escapeHtml(f)}</li>`).join("")}
+    ${report.keyFindings.map((f) => `<li>${escapeHtml(toString(f))}</li>`).join("")}
   </ul>
   `
       : ""
@@ -381,7 +381,7 @@ function generateReportHTML(data: ReportData): string {
       ? `
   <h2>References</h2>
   <ol class="references">
-    ${report.references.map((r) => `<li>${escapeHtml(r)}</li>`).join("")}
+    ${report.references.map((r) => `<li>${escapeHtml(toString(r))}</li>`).join("")}
   </ol>
   `
       : ""
@@ -396,8 +396,8 @@ function generateReportHTML(data: ReportData): string {
     .map(
       (ch) => `
     <div class="dissertation-chapter">
-      <h3>Chapter ${ch.number}: ${escapeHtml(ch.title)}</h3>
-      <p>${escapeHtml(ch.content)}</p>
+      <h3>Chapter ${ch.number}: ${escapeHtml(toString(ch.title))}</h3>
+      <p>${escapeHtml(toString(ch.content))}</p>
     </div>
   `,
     )
@@ -418,7 +418,7 @@ function generateReportHTML(data: ReportData): string {
       synopsis.objectives && synopsis.objectives.length > 0
         ? `
       <h3>Objectives</h3>
-      <ul>${synopsis.objectives.map((o) => `<li>${escapeHtml(o)}</li>`).join("")}</ul>
+      <ul>${synopsis.objectives.map((o) => `<li>${escapeHtml(toString(o))}</li>`).join("")}</ul>
     `
         : ""
     }
@@ -441,8 +441,8 @@ function generateReportHTML(data: ReportData): string {
           .map(
             (ch) => `
           <div class="chapter-item">
-            <h4>Chapter ${ch.chapter}: ${escapeHtml(ch.title)}</h4>
-            <p>${escapeHtml(ch.description)}</p>
+            <h4>Chapter ${ch.chapter}: ${escapeHtml(toString(ch.title))}</h4>
+            <p>${escapeHtml(toString(ch.description))}</p>
           </div>
         `,
           )
@@ -456,7 +456,7 @@ function generateReportHTML(data: ReportData): string {
       synopsis.expectedOutcomes && synopsis.expectedOutcomes.length > 0
         ? `
       <h3>Expected Outcomes</h3>
-      <ul>${synopsis.expectedOutcomes.map((o) => `<li>${escapeHtml(o)}</li>`).join("")}</ul>
+      <ul>${synopsis.expectedOutcomes.map((o) => `<li>${escapeHtml(toString(o))}</li>`).join("")}</ul>
     `
         : ""
     }
@@ -487,12 +487,21 @@ function generateReportHTML(data: ReportData): string {
 </html>`;
 }
 
-function escapeHtml(text: string): string {
+function escapeHtml(text: unknown): string {
   if (!text) return "";
+  if (typeof text !== "string") return String(text);
   return text
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;")
     .replace(/'/g, "&#039;");
+}
+
+function toString(val: unknown): string {
+  if (typeof val === "string") return val;
+  if (typeof val === "number") return String(val);
+  if (Array.isArray(val)) return val.map(toString).join(", ");
+  if (val && typeof val === "object") return JSON.stringify(val);
+  return "";
 }

@@ -1,8 +1,15 @@
 import { StringOutputParser } from "@langchain/core/output_parsers";
 import { ChatPromptTemplate } from "@langchain/core/prompts";
-import { createMistralModel } from "../model";
+import { createFastModel } from "../model";
 
-const model = createMistralModel("mistral-large-latest", 0.4);
+let model: ReturnType<typeof createFastModel> | null = null;
+
+function getModel() {
+  if (!model) {
+    model = createFastModel(0.4);
+  }
+  return model;
+}
 
 const contradictionPrompt =
   ChatPromptTemplate.fromTemplate(`You are an expert at detecting conflicting information and contradictions in research content.
@@ -52,8 +59,9 @@ export async function contradictionAgent(
   query: string,
 ): Promise<ContradictionResult> {
   try {
+    const chatModel = getModel();
     const chain = contradictionPrompt
-      .pipe(model)
+      .pipe(chatModel)
       .pipe(new StringOutputParser());
     const result = await chain.invoke({ researchContent, query });
 

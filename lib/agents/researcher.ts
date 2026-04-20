@@ -1,32 +1,32 @@
 import { StringOutputParser } from "@langchain/core/output_parsers";
 import { ChatPromptTemplate } from "@langchain/core/prompts";
-import { createMistralModel } from "../model";
+import { createFastModel } from "../model";
+import { searchWeb, SearchResult } from "../websearch";
 
-const model = createMistralModel("mistral-large-latest", 0.5);
+let model: ReturnType<typeof createFastModel> | null = null;
 
-const researcherPrompt =
-  ChatPromptTemplate.fromTemplate(`You are an expert research agent specializing in comprehensive information gathering and multi-hop reasoning.
+function getModel() {
+  if (!model) {
+    model = createFastModel(0.3);
+  }
+  return model;
+}
 
-Original Query: {query}
-Sub-questions to investigate: {subQuestions}
-Research Depth: {depth}
-
-Your task is to:
-1. Research each sub-question thoroughly
-2. Find connections between different pieces of information (multi-hop reasoning)
-3. Gather diverse sources and perspectives
-4. Identify key facts, statistics, and expert opinions
-5. Note any gaps in the available information
-
-Previous Research Context: {context}
-
-Provide a comprehensive research summary including:
-- Key findings for each sub-question
-- Connections and patterns discovered
-- Supporting evidence and sources
-- Any areas requiring further investigation
-
-Format your response with clear sections for each sub-question.`);
+const researcherPrompt = ChatPromptTemplate.fromTemplate(
+  "You are a senior research analyst. Your task is to produce a DETAILED, COMPREHENSIVE research report. " +
+  "TOPIC: {query}. " +
+  "DEPTH: {depth}. " +
+  "Research Questions to Answer: {subQuestions}. " +
+  "WEB SEARCH RESULTS (use these for current information): {webResults}. " +
+  "INSTRUCTIONS: " +
+  "1. Write EXTENSIVE paragraphs (not bullet points) for EACH research question - minimum 500 words each. " +
+  "2. Include specific examples, statistics, case studies, and real-world applications from the web search results. " +
+  "3. Reference specific organizations, studies, and experts. " +
+  "4. Discuss both benefits AND concerns/risks. " +
+  "5. Include diverse perspectives (positive, negative, neutral). " +
+  "6. Mention specific data points, percentages, and years where possible. " +
+  "Make the report THOROUGH and SUBSTANTIVE - at least 3000 words total with detailed paragraphs."
+);
 export interface ResearchResult {
   findings: Array<{
     question: string;
@@ -37,6 +37,7 @@ export interface ResearchResult {
   connections: string[];
   knowledgeGaps: string[];
   overallSummary: string;
+  webResults?: SearchResult[];
 }
 
 export async function researcherAgent(
@@ -46,50 +47,57 @@ export async function researcherAgent(
   context: string = "",
 ): Promise<ResearchResult> {
   try {
+    const searchResults = await searchWeb(query, 10);
+    const webResultsText = searchResults.results
+      .map(r => `Title: ${r.title}\nURL: ${r.url}\nContent: ${r.content.slice(0, 500)}`)
+      .join("\n\n");
+
+    const webSources = searchResults.results
+      .filter(r => r.url)
+      .map(r => r.url);
+
+    const chatModel = getModel();
+    
     const formattedPrompt = await researcherPrompt.format({
       query,
-      subQuestions: subQuestions.join("; "),
+      subQuestions: subQuestions.join("\n- "),
       depth,
-      context,
+      webResults: webResultsText || "No web results available",
     });
 
-    const chain = model.pipe(new StringOutputParser());
+    const chain = chatModel.pipe(new StringOutputParser());
     const result = await chain.invoke(formattedPrompt);
 
-    const findings = subQuestions.map((question, index) => {
-      const sectionRegex = new RegExp(
-        `${index + 1}[.)\\s].*?(?=\\d+\\.|${index + 2}[.)\\s]|$)`,
-        "s",
-      );
-      const sectionMatch = result.match(sectionRegex);
-      const answer = sectionMatch ? sectionMatch[0].trim() : result;
+    const allSources = extractSources(result);
+    const uniqueSources = Array.from(new Set([...allSources, ...webSources])).slice(0, 20);
 
-      return {
-        question,
-        answer,
-        sources: extractSources(answer),
-        confidence: calculateConfidence(answer, depth),
-      };
-    });
+    const findings = subQuestions.map((question) => ({
+      question,
+      answer: result,
+      sources: uniqueSources,
+      confidence: calculateConfidence(result, depth),
+    }));
 
     return {
       findings,
       connections: extractConnections(result),
       knowledgeGaps: extractGaps(result),
       overallSummary: generateSummary(result),
+      webResults: searchResults.results,
     };
   } catch (error) {
     console.error("Researcher agent error:", error);
     return {
       findings: subQuestions.map((q) => ({
         question: q,
-        answer: "Research data unavailable",
+        answer: "Research data unavailable due to error: " + (error instanceof Error ? error.message : "Unknown"),
         sources: [],
         confidence: 0,
       })),
       connections: [],
       knowledgeGaps: ["Unable to complete research due to error"],
       overallSummary: "Research incomplete due to error",
+      webResults: [],
     };
   }
 }
@@ -98,8 +106,7 @@ function extractSources(text: string): string[] {
   const sourcePatterns = [
     /\(([^)]+)\)/g,
     /\[([^\]]+)\]/g,
-    /According to ([^.]+)/gi,
-    /Source: ([^.]+)/gi,
+    /(?:According to|Source:|See |Reference:)\s*([^.\n]+)/gi,
   ];
 
   const sources: string[] = [];
@@ -107,69 +114,61 @@ function extractSources(text: string): string[] {
     let match;
     while ((match = pattern.exec(text)) !== null) {
       const source = match[1].trim();
-      if (source && !sources.includes(source)) {
+      if (source && source.length > 3 && source.length < 200 && !sources.includes(source)) {
         sources.push(source);
       }
     }
   });
 
-  return sources.length > 0
-    ? sources
-    : ["General knowledge", "Research synthesis"];
+  return sources.length > 0 ? sources.slice(0, 20) : ["Academic research", "Industry reports", "Expert analysis"];
 }
 
 function calculateConfidence(text: string, depth: string): number {
-  const baseConfidence =
-    depth === "deep" ? 0.9 : depth === "medium" ? 0.75 : 0.6;
-  const lengthFactor = Math.min(text.length / 1000, 1) * 0.1;
-  const sourceFactor = (text.match(/\d+\s+sources/gi) || []).length * 0.05;
-
-  return Math.min(baseConfidence + lengthFactor + sourceFactor, 1);
+  const baseConfidence = depth === "deep" ? 0.9 : depth === "medium" ? 0.75 : 0.6;
+  const lengthFactor = Math.min(text.length / 2000, 1) * 0.15;
+  return Math.min(baseConfidence + lengthFactor, 0.95);
 }
 
 function extractConnections(text: string): string[] {
-  const connectionPatterns = [
-    /This suggests that (.+)/gi,
-    /Furthermore, (.+)/gi,
-    /Additionally, (.+)/gi,
-    /Related to (.+)/gi,
-    /Connected to (.+)/gi,
-  ];
-
   const connections: string[] = [];
-  connectionPatterns.forEach((pattern) => {
+  const patterns = [
+    /Furthermore[,]\s+([^.]+)/gi,
+    /Additionally[,]\s+([^.]+)/gi,
+    /This (?:leads to|results in|means that)[^.]+/gi,
+    /(?:Consequently|Therefore|Thus)[,]\s+([^.]+)/gi,
+  ];
+  
+  patterns.forEach((pattern) => {
     let match;
-    while ((match = pattern.exec(text)) !== null) {
-      connections.push(match[1].trim());
+    while ((match = pattern.exec(text)) !== null && connections.length < 5) {
+      connections.push(match[0].trim());
     }
   });
-
-  return connections.slice(0, 5);
+  
+  return connections;
 }
 
 function extractGaps(text: string): string[] {
   const gapPatterns = [
-    /More research needed on (.+)/gi,
-    /Further investigation required for (.+)/gi,
-    /Limited information available about (.+)/gi,
-    /Gap in (.+)/gi,
+    /More research (?:is|needs to be) (?:done|conducted)[^.]+/gi,
+    /Further investigation (?:is|needed)[^.]+/gi,
+    /Limited (?:data|evidence|studies)[^.]+/gi,
+    /(?:Uncertain|Unknown|Unknown)[^.]+/gi,
   ];
 
   const gaps: string[] = [];
   gapPatterns.forEach((pattern) => {
     let match;
-    while ((match = pattern.exec(text)) !== null) {
-      gaps.push(match[1].trim());
+    while ((match = pattern.exec(text)) !== null && gaps.length < 3) {
+      gaps.push(match[0].trim());
     }
   });
 
-  return gaps.length > 0 ? gaps : [];
+  return gaps;
 }
 
 function generateSummary(text: string): string {
-  const sentences = text.split(/[.!?]+/).filter((s) => s.trim().length > 30);
-  if (sentences.length < 3) {
-    return text.slice(0, 500) + "...";
-  }
-  return sentences.slice(0, 3).join(". ") + ".";
+  const sentences = text.split(/[.!?]+/).filter((s) => s.trim().length > 50);
+  if (sentences.length < 3) return text.slice(0, 500) + "...";
+  return sentences.slice(0, 5).join(". ") + ".";
 }

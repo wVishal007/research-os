@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo } from "react";
+import { useMemo } from "react";
 import ReactFlow, {
   Node,
   Edge,
@@ -17,7 +17,7 @@ import "reactflow/dist/style.css";
 interface GraphNode {
   id: string;
   label: string;
-  status: "pending" | "active" | "complete" | "error";
+  status: "pending" | "active" | "complete" | "error" | "skipped";
   duration?: number;
 }
 
@@ -47,6 +47,11 @@ const nodeColors = {
     border: "border-green-500",
     text: "text-green-400",
   },
+  skipped: {
+    bg: "bg-yellow-500/20",
+    border: "border-yellow-500/50",
+    text: "text-yellow-400",
+  },
   error: {
     bg: "bg-red-500/20",
     border: "border-red-500",
@@ -73,7 +78,7 @@ function CustomNode({
       />
       <div className="flex items-center gap-2">
         <div
-          className={`w-2 h-2 rounded-full ${data.status === "active" ? "bg-violet-500 animate-pulse" : data.status === "complete" ? "bg-green-500" : data.status === "error" ? "bg-red-500" : "bg-slate-500"}`}
+          className={`w-2 h-2 rounded-full ${data.status === "active" ? "bg-violet-500 animate-pulse" : data.status === "complete" ? "bg-green-500" : data.status === "error" ? "bg-red-500" : data.status === "skipped" ? "bg-yellow-500" : "bg-slate-500"}`}
         />
         <span className={`font-medium ${colors.text}`}>{data.label}</span>
       </div>

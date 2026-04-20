@@ -3,67 +3,24 @@ import { ChatPromptTemplate } from "@langchain/core/prompts";
 import type { FactCheckResult } from "./factChecker";
 import type { ContradictionResult } from "./contradiction";
 import type { ReflectionResult } from "./reflection";
-import { createMistralModel } from "../model";
+import { createFastModel } from "../model";
+import { validateAndCleanOutput } from "../utils";
 
-const model = createMistralModel("mistral-large-latest", 0.7);
+let model: ReturnType<typeof createFastModel> | null = null;
 
-const synthesisPrompt =
-  ChatPromptTemplate.fromTemplate(`You are an expert synthesis agent. Your role is to combine all research findings into a cohesive, well-structured output.
+function getModel() {
+  if (!model) {
+    model = createFastModel(0.7);
+  }
+  return model;
+}
 
-Original Query: {query}
-Research Depth: {depth}
-
-Planner Output (Sub-questions):
-{plannerOutput}
-
-Research Findings:
-{researchFindings}
-
-Fact-Check Results:
-{factCheckResults}
-
-Contradiction Analysis:
-{contradictionAnalysis}
-
-Reflection & Improvements:
-{reflectionResults}
-
-Your task:
-1. Synthesize all findings into a coherent narrative
-2. Organize information logically by themes or topics
-3. Highlight key insights and takeaways
-4. Ensure logical flow and progression of ideas
-5. Balance different perspectives fairly
-6. Maintain academic rigor while being accessible
-
-Generate a comprehensive synthesis with the following structure:
-
-## Title
-[Clear, descriptive title]
-
-## Executive Summary
-[2-3 paragraph overview of the research]
-
-## Key Insights
-- [Bullet point 1]
-- [Bullet point 2]
-- [etc.]
-
-## Section 1: [Topic Name]
-[Detailed analysis]
-
-## Section 2: [Topic Name]
-[Detailed analysis]
-
-[Continue with relevant sections...]
-
-## Conclusion
-[Summary of findings and implications]
-
-## References
-[Source 1]
-[Source 2]
-[etc.]`);
+const synthesisPrompt = ChatPromptTemplate.fromTemplate(
+  "Create a research synthesis about: {query}. " +
+  "Depth: {depth}. " +
+  "Research data: {researchFindings}. " +
+  "Return ONLY JSON format with title, executiveSummary, keyInsights array, sections array with heading and content, detailedAnalysis, implications, limitations, conclusion, and references array."
+);
 
 export interface SynthesisResult {
   title: string;
@@ -73,6 +30,9 @@ export interface SynthesisResult {
     heading: string;
     content: string;
   }>;
+  detailedAnalysis: string;
+  implications: string;
+  limitations: string;
   conclusion: string;
   references: string[];
   confidenceScore: number;
@@ -88,7 +48,8 @@ export async function synthesisAgent(
   reflectionResults: ReflectionResult,
 ): Promise<SynthesisResult> {
   try {
-    const chain = synthesisPrompt.pipe(model).pipe(new StringOutputParser());
+    const chatModel = getModel();
+    const chain = synthesisPrompt.pipe(chatModel).pipe(new StringOutputParser());
     const result = await chain.invoke({
       query,
       depth,
@@ -118,6 +79,9 @@ export async function synthesisAgent(
       executiveSummary: "Synthesis incomplete due to error",
       keyInsights: [],
       sections: [],
+      detailedAnalysis: "Analysis unavailable",
+      implications: "Implications unclear",
+      limitations: "Limitations unknown",
       conclusion: "Unable to generate conclusion",
       references: [],
       confidenceScore: 50,
@@ -128,6 +92,28 @@ export async function synthesisAgent(
 function parseSynthesisResult(
   text: string,
 ): Omit<SynthesisResult, "confidenceScore"> {
+  try {
+    const jsonMatch = text.match(/\{[\s\S]*\}/);
+    if (jsonMatch) {
+      const parsed = JSON.parse(jsonMatch[0]);
+      const cleaned = validateAndCleanOutput(parsed as Record<string, unknown>) as Record<string, unknown>;
+      return {
+        title: (cleaned.title as string) || "Research Report",
+        executiveSummary: (cleaned.executiveSummary as string) || "",
+        keyInsights: Array.isArray(cleaned.keyInsights) ? cleaned.keyInsights as string[] : [],
+        sections: Array.isArray(cleaned.sections) ? cleaned.sections as Array<{heading: string; content: string}> : [],
+        detailedAnalysis: (cleaned.detailedAnalysis as string) || (cleaned.conclusion as string) || "",
+        implications: (cleaned.implications as string) || "",
+        limitations: (cleaned.limitations as string) || "",
+        conclusion: (cleaned.conclusion as string) || "",
+        references: Array.isArray(cleaned.references) ? cleaned.references as string[] : [],
+      };
+    }
+  } catch (e) {
+    // Fall through to regex parsing
+  }
+
+  // Fallback: parse markdown format
   const titleMatch =
     text.match(/##\s*Title\s*\n(.+)/i) || text.match(/^#\s*(.+)/m);
   const title = titleMatch ? titleMatch[1].trim() : "Research Report";
@@ -183,6 +169,9 @@ function parseSynthesisResult(
     executiveSummary,
     keyInsights,
     sections,
+    detailedAnalysis: conclusion,
+    implications: "",
+    limitations: "",
     conclusion,
     references,
   };
