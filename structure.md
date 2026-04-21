@@ -2,7 +2,11 @@
 
 ## Overview
 
-ResearchOS is an autonomous AI research system that orchestrates multiple AI agents to conduct comprehensive research on any topic. It uses a sequential multi-agent pipeline to plan, research, fact-check, analyze contradictions, reflect, synthesize, and generate reports.
+ResearchOS is an autonomous **self-correcting AI research system** that orchestrates multiple AI agents to conduct comprehensive research on any topic. It features:
+- **STRICT pipeline enforcement** - Every step must execute, no skipping
+- **Auto-correction system** - Automatic regeneration on low trust scores or high plagiarism
+- **Adaptive feedback memory** - Learns from past queries to improve future outputs
+- **REAL trust score calculation** - Evidence-based scoring formula
 
 ## Technology Stack
 
@@ -12,12 +16,123 @@ ResearchOS is an autonomous AI research system that orchestrates multiple AI age
 - **Database**: MongoDB (with connection pooling)
 - **Authentication**: NextAuth.js with Google OAuth
 - **UI**: Tailwind CSS, shadcn/ui, Framer Motion, React Flow
-- **Vector Store**: Custom embeddings with cosine similarity
 
 ---
 
 ## Project Structure
 
+```
+ros/
+├── app/                          # Next.js App Router
+│   ├── page.tsx                  # Landing page (redirects auth users)
+│   ├── layout.tsx                # Root layout (SessionProvider, ThemeProvider)
+│   ├── about/page.tsx            # Developer about page
+│   ├── dashboard/
+│   │   ├── page.tsx             # Main dashboard (Protected)
+│   │   └── components/          # Dashboard components
+│   │       ├── DebateMode.tsx   # Pro/Con/Judge debate UI
+│   │       ├── TrustBreakdown.tsx # Trust score visualization
+│   │       ├── ReasoningPanel.tsx # AI reasoning display
+│   │       └── QueryInput.tsx    # Premium input component
+│   ├── auth/
+│   │   └── signin/page.tsx     # Sign in page
+│   │
+│   └── api/
+│       ├── auth/[...nextauth]/   # NextAuth.js routes
+│       ├── research/
+│       │   ├── route.ts        # Main sync research
+│       │   ├── stream/route.ts # SSE streaming
+│       │   ├── debate/        # Standalone debate API
+│       │   ├── history/route.ts # Research history
+│       │   ├── queries/route.ts # Saved queries
+│       │   └── analytics/route.ts # Analytics data
+│       ├── dissertation/route.ts # Dissertation generator
+│       └── report/route.ts     # HTML export
+│
+├── components/                   # Shared React components
+│   ├── AgentGraph.tsx           # React Flow visualization
+│   ├── AnalyticsCharts.tsx      # Recharts analytics
+│   ├── ResearchProgress.tsx     # Real-time progress
+│   ├── ProtectedRoute.tsx      # Route protection HOC
+│   ├── SessionProvider.tsx      # NextAuth wrapper
+│   ├── ThemeProvider.tsx        # Theme wrapper
+│   ├── Toast.tsx               # Toast notifications
+│   ├── DebateModeUI.tsx        # Debate mode (legacy)
+│   ├── PlagiarismPanel.tsx       # Plagiarism display
+│   ├── LiveExecutionPanel.tsx    # Real-time execution
+│   ├── ExecutiveSummaryCard.tsx # Summary card
+│   ├── SourcesList.tsx          # Sources list
+│   │
+│   └── ui/                     # Shadcn UI components
+│       ├── button.tsx, card.tsx, input.tsx
+│       ├── select.tsx, tabs.tsx, accordion.tsx
+│       ├── progress.tsx, badge.tsx, dialog.tsx
+│
+├── lib/                         # Core library
+│   ├── auth.ts                 # NextAuth configuration
+│   ├── config.ts               # Environment config
+│   ├── model.ts               # LLM model factory (cached)
+│   ├── utils.ts, utils-report.ts # Utilities
+│   ├── toast.tsx              # Toast helper
+│   ├── websearch.ts           # Web search utilities
+│   ├── feedback-memory.ts      # Adaptive feedback system
+│   │
+│   ├── agents/               # AI Agent implementations
+│   │   ├── planner.ts       # Query planning
+│   │   ├── researcher.ts   # Research execution
+│   │   ├── factChecker.ts  # Fact validation
+│   │   ├── contradiction.ts # Contradiction detection
+│   │   ├── reflection.ts # Reflection/improvement
+│   │   ├── synthesis.ts   # Content synthesis
+│   │   ├── report.ts     # Report generation
+│   │   ├── pro-con-judge.ts # Debate mode
+│   │   ├── index.ts     # Agent exports
+│   │   └── debate.ts   # Debate (legacy)
+│   │
+│   ├── langgraph/           # Agent orchestration (MAIN - uses lib/plugins/)
+│   └── flow.ts           # STRICT pipeline, all steps enforced
+│   │
+│   ├── plagiarism/       # Plagiarism detection utility
+│   └── similarity.ts    # ML similarity for reference
+│   │
+│   ├── generator/           # Document generators
+│   │   ├── dissertation.ts, synopsis.ts, progress.ts
+│   │
+│   ├── plugins/            # Plugin system
+│   │   ├── manager.ts, index.ts
+│   │
+│   ├── db/                 # Database layer
+│   │   └── mongodb.ts      # MongoDB connection
+│   │
+│   └── rag/                # RAG pipeline
+│       ├── embeddings.ts, retriever.ts
+│
+├── lib/types/           # TypeScript types
+│   └── schema.ts       # All interfaces (ResearchOutput, Plugin, etc.)
+│
+├── lib/plugins/         # STANDALONE plugins (no .opencode!)
+│   ├── validator.ts    # Output validation
+│   ├── plagiarism.ts   # Similarity detection
+│   ├── trust-score.ts  # REAL trust scoring
+│   ├── formatter.ts   # JSON cleaning
+│   ├── rewrite.ts     # Content rewriting
+│   └── index.ts       # Plugin exports
+│
+├── lib/langgraph/       # Main pipeline
+│   └── flow.ts        # Uses lib/plugins/
+│
+├── lib/feedback-memory.ts # Adaptive learning
+│
+├── types/                  # TypeScript types
+│   ├── next-auth.d.ts   # Session extensions
+│   └── output.ts      # Output interfaces
+│
+├── ai/                   # AI memory/context
+│   ├── memory.md, rules.md, graph.json
+│   └── tasks/initial-optimization.md
+│
+└── data/                 # Runtime data (auto-created)
+    └── feedback-memory.json # Feedback storage
 ```
 ros/
 ├── app/                          # Next.js App Router
@@ -101,68 +216,125 @@ ros/
 
 ---
 
-## Data Flow Architecture
+## STRICT Pipeline Architecture (NEW)
 
 ```
-┌─────────────────────────────────────────────────────────────────────────────┐
-│                              USER INTERFACE                                  │
-│                     (app/dashboard/page.tsx)                                │
-└────────────────────────────────┬────────────────────────────────────────────┘
-                                 │
-                                 │ POST /api/research/stream (SSE)
-                                 ▼
-┌─────────────────────────────────────────────────────────────────────────────┐
-│                        API ROUTE LAYER                                       │
-│                    (app/api/research/stream/route.ts)                      │
-│                                                                             │
-│  1. Validate request (query, depth)                                        │
-│  2. Check auth session → get userId                                        │
-│  3. Check cache → return if found                                         │
-│  4. Call runResearchFlow() → stream progress events                        │
-│  5. Save result to MongoDB with userId                                     │
-│  6. Cache result                                                            │
-└────────────────────────────────┬────────────────────────────────────────────┘
-                                 │
-                                 │ runResearchFlow(query, depth, onProgress)
-                                 ▼
-┌─────────────────────────────────────────────────────────────────────────────┐
-│                    AGENT ORCHESTRATION LAYER                                │
-│                    (lib/langgraph/flow.ts)                                  │
-│                                                                             │
-│  Sequential Pipeline:                                                      │
-│  ┌──────────┐  ┌──────────┐  ┌───────────┐  ┌─────────────┐              │
-│  │ Planner  │─▶│Researcher│─▶│FactChecker│─▶│Contradiction│              │
-│  └──────────┘  └──────────┘  └───────────┘  └─────────────┘              │
-│       │                                            │                        │
-│       │                                            ▼                        │
-│       │                                 ┌─────────────────┐                 │
-│       │                                 │   Reflection   │                 │
-│       │                                 └────────┬────────┘                 │
-│       │                                          │                          │
-│       │                                          ▼                          │
-│       │                                 ┌─────────────────┐                 │
-│       │                                 │    Synthesis   │                 │
-│       │                                 └────────┬────────┘                 │
-│       │                                          │                          │
-│       │                                          ▼                          │
-│       │                                 ┌─────────────────┐                 │
-│       └─────────────────────────────────▶│     Report      │                 │
-│                                         └─────────────────┘                 │
-└────────────────────────────────┬────────────────────────────────────────────┘
-                                 │
-                                 │ SSE events: stage, progress, sources, graph, complete
-                                 ▼
-┌─────────────────────────────────────────────────────────────────────────────┐
-│                        MODEL LAYER                                          │
-│                    (lib/model.ts - CACHED)                                  │
-│                                                                             │
-│  modelCache: Map<string, BaseChatModel>                                    │
-│       │                                                                     │
-│       └──▶ ChatMistralAI (@langchain/mistralai)                            │
-│                  │                                                          │
-│                  └──▶ getMistralApiKey() from config.ts                    │
-└─────────────────────────────────────────────────────────────────────────────┘
+┌────────────────────────────────────────────────────────────────────────────┐
+│                      USER INTERFACE                                │
+│              (app/dashboard/page.tsx)                          │
+└─────────────────────────────────────┬──────────────────────────────┘
+                                      │ POST /api/research/stream
+                                      ▼
+┌─────────────────────────────────────────────────────────────────┐
+│                 API ROUTE LAYER                                 │
+│          (app/api/research/stream/route.ts)                  │
+│                                                          │
+│  1. Validate request (query, depth)                     │
+│  2. Check auth → get userId                             │
+│  3. Call runResearchFlow() with plugins              │
+│  4. Stream progress events                         │
+│  5. Save to MongoDB with scores                  │
+└─────────────────────────────────────┬──────────────────────┘
+                                      │ runResearchFlow(query, depth)
+                                      ▼
+┌─────────────────────────────────────────────────────────────────┐
+│            STRICT PIPELINE (lib/langgraph/flow.ts)             │
+│                                                          │
+│  ALL steps MUST execute (no skipping):                    │
+│                                                          │
+│  ┌──────────┐  ┌──────────┐  ┌───────────┐  ┌─────────┐│
+│  │ Planner  │─▶│Researcher│─▶│FactChecker│─▶│Contra-  ││
+│  └──────────┘  └──────────┘  └───────────┘  │diction ││
+│       │                                   │        ││
+│       │                                   ▼        ││
+│       │                          ┌──────────────┐  ││
+│       │                          │  Reflection  │  │��
+│       │                          └──────┬───────┘  ││
+│       │                                 │          ││
+│       │                                 ▼          ││
+│       │                          ┌──────────────┐  ││
+│       │                          │  Synthesis  │  ││
+│       │                          └──────┬───────┘  ││
+│       │                                 │          ││
+│       │                                 ▼          ││
+│       │                          ┌──────────────┐ ││
+│       │                          │    Report    │  ││
+│       │                          └──────┬───────┘  ││
+│       │                                 │          ││
+│       │                                 ▼          ││
+│       │    ┌──────────────────────────────────┐ ││
+│       │    │     VALIDATOR PLUGIN (NEW)      │  ││
+│       │    │  Check: topic match, JSON valid │  ││
+│       │    └──────────────┬───────────────┘  ││
+│       │                   │                  ││
+│       │    ┌──────────────▼───────────────┐  ││
+│       │    │  PLAGIARISM PLUGIN (NEW)     │  ││
+│       │    │  Calculate plagiarismScore   │  ││
+│       │    └──────────────┬───────────────┘  ││
+│       │                   │                  ││
+│       │    ┌──────────────▼───────────────┐  ││
+│       │    │   REWRITE PLUGIN (NEW)      │  ││
+│       │    │  Improve if plagiarism>60 │  ││
+│       │    └──────────────┬───────────────┘  ││
+│       │                   │                  ││
+│       │    ┌──────────────▼───────────────┐  ││
+│       │    │ TRUST-SCORE PLUGIN (NEW)   │  ││
+│       │    │ 0.4*sourceQuality        │  ││
+│       │    │ 0.3*sourceCount           │  ││
+│       │    │ 0.2*consistency           │  ││
+│       │    │ 0.1*citations            │  ││
+│       │    └──────────────┬───────────────┘  ││
+│       │                   │                  ││
+│       │    ┌──────────────▼───────────────┐  ││
+│       │    │ OUTPUT FORMATTER (NEW)      │  ││
+│       │    │  Ensure valid JSON         │  ││
+│       │    │  Remove [object Object]    │  ││
+│       │    └──────────────┬───────────────┘  ││
+│       │                   │                  ││
+│       └───────────────────▶│                 ││
+│                            ▼                  ││
+│                    ┌──────────────┐          ││
+│                    │   Debate    │          ││
+│                    └─────────────┘          ││
+└──────────────────────────────────────────────────────────────┘
+                                      │
+                    │ Auto-correction (max 2 retries)
+                    ▼
+┌─────────────────────────────────────────────────────────────────┐
+│          ADAPTIVE FEEDBACK MEMORY (lib/feedback-memory.ts)       │
+│                                                             │
+│  Records: query, scores, failures, corrections              │
+│  Stored in: data/feedback-memory.json                       │
+│  Used for: getImprovements(), getPromptsAdjustment()        │
+└─────────────────────────────────────────────────────────────┘
 ```
+
+---
+
+## Trust Score Calculation (REAL)
+
+```
+trustScore = 
+  0.4 × sourceQuality +      // Avg quality of sources (0-100)
+  0.3 × sourceCount +       // min(sources/10, 1) × 100
+  0.2 × consistencyScore + // 100 - (contradictions × 10)
+  0.1 × citationCoverage  // % claims with sources
+
+Also computed:
+- sourceReliability (%)
+- plagiarismScore (0-100)
+- contradictionCount
+```
+
+---
+
+## Auto-Correction Rules
+
+| Condition | Action | Max Retries |
+|-----------|--------|-------------|
+| `trustScore < 60` | Regenerate synthesis | 2 |
+| `plagiarismScore > 60` | Rewrite content | 2 |
+| `validationFailed` | Regenerate output | 2 |
 
 ---
 
@@ -181,25 +353,31 @@ ros/
       │         │      │ Session  │                       │
       │         │      └──────────┘                       │
       │         │           │                            │
-      │    session?         │                            │
-      │    redirect         │ callback                    │
+      │    session?         │ callback                    │
+      │    redirect         │                            │
       │         │           ▼                            │
       │         └───────▶ /dashboard                     │
 ```
 
 ---
 
-## Agent Pipeline Details
+## Pipeline Steps (DETAILED)
 
-| Step | Agent | Function | Input | Output |
-|------|-------|----------|-------|--------|
-| 1 | **Planner** | Break query into sub-questions | query, depth | {subQuestions, searchTerms} |
-| 2 | **Researcher** | Gather information | query, subQuestions, depth | {findings, connections, gaps, summary} |
-| 3 | **FactChecker** | Validate claims | researchContent, query | {validatedClaims, reliability, notes} |
-| 4 | **Contradiction** | Detect conflicts | researchContent, query | {contradictions, consistency} |
-| 5 | **Reflection** | Improve content | researchContent, factCheck, contradiction, query, depth | {weaknesses, enhancedContent, score} |
-| 6 | **Synthesis** | Combine all findings | plannerOutput, researchFindings, factCheck, contradiction, reflection | {title, summary, sections, confidence} |
-| 7 | **Report** | Generate final report | synthesisContent, factCheckSummary, contradictionSummary | {title, executiveSummary, keyFindings, markdown} |
+| Step | Component | Function | Auto-Correct |
+|------|----------|----------|-------------|
+| 1 | **Planner** | Extract query intent, sub-questions | - |
+| 2 | **Researcher** | Gather from 5+ credible sources | - |
+| 3 | **FactChecker** | Validate claims | - |
+| 4 | **Contradiction** | Detect conflicts | - |
+| 5 | **Reflection** | Improve if reliability < 80 | - |
+| 6 | **Synthesis** | Combine all findings | - |
+| 7 | **Report** | Generate final report | - |
+| 8 | **Validator** | Check topic match, JSON | Regenerate |
+| 9 | **Plagiarism** | Calculate similarity | - |
+| 10 | **Rewrite** | Improve if score > 60 | - |
+| 11 | **Trust-Score** | REAL scoring formula | Regenerate |
+| 12 | **OutputFormatter** | Clean JSON output | - |
+| 13 | **Debate** | Pro/Con/Judge analysis | - |
 
 ---
 

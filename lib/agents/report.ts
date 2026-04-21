@@ -13,9 +13,19 @@ function getModel() {
 }
 
 const reportPrompt = ChatPromptTemplate.fromTemplate(
-  "Write a comprehensive research report about: {query}. " +
-  "Use this research data: {synthesisContent}. " +
-  "Return ONLY JSON format with title, executive_summary, introduction, key_findings array, detailed_analysis, implications, limitations, conclusion, and references array."
+  `Write a comprehensive research report about: {query}.
+  
+IMPORTANT ACADEMIC INTEGRITY RULES:
+1. NEVER copy directly from sources - ALWAYS paraphrase deeply (change words, structure, sentence flow)
+2. Use multi-source synthesis - combine ideas from multiple sources, not single sources
+3. Add numbered citations [1], [2], etc. for specific claims
+4. Include a references array with all sources used
+
+ACADEMIC INTEGRITY NOTICE (must include in report):
+"This report is generated via multi-source synthesis and deep paraphrasing. All information has been reworded and synthesized from multiple sources to ensure originality."
+
+Use this research data: {synthesisContent}.
+Return ONLY JSON format with title, executive_summary, introduction, key_findings array, detailed_analysis, implications, limitations, conclusion, references array, originality_score (0-100), and citation_map (object mapping [n] to source URL or name).`
 );
 
 export interface ReportResult {
@@ -29,6 +39,8 @@ export interface ReportResult {
   conclusion: string;
   references: string[];
   markdown: string;
+  originalityScore: number;
+  citationMap: Record<string, string>;
 }
 
 export async function reportAgent(
@@ -63,16 +75,34 @@ export async function reportAgent(
       conclusion: "Unable to generate",
       references: [],
       markdown: "# Report Generation Failed",
+      originalityScore: 0,
+      citationMap: {},
     };
   }
 }
 
 function parseReportResult(text: string, fallbackQuery: string): ReportResult {
+  let originalityScore = 75;
+  let citationMap: Record<string, string> = {};
+  
   try {
     const jsonMatch = text.match(/\{[\s\S]*\}/);
     if (jsonMatch) {
       const parsed = JSON.parse(jsonMatch[0]);
       const cleaned = validateAndCleanOutput(parsed as Record<string, unknown>) as Record<string, unknown>;
+      
+      if (cleaned.originality_score !== undefined) {
+        originalityScore = typeof cleaned.originality_score === 'number' ? cleaned.originality_score : 75;
+      } else if (cleaned.originalityScore !== undefined) {
+        originalityScore = typeof cleaned.originalityScore === 'number' ? cleaned.originalityScore : 75;
+      }
+      
+      if (cleaned.citation_map && typeof cleaned.citation_map === 'object') {
+        citationMap = cleaned.citation_map as Record<string, string>;
+      } else if (cleaned.citationMap && typeof cleaned.citationMap === 'object') {
+        citationMap = cleaned.citationMap as Record<string, string>;
+      }
+      
       return {
         title: (cleaned.title as string) || fallbackQuery,
         executiveSummary: (cleaned.executive_summary as string) || (cleaned.executiveSummary as string) || "",
@@ -84,13 +114,15 @@ function parseReportResult(text: string, fallbackQuery: string): ReportResult {
         conclusion: (cleaned.conclusion as string) || "",
         references: Array.isArray(cleaned.references) ? cleaned.references as string[] : [],
         markdown: text,
+        originalityScore,
+        citationMap,
       };
     }
   } catch (e) {
     // Fall through to old parser
   }
 
-  // Fallback to old parser
+  // Fallback to old parser with originality calculation
   const titleMatch = text.match(/TITLE:\s*(.+)/i);
   const title = titleMatch ? titleMatch[1].trim() : fallbackQuery;
 
@@ -122,6 +154,14 @@ function parseReportResult(text: string, fallbackQuery: string): ReportResult {
     ? refsMatch[1].split(",").map(r => r.replace(/^\[\d+\]\s*/, "").trim()).filter(Boolean).slice(0, 10)
     : [];
 
+  originalityScore = calculateOriginalityScore(text, references.length);
+  
+  const citationMatches = text.match(/\[\d+\]/g) || [];
+  const uniqueCitations = Array.from(new Set(citationMatches));
+  uniqueCitations.forEach((cit, idx) => {
+    citationMap[cit] = references[idx] || `Source ${idx + 1}`;
+  });
+
   return {
     title,
     executiveSummary: executiveSummary || text.slice(0, 400),
@@ -133,5 +173,22 @@ function parseReportResult(text: string, fallbackQuery: string): ReportResult {
     conclusion: conclusion || "Further research is needed to explore these findings.",
     references,
     markdown: text,
+    originalityScore,
+    citationMap,
   };
+}
+
+function calculateOriginalityScore(text: string, referenceCount: number): number {
+  const wordCount = text.split(/\s+/).length;
+  const uniqueWordCount = new Set(text.toLowerCase().split(/\s+/)).size;
+  const repetitionRatio = uniqueWordCount / Math.max(wordCount, 1);
+  
+  const citationDensity = (text.match(/\[\d+\]/g) || []).length / Math.max(wordCount, 1);
+  
+  let score = 50;
+  score += repetitionRatio * 30;
+  score += Math.min(citationDensity * 100, 15);
+  score += Math.min(referenceCount * 2, 10);
+  
+  return Math.min(Math.max(Math.round(score), 0), 100);
 }

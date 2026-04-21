@@ -1,274 +1,243 @@
-# ResearchOS - Autonomous AI Research & Dissertation Generator
+# ResearchOS - Autonomous Self-Correcting AI Research System
 
-A premium full-stack AI system that performs deep autonomous research using multi-agent architecture, validates and refines information, and generates structured reports with citations.
+A production-grade AI research system with **STRICT pipeline enforcement**, **auto-correction**, and **adaptive feedback memory**. Conducts comprehensive research using multi-agent architecture with real trust scoring.
 
 ![ResearchOS](https://img.shields.io/badge/ResearchOS-AI%20Powered-violet)
 ![Next.js](https://img.shields.io/badge/Next.js-14-black)
 ![LangGraph](https://img.shields.io/badge/LangGraph-Multi--Agent-blue)
 ![Mistral](https://img.shields.io/badge/Mistral%20AI-LLM-orange)
 
-## Features
+---
 
-### Multi-Agent AI System
+## Key Features
 
-- **Planner Agent**: Breaks query into structured sub-questions
-- **Research Agent**: Multi-hop retrieval using RAG
-- **Fact-Check Agent**: Validates claims using sources
-- **Contradiction Agent**: Detects conflicting information
-- **Reflection Agent**: Improves weak/incomplete responses
-- **Synthesis Agent**: Combines all results
-- **Report Agent**: Generates structured output
+### 🧠 STRICT Pipeline Execution (NO SKIPPING)
 
-### Authentication & User Management
+All 13 steps execute in exact order:
+1. **Planner** → Extract intent, create sub-questions
+2. **Researcher** → Gather from 5+ credible sources
+3. **FactChecker** → Validate claims
+4. **Contradiction** → Detect conflicts
+5. **Reflection** → Improve weak responses
+6. **Synthesis** → Combine findings
+7. **Report** → Generate structured output
+8. **Validator** → Verify topic match, valid JSON
+9. **Plagiarism** → Calculate similarity score
+10. **Rewrite** → Improve if high similarity
+11. **Trust-Score** → REAL calculation (not fake)
+12. **OutputFormatter** → Clean JSON output
+13. **Debate** → Pro/Con/Judge analysis
+
+### 📊 REAL Trust Score Engine
+
+```
+trustScore = 
+  0.4 × sourceQuality +     // Avg quality of sources
+  0.3 × sourceCount +        // min(sources/10, 1) × 100
+  0.2 × consistencyScore + // 100 - (contradictions × 10)
+  0.1 × citationCoverage   // % claims with sources
+```
+
+### 🔄 Auto-Correction System
+
+| Condition | Action | Max Retries |
+|-----------|--------|-------------|
+| trustScore < 60 | Regenerate with more sources | 2 |
+| plagiarismScore > 60 | Rewrite content | 2 |
+| validationFailed | Regenerate output | 2 |
+
+### 🧠 Adaptive Feedback Memory
+
+- Records all query results to `data/feedback-memory.json`
+- Provides `getImprovements()` for analytics
+- Provides `getPromptsAdjustment()` for prompt tuning
+
+---
+
+## Architecture (NO .opencode)
+
+All plugins are now in `lib/plugins/` - completely self-contained:
+
+```
+lib/
+├── types/schema.ts    # All TypeScript interfaces
+├── plugins/           # Standalone plugins
+│   ├── validator.ts    # Output validation
+│   ├── plagiarism.ts  # Similarity detection
+│   ├── trust-score.ts  # REAL trust calculation
+│   ├── formatter.ts   # JSON cleaning
+│   ├── rewrite.ts     # Content rewriting
+│   └── index.ts       # Exports
+├── langgraph/         # Main pipeline
+│   └── flow.ts       # Uses lib/plugins/
+└── feedback-memory.ts # Adaptive learning
+```
+
+---
+
+## Authentication & User Management
 
 - **NextAuth.js** with Google OAuth
-- Protected dashboard route
-- Per-user saved queries and history
-- Secure session management
-- Theme toggle (light/dark)
+- Protected dashboard
+- Per-user queries and history with scores
 
-### Output Formats
+---
 
-- Structured Research Report
-- Academic Dissertation (6 chapters)
-- Research Synopsis
-- Progress Reports (4 phases)
+## Output Formats
 
-### Visual Analytics
+- **Research Report** - Structured with sections
+- **Debate Analysis** - Pro/Con with judge verdict
+- **Trust Breakdown** - Score visualization
+- **Sources** - Clickable URLs
+
+---
+
+## Visual Analytics
 
 - Real-time agent flow graph (React Flow)
-- Confidence score charts
-- Source distribution pie charts
+- Trust score & plagiarism score
+- Source reliability charts
 - Phase completion tracking
 
-### Web Search Integration
-
-- Live web search using Tavily API
-- Current information fetched during research
-- Sources automatically included in reports
-- Fallback to mock results in test mode
-
-### User Analytics Dashboard
-
-- Total research count
-- Average confidence scores
-- Average execution time
-- Depth distribution (Basic/Medium/Deep)
-- Activity by month (last 12 months)
-- Recent research list
+---
 
 ## Tech Stack
 
-**Frontend:**
-
+### Frontend
 - Next.js 14+ (App Router)
 - TypeScript
-- Tailwind CSS
-- Shadcn UI
-- Framer Motion
-- React Flow
-- Recharts
+- Tailwind CSS, Shadcn UI
+- Framer Motion animations
+- React Flow graph visualization
 
-**Backend:**
-
+### Backend
 - Next.js Route Handlers
-- LangChain
-- LangGraph
+- LangChain + LangGraph
 - Mistral AI API
 
-**Database:**
+### Database
+- MongoDB (connection pooling)
 
-- MongoDB (optional)
-- NextAuth.js
-
-**Authentication:**
-
-- NextAuth.js
-- Google OAuth Provider
+---
 
 ## Getting Started
 
-### Prerequisites
-
-- Node.js 18+
-- Mistral AI API Key ([Get one here](https://console.mistral.ai/))
-- Google OAuth Credentials (for authentication)
-
-### Installation
-
-1. Clone the repository:
-
-```bash
-git clone <repository-url>
-cd ros
-```
-
-2. Install dependencies:
-
+### 1. Install Dependencies
 ```bash
 npm install
 ```
 
-3. Set up environment variables:
-
+### 2. Environment Variables
 ```bash
 cp .env.example .env.local
-```
-
-4. Edit `.env.local` and add your credentials:
-
-```env
-# Mistral AI
-MISTRAL_API_KEY=your_api_key_here
-
-# Google OAuth (get from Google Cloud Console)
+# Fill in your credentials:
+MISTRAL_API_KEY=your_api_key
 GOOGLE_CLIENT_ID=your_client_id
 GOOGLE_CLIENT_SECRET=your_client_secret
-
-# NextAuth (generate a random secret)
-NEXTAUTH_SECRET=your_random_secret
-NEXTAUTH_URL=http://localhost:3000
-
-# MongoDB (optional)
-MONGODB_URI=mongodb://localhost:27017
-
-# Optional: Web Search (Tavily API)
-TAVILY_API_KEY=your_tavily_api_key_here
-
-# Optional
-TEST_MODE=false
+MONGODB_URI=your_mongodb_uri
 ```
 
-5. Start the development server:
-
+### 3. Run Development Server
 ```bash
 npm run dev
 ```
 
-6. Open [http://localhost:3000](http://localhost:3000)
+### 4. Open Browser
+```
+http://localhost:3000
+```
+
+---
+
+## API Endpoints
+
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| POST | `/api/research/stream` | SSE streaming research |
+| GET | `/api/research/history` | User research history |
+| POST | `/api/research/queries` | Save query |
+| DELETE | `/api/research/queries/[id]` | Delete query |
+| POST | `/api/dissertation` | Generate dissertation |
+| POST | `/api/report` | HTML export |
+
+---
+
+## Response Fields
+
+All research responses include:
+```json
+{
+  "report": { "title", "executiveSummary", ... },
+  "debate": { "pro": [], "con": [], "judge": {...} },
+  "confidenceScore": 0-100,
+  "trustScore": 0-100,
+  "plagiarismScore": 0-100,
+  "sourceReliability": 0-100,
+  "contradictionCount": number,
+  "sources": ["url1", "url2", ...],
+  "graphData": { "nodes": [], "edges": [] },
+  "executionTime": ms
+}
+```
+
+---
 
 ## Project Structure
 
 ```
 ros/
-├── app/                          # Next.js App Router
-│   ├── page.tsx                  # Landing page (redirects auth)
-│   ├── layout.tsx                # Root layout with providers
-│   ├── about/page.tsx            # Developer about page
-│   ├── dashboard/page.tsx        # Protected research dashboard
-│   ├── auth/
-│   │   └── signin/page.tsx       # Sign in page
-│   └── api/
-│       ├── auth/[...nextauth]/   # NextAuth endpoints
-│       ├── research/
-│       │   ├── route.ts          # Research endpoint
-│       │   ├── stream/route.ts  # Streaming research
-│       │   ├── history/route.ts # User research history
-│       │   ├── analytics/route.ts # User analytics
-│       │   ├── queries/route.ts # Save/load queries
-│       │   └── queries/[id]/    # Delete queries
-│       ├── dissertation/route.ts
-│       └── report/route.ts      # HTML export
-│
-├── components/                   # React components
-│   ├── AgentGraph.tsx           # React Flow visualization
-│   ├── AnalyticsCharts.tsx      # Recharts analytics
-│   ├── ResearchProgress.tsx      # Progress tracking
-│   ├── ProtectedRoute.tsx       # Auth protection
-│   ├── SessionProvider.tsx      # NextAuth wrapper
-│   ├── ThemeProvider.tsx        # Theme wrapper
-│   ├── Toast.tsx                # Toast notifications
-│   └── ui/                      # Shadcn UI components
-│
-├── lib/                          # Core library
-│   ├── auth.ts                  # NextAuth configuration
-│   ├── config.ts                # Configuration
-│   ├── model.ts                 # LLM model factory (cached)
-│   ├── utils.ts                 # Utility functions
-│   ├── websearch.ts             # Tavily web search
-│   │
-│   ├── agents/                  # AI Agents
-│   │   ├── planner.ts
-│   │   ├── researcher.ts
-│   │   ├── factChecker.ts
-│   │   ├── contradiction.ts
-│   │   ├── reflection.ts
-│   │   ├── synthesis.ts
-│   │   └── report.ts
-│   │
-│   ├── generator/               # Content generators
-│   │   ├── dissertation.ts
-│   │   ├── synopsis.ts
-│   │   └── progress.ts
-│   │
-│   ├── langgraph/               # Agent orchestration
-│   │   └── flow.ts              # Sequential pipeline
-│   │
-│   ├── db/                      # Database
-│   │   └── mongodb.ts           # MongoDB with connection pool
-│   │
-│   └── rag/                     # RAG pipeline
-│       ├── embeddings.ts
-│       └── retriever.ts
-│
-└── types/                       # TypeScript types
-    └── next-auth.d.ts
+├── app/                    # Next.js App Router
+│   ├── dashboard/          # Main dashboard
+│   │   └── components/    # DebateMode, TrustBreakdown
+│   └── api/               # API routes
+│       └── research/       # Research endpoints
+├── lib/
+│   ├── langgraph/         # Core pipeline (flow.ts)
+│   ├── feedback-memory.ts # Adaptive learning
+│   ├── pipeline/          # Alternative pipeline
+│   ├── plagiarism/       # Similarity detection
+│   ├── agents/           # All AI agents
+│   └── generator/       # Document generators
+├── components/            # Shared UI components
+├── .opencode/            # Plugin architecture
+│   ├── plugins/          # Plugin implementations
+│   └── core/            # Schema, event bus
+└── data/                 # Runtime data (auto-created)
 ```
-
-## Usage
-
-### Authentication Flow
-
-1. Visit the landing page `/`
-2. Click "Sign In" to authenticate with Google
-3. Redirected to `/dashboard` after sign in
-4. Access saved queries and research history
-
-### Research Flow
-
-1. Enter your research query in the input field
-2. Select research depth (Basic, Medium, Deep)
-3. Click "Start Research"
-4. Watch the multi-agent system work in real-time
-5. View generated reports, dissertations, and analytics
-
-## Optimizations
-
-- **LLM Model Caching**: Models are cached to avoid recreation
-- **Connection Pooling**: MongoDB uses connection pooling (maxPoolSize: 10)
-- **Component Memoization**: AgentGraph wrapped with `memo()`
-- **Node Status Caching**: Tracks node statuses across flows
-
-## API Reference
-
-### POST /api/research/stream
-
-Run autonomous research with streaming updates.
-
-**Request:**
-
-```json
-{
-  "query": "Impact of AI on healthcare",
-  "depth": "basic" | "medium" | "deep",
-  "useCache": true
-}
-```
-
-**Response:** Server-Sent Events (SSE) stream
-
-## Research Depth
-
-| Level  | Time     | Iterations | Thoroughness  |
-| ------ | -------- | ---------- | ------------- |
-| Basic  | ~1-2 min | 1          | Overview      |
-| Medium | ~2-3 min | 2          | Comprehensive |
-| Deep   | ~3-5 min | 3          | Exhaustive    |
-
-## License
-
-MIT License - See LICENSE file for details
 
 ---
 
-Built with modern AI frameworks and a passion for academic research automation.
+## Pipeline Visualization
+
+```
+User Input → [Planner] → [Researcher] → [FactChecker] → [Contradiction]
+               │                                              │
+               │                                              ▼
+               │                                    [Reflection]
+               │                                              │
+               │                                              ▼
+               │                                    [Synthesis] → [Report]
+               │                                              │
+               └─────────────────────────────▶ [Validator]
+                                         │
+                                         ▼
+                                    [Plagiarism]
+                                         │
+                                         ▼
+                                       [Rewrite]
+                                         │
+                                         ▼
+                                    [Trust-Score]
+                                         │
+                                         ▼
+                                   [OutputFormatter]
+                                         │
+                                         ▼
+                                       [Debate] → Final Output
+```
+
+---
+
+## License
+
+MIT

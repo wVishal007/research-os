@@ -13,19 +13,29 @@ function getModel() {
 }
 
 const researcherPrompt = ChatPromptTemplate.fromTemplate(
-  "You are a senior research analyst. Your task is to produce a DETAILED, COMPREHENSIVE research report. " +
-  "TOPIC: {query}. " +
-  "DEPTH: {depth}. " +
-  "Research Questions to Answer: {subQuestions}. " +
-  "WEB SEARCH RESULTS (use these for current information): {webResults}. " +
-  "INSTRUCTIONS: " +
-  "1. Write EXTENSIVE paragraphs (not bullet points) for EACH research question - minimum 500 words each. " +
-  "2. Include specific examples, statistics, case studies, and real-world applications from the web search results. " +
-  "3. Reference specific organizations, studies, and experts. " +
-  "4. Discuss both benefits AND concerns/risks. " +
-  "5. Include diverse perspectives (positive, negative, neutral). " +
-  "6. Mention specific data points, percentages, and years where possible. " +
-  "Make the report THOROUGH and SUBSTANTIVE - at least 3000 words total with detailed paragraphs."
+  `You are a senior research analyst. Your task is to produce a DETAILED, COMPREHENSIVE research report.
+
+CRITICAL ACADEMIC INTEGRITY RULES:
+- NEVER copy directly from web results - ALWAYS paraphrase in your own words
+- Synthesize information from MULTIPLE sources, never rely on single source
+- Change sentence structure, vocabulary, and organization
+- Add citations as [1], [2], etc. for each claim
+
+TOPIC: {query}.
+DEPTH: {depth}.
+Research Questions to Answer: {subQuestions}.
+WEB SEARCH RESULTS (use these for current information): {webResults}.
+
+INSTRUCTIONS:
+1. Write EXTENSIVE paragraphs (not bullet points) for EACH research question - minimum 500 words each.
+2. Include specific examples, statistics, case studies, and real-world applications from the web search results.
+3. Reference specific organizations, studies, and experts with citations [1], [2], etc.
+4. Discuss both benefits AND concerns/risks.
+5. Include diverse perspectives (positive, negative, neutral).
+6. Mention specific data points, percentages, and years where possible.
+7. DEEPLY PARAPHRASE all source content - change words, structure, and flow.
+
+Make the report THOROUGH and SUBSTANTIVE - at least 3000 words total with detailed paragraphs.`
 );
 export interface ResearchResult {
   findings: Array<{

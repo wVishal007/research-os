@@ -5,6 +5,77 @@ import { isTestMode } from '@/lib/config';
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth';
 
+function sanitizeValue(value: unknown): string {
+  if (value === null || value === undefined) return "";
+  if (typeof value === 'string') return value;
+  if (typeof value === 'number' || typeof value === 'boolean') return String(value);
+  if (Array.isArray(value)) {
+    return value.map(sanitizeValue).join(' ');
+  }
+  if (typeof value === 'object') {
+    const obj = value as Record<string, unknown>;
+    const text = obj.text || obj.content || obj.title || obj.summary || obj.description || obj.main || obj.body;
+    if (text) return String(text);
+    const keys = Object.keys(obj).slice(0, 5);
+    return keys.map(k => sanitizeValue(obj[k])).join(' | ');
+  }
+  return String(value);
+}
+
+function sanitizeTextField(value: unknown): string {
+  const result = sanitizeValue(value);
+  return typeof result === 'string' ? result : String(result);
+}
+
+function sanitizeArrayItem(item: unknown): string {
+  return sanitizeTextField(item);
+}
+
+function sanitizeFindings(findings: unknown[]): string[] {
+  if (!Array.isArray(findings)) return [];
+  return findings.map(item => {
+    const result = sanitizeTextField(item);
+    return result.length > 0 ? result : "Data unavailable";
+  });
+}
+
+function sanitizeNestedValues(obj: unknown): unknown {
+  if (obj === null || obj === undefined) return null;
+  if (typeof obj === 'string' || typeof obj === 'number' || typeof obj === 'boolean') return obj;
+  
+  if (Array.isArray(obj)) {
+    return obj.map(item => sanitizeNestedValues(item));
+  }
+  
+  if (typeof obj === 'object') {
+    const record = obj as Record<string, unknown>;
+    const sanitized: Record<string, unknown> = {};
+    
+    for (const key of Object.keys(record)) {
+      const value = record[key];
+      if (typeof value === 'string') {
+        sanitized[key] = value;
+      } else if (typeof value === 'number' || typeof value === 'boolean') {
+        sanitized[key] = value;
+      } else if (Array.isArray(value)) {
+        sanitized[key] = value.map(item => sanitizeNestedValues(item));
+      } else if (typeof value === 'object' && value !== null) {
+        const nestedStr = sanitizeTextField(value);
+        if (typeof nestedStr === 'string' && nestedStr.length > 200) {
+          sanitized[key] = nestedStr;
+        } else {
+          sanitized[key] = sanitizeNestedValues(value);
+        }
+      } else {
+        sanitized[key] = String(value);
+      }
+    }
+    return sanitized;
+  }
+  
+  return obj;
+}
+
 interface ResearchRequest {
   query: string;
   depth: 'basic' | 'medium' | 'deep';
@@ -85,11 +156,9 @@ export async function POST(
             return;
           }
 
-          const sources =
-            researchResult.state.researchResult?.findings
-              .flatMap((f) => f.sources)
-              .filter((s, i, arr) => arr.indexOf(s) === i)
-              .slice(0, 10) || [];
+          const rawSources = researchResult.state.researchResult?.findings
+              .flatMap((f) => f.sources) || [];
+            const sources = rawSources.map(sanitizeArrayItem).filter((s, i, arr) => s && arr.indexOf(s) === i).slice(0, 20);
 
           try {
             await saveResearchResult({
@@ -126,27 +195,61 @@ export async function POST(
             console.error('Failed to save to database:', dbError);
           }
 
+          const debateData = researchResult.state.debateResult
+            ? {
+                pro: researchResult.state.debateResult.forPosition.arguments.slice(0, 5),
+                con: researchResult.state.debateResult.againstPosition.arguments.slice(0, 5),
+                judge: {
+                  verdict: researchResult.state.debateResult.judgeAnalysis.winner === "tie" ? "neutral" as const : researchResult.state.debateResult.judgeAnalysis.winner,
+                  reasoning: researchResult.state.debateResult.judgeAnalysis.reasoning,
+                  winner: researchResult.state.debateResult.judgeAnalysis.winner === "tie" ? "neutral" as const : researchResult.state.debateResult.judgeAnalysis.winner,
+                  score: researchResult.state.debateResult.judgeAnalysis.score,
+                  keyInsights: researchResult.state.debateResult.judgeAnalysis.keyInsights.slice(0, 5),
+                },
+                balancedConclusion: researchResult.state.debateResult.balancedConclusion,
+              }
+            : null;
+
+          console.log("[Stream API] Debate data flow:", {
+            hasDebateResult: !!researchResult.state.debateResult,
+            debateDataKeys: debateData ? Object.keys(debateData) : null,
+          });
+
           const resultData = {
             success: true,
             report: researchResult.state.reportResult
               ? {
-                  title: researchResult.state.reportResult.title,
-                  executiveSummary: researchResult.state.reportResult.executiveSummary,
-                  introduction: researchResult.state.reportResult.introduction,
-                  keyFindings: researchResult.state.reportResult.keyFindings,
-                  detailedAnalysis: researchResult.state.reportResult.detailedAnalysis,
-                  implications: researchResult.state.reportResult.implications,
-                  limitations: researchResult.state.reportResult.limitations,
-                  conclusion: researchResult.state.reportResult.conclusion,
-                  references: researchResult.state.reportResult.references,
-                  markdown: researchResult.state.reportResult.markdown,
+                  title: sanitizeTextField(researchResult.state.reportResult.title) || "Research Report",
+                  executiveSummary: sanitizeTextField(researchResult.state.reportResult.executiveSummary) || "No summary available",
+                  introduction: sanitizeTextField(researchResult.state.reportResult.introduction) || "",
+                  keyFindings: sanitizeFindings(researchResult.state.reportResult.keyFindings as unknown[]),
+                  detailedAnalysis: sanitizeTextField(researchResult.state.reportResult.detailedAnalysis) || "",
+                  implications: sanitizeTextField(researchResult.state.reportResult.implications) || "",
+                  limitations: sanitizeTextField(researchResult.state.reportResult.limitations) || "",
+                  conclusion: sanitizeTextField(researchResult.state.reportResult.conclusion) || "",
+                  references: sanitizeFindings(researchResult.state.reportResult.references as unknown[]),
+                  markdown: sanitizeTextField(researchResult.state.reportResult.markdown) || "",
+                  originalityScore: researchResult.state.reportResult.originalityScore || 75,
+                  citationMap: researchResult.state.reportResult.citationMap || {},
                 }
               : null,
-            dissertation: researchResult.state.dissertationResult || null,
-            synopsis: researchResult.state.synopsisResult || null,
-            progressReports: researchResult.state.progressReports || null,
-            confidenceScore: researchResult.state.confidenceScore,
+            dissertation: researchResult.state.dissertationResult 
+              ? sanitizeNestedValues(researchResult.state.dissertationResult) as typeof researchResult.state.dissertationResult
+              : null,
+            synopsis: researchResult.state.synopsisResult
+              ? sanitizeNestedValues(researchResult.state.synopsisResult) as typeof researchResult.state.synopsisResult
+              : null,
+            progressReports: researchResult.state.progressReports
+              ? sanitizeNestedValues(researchResult.state.progressReports) as typeof researchResult.state.progressReports
+              : null,
+            debate: debateData,
+            confidenceScore: researchResult.state.confidenceScore || 0,
+            trustScore: researchResult.state.trustScore || 0,
+            plagiarismScore: researchResult.state.plagiarismScore || 0,
+            sourceReliability: researchResult.state.sourceReliability || 0,
+            contradictionCount: researchResult.state.contradictionCount || 0,
             sources,
+            sourceCredibility: researchResult.state.factCheckResult?.overallReliability || 0,
             graphData: researchResult.graphData,
             executionTime: researchResult.executionTime,
           };

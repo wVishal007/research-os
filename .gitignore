@@ -88,3 +88,34 @@ coverage/
 # =========================
 *.pem
 *.key
+
+# =========================
+# Project-specific ignore
+# =========================
+
+# Temporary files
+temp_*.txt
+*.tmp
+
+# Report outputs (can regenerate)
+report/*.pdf
+report/*.txt
+report/*.md
+
+# AI memory files (regenerated)
+ai/memory.md
+ai/graph.json
+ai/tasks/
+
+# .opencode - Plugin architecture (DEVELOPMENT ONLY)
+# Keep completely hidden - lib/plugins/ has standalone versions
+.opencode/
+
+# Runtime data (auto-created on each run)
+data/
+
+# Middleware artifacts
+.git/
+!.git/HEAD
+!.git/config
+!.git/description

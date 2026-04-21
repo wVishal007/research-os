@@ -41,6 +41,7 @@ import {
   FileSearch,
   PanelLeftClose,
   PanelLeft,
+  Scale,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -77,6 +78,8 @@ import AgentGraph from "@/components/AgentGraph";
 import AnalyticsCharts from "@/components/AnalyticsCharts";
 import ResearchProgress from "@/components/ResearchProgress";
 import { ToastContainer, toast } from "@/components/Toast";
+import DebateMode from "./components/DebateMode";
+import TrustBreakdown from "./components/TrustBreakdown";
 
 type ResearchDepth = "basic" | "medium" | "deep";
 type AgentStatus =
@@ -101,6 +104,63 @@ interface GraphNode {
 interface GraphEdge {
   source: string;
   target: string;
+}
+
+function formatAnyToString(value: unknown, maxLength: number = 500): string {
+  if (value === null || value === undefined) return "Data unavailable";
+  if (typeof value === 'string') return value.slice(0, maxLength);
+  if (typeof value === 'number' || typeof value === 'boolean') return String(value);
+  if (Array.isArray(value)) {
+    return value.map(item => formatAnyToString(item, maxLength)).join(' ');
+  }
+  if (typeof value === 'object') {
+    const obj = value as Record<string, unknown>;
+    const text = obj.text || obj.content || obj.title || obj.summary || obj.description || obj.name;
+    if (text) return String(text).slice(0, maxLength);
+    const keys = Object.keys(obj).slice(0, 5);
+    const parts = keys.map(k => formatAnyToString(obj[k], maxLength / keys.length));
+    return parts.join(' | ').slice(0, maxLength);
+  }
+  return String(value).slice(0, maxLength);
+}
+
+function safeRender(value: unknown): string {
+  try {
+    return formatAnyToString(value, 1000);
+  } catch {
+    return "Data unavailable";
+  }
+}
+
+function formatFindingItem(finding: unknown): string {
+  return safeRender(finding);
+}
+
+function formatRefItem(ref: unknown, index: number): string {
+  const text = safeRender(ref);
+  return `${index + 1}. ${text}`;
+}
+
+function getCredibilityBadge(score: number): { label: string; color: string } {
+  if (score >= 80) return { label: "HIGH", color: "bg-green-500/20 text-green-400" };
+  if (score >= 50) return { label: "MEDIUM", color: "bg-yellow-500/20 text-yellow-400" };
+  return { label: "LOW", color: "bg-red-500/20 text-red-400" };
+}
+
+function getConfidenceExplanation(
+  confidenceScore: number,
+  sourceCount: number,
+): string {
+  const parts: string[] = [];
+  if (sourceCount >= 10) parts.push(`${sourceCount} unique sources analyzed`);
+  else if (sourceCount >= 5) parts.push(`${sourceCount} sources reviewed`);
+  else parts.push(`Limited coverage (${sourceCount} sources)`);
+  
+  if (confidenceScore >= 80) parts.push("high confidence");
+  else if (confidenceScore >= 60) parts.push("moderate confidence");
+  else parts.push("lower confidence");
+  
+  return `Based on: ${parts.join(", ")}`;
 }
 
 interface ResearchResult {
@@ -148,12 +208,31 @@ interface ResearchResult {
     estimatedCompletion: string;
   } | null;
   confidenceScore: number;
+  trustScore: number;
+  plagiarismScore: number;
+  sourceReliability: number;
+  contradictionCount: number;
+  originalityScore?: number;
+  citationMap?: Record<string, string>;
+  sourceCredibility?: number;
   sources: string[];
   graphData: {
     nodes: GraphNode[];
     edges: GraphEdge[];
   };
   executionTime: number;
+  debate?: {
+    pro: Array<{ claim: string; evidence: string; source?: string }>;
+    con: Array<{ claim: string; evidence: string; source?: string }>;
+    judge: {
+      verdict: string;
+      reasoning: string;
+      winner: "pro" | "con" | "neutral";
+      score: { pro: number; con: number };
+      keyInsights: string[];
+    };
+    balancedConclusion: string;
+  };
 }
 
 const statusSteps: {
@@ -226,6 +305,8 @@ export default function Home() {
   >([]);
   const [validationError, setValidationError] = useState<string | null>(null);
   const [sourcesCount, setSourcesCount] = useState(0);
+  const [stageMessage, setStageMessage] = useState<string>("");
+  const [stageDetail, setStageDetail] = useState<string>("");
   const [liveGraphData, setLiveGraphData] = useState<{ nodes: GraphNode[]; edges: GraphEdge[] }>({ nodes: [], edges: [] });
   const [testMode, setTestMode] = useState(false);
   const [history, setHistory] = useState<Array<{ _id: string; query: string; createdAt: string; confidenceScore: number }>>([]);
@@ -265,11 +346,13 @@ export default function Home() {
 
     setIsLoading(true);
     setError(null);
-setResult(null);
+    setResult(null);
     setDisplayedResult(null);
     setCurrentStatus('planning');
     setProgress(5);
     setSourcesCount(0);
+    setStageMessage("");
+    setStageDetail("");
     setLiveGraphData({ nodes: [], edges: [] });
 
     try {
@@ -314,16 +397,19 @@ setResult(null);
 
               switch (event.type) {
                 case "stage":
-                  const stageData = event.data as { status: string; message: string };
+                  const stageData = event.data as { status: string; message: string; detail?: string };
                   setCurrentStatus(stageData.status as AgentStatus);
+                  setStageMessage(stageData.message || "");
+                  setStageDetail(stageData.detail || "");
                   break;
                 case "progress":
                   const progressData = event.data as { progress: number };
                   setProgress(progressData.progress);
                   break;
                 case "sources":
-                  const sourcesData = event.data as { count: number };
+                  const sourcesData = event.data as { count: number; detail?: string };
                   setSourcesCount(sourcesData.count);
+                  if (sourcesData.detail) setStageDetail(sourcesData.detail);
                   break;
                 case "graph":
                   setLiveGraphData(event.data as { nodes: GraphNode[]; edges: GraphEdge[] });
@@ -777,6 +863,8 @@ setResult(null);
                           progress={progress}
                           sourcesCount={sourcesCount}
                           error={error}
+                          stageMessage={stageMessage}
+                          detail={stageDetail}
                         />
                       </CardContent>
                     </Card>
@@ -880,6 +968,10 @@ setResult(null);
                                     synopsis: r.synopsisResult || null,
                                     progressReports: r.progressReports || null,
                                     confidenceScore: r.confidenceScore || 0,
+                                    trustScore: r.trustScore || 0,
+                                    plagiarismScore: r.plagiarismScore || 0,
+                                    sourceReliability: r.sourceReliability || 0,
+                                    contradictionCount: r.contradictionCount || 0,
                                     sources: [],
                                     graphData: r.graphData || { nodes: [], edges: [] },
                                     executionTime: r.executionTime || 0,
@@ -961,6 +1053,14 @@ setResult(null);
                                   <span>--</span>
                                 )}
                               </p>
+                              {activeResult && (
+                                <p className="text-xs text-muted-foreground mt-1">
+                                  {getConfidenceExplanation(
+                                    activeResult.confidenceScore,
+                                    activeResult.sources?.length || 0,
+                                  )}
+                                </p>
+                              )}
                             </div>
                             <div className="p-3 rounded-full bg-violet-500/10">
                               <Shield className="w-6 h-6 text-violet-500" />
@@ -979,6 +1079,11 @@ setResult(null);
                               <p className="text-3xl font-bold text-blue-500">
                                 {activeResult?.sources?.length ?? 0}
                               </p>
+                              {activeResult?.sourceCredibility !== undefined && (
+                                <span className={`text-xs px-2 py-0.5 rounded ${getCredibilityBadge(activeResult.sourceCredibility).color}`}>
+                                  {getCredibilityBadge(activeResult.sourceCredibility).label} CREDIBILITY
+                                </span>
+                              )}
                             </div>
                             <div className="p-3 rounded-full bg-blue-500/10">
                               <Database className="w-6 h-6 text-blue-500" />
@@ -1055,9 +1160,38 @@ setResult(null);
                       </CardContent>
                     </Card>
 
+                    {activeResult && (
+                      <TrustBreakdown
+                        trustScore={Math.round((activeResult.confidenceScore || 0) * 0.6 + (activeResult.sourceCredibility || 0) * 0.4)}
+                        factors={[
+                          {
+                            name: "Confidence Score",
+                            score: Math.round(activeResult.confidenceScore || 0),
+                            weight: 0.4,
+                            description: "Overall research confidence"
+                          },
+                          {
+                            name: "Source Reliability",
+                            score: Math.round(activeResult.sourceCredibility || 0),
+                            weight: 0.35,
+                            description: "Fact-checker reliability rating"
+                          },
+                          {
+                            name: "Source Count",
+                            score: Math.min(100, ((activeResult.sources?.length || 0) / 20) * 100),
+                            weight: 0.25,
+                            description: `${activeResult.sources?.length || 0} unique sources analyzed`
+                          }
+                        ]}
+                        reliability={(activeResult.confidenceScore || 0) >= 75 ? "high" : (activeResult.confidenceScore || 0) >= 50 ? "medium" : "low"}
+                      />
+                    )}
+
                     <Tabs defaultValue="report" className="space-y-4">
                       <TabsList className="bg-white/5 flex overflow-x-auto">
                         <TabsTrigger value="report" className="text-xs md:text-sm">Report</TabsTrigger>
+                        <TabsTrigger value="sources" className="text-xs md:text-sm">Sources</TabsTrigger>
+                        <TabsTrigger value="debate" className="text-xs md:text-sm">Debate</TabsTrigger>
                         <TabsTrigger value="dissertation" className="text-xs md:text-sm">
                           Dissertation
                         </TabsTrigger>
@@ -1131,21 +1265,27 @@ setResult(null);
                                   )
                                 </AccordionTrigger>
                                 <AccordionContent>
-                                  <ul className="space-y-2">
-                                    {(activeResult?.report?.keyFindings || []).map(
+                                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                                    {(activeResult?.report?.keyFindings || []).slice(0, 6).map(
                                       (finding, i) => (
-                                        <li
+                                        <div
                                           key={i}
-                                          className="flex items-start gap-2"
+                                          className="p-4 bg-gradient-to-br from-white/5 to-white/10 rounded-lg border border-white/10 hover:border-violet-500/30 transition-all"
                                         >
-                                          <CheckCircle2 className="w-4 h-4 text-green-500 mt-1 shrink-0" />
-                                          <span className="text-muted-foreground">
-                                            {typeof finding === 'string' ? finding : JSON.stringify(finding)}
-                                          </span>
-                                        </li>
+                                          <div className="flex items-start gap-2">
+                                            <div className="p-1.5 rounded-full bg-green-500/20 text-green-500 shrink-0">
+                                              <CheckCircle2 className="w-3 h-3" />
+                                            </div>
+                                            <div className="flex-1 min-w-0">
+                                              <p className="text-sm text-muted-foreground" style={{ display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
+                                                {safeRender(finding)}
+                                              </p>
+                                            </div>
+                                          </div>
+                                        </div>
                                       ),
                                     )}
-                                  </ul>
+                                  </div>
                                 </AccordionContent>
                               </AccordionItem>
 
@@ -1185,7 +1325,7 @@ setResult(null);
                                           key={i}
                                           className="text-sm text-muted-foreground"
                                         >
-                                          {i + 1}. {typeof ref === 'string' ? ref : JSON.stringify(ref)}
+                                          {safeRender(ref)}
                                         </li>
                                       ),
                                     )}
@@ -1193,6 +1333,107 @@ setResult(null);
                                 </AccordionContent>
                               </AccordionItem>
                             </Accordion>
+                          </CardContent>
+                        </Card>
+                      </TabsContent>
+
+                      <TabsContent value="debate">
+                        <Card className="glass-card border-white/5">
+                          <CardHeader>
+                            <CardTitle className="flex items-center gap-2">
+                              <Scale className="w-5 h-5 text-violet-500" />
+                              Debate Analysis
+                            </CardTitle>
+                            <CardDescription>
+                              Pro vs Con analysis with judge verdict
+                            </CardDescription>
+                          </CardHeader>
+                          <CardContent>
+                            {activeResult?.debate ? (
+                              <DebateMode debateData={activeResult.debate} />
+                            ) : (
+                              <div className="text-center py-8 text-muted-foreground">
+                                <Scale className="w-12 h-12 mx-auto mb-3 opacity-50" />
+                                <p>No debate analysis available</p>
+                                <p className="text-xs mt-1">Debate will appear after research completes</p>
+                              </div>
+                            )}
+                          </CardContent>
+                        </Card>
+                      </TabsContent>
+
+                      <TabsContent value="sources">
+                        <Card className="glass-card border-white/5">
+                          <CardHeader>
+                            <CardTitle className="flex items-center gap-2">
+                              <Database className="w-5 h-5 text-blue-500" />
+                              Sources & References
+                            </CardTitle>
+                            <CardDescription>
+                              {activeResult?.sources?.length || 0} sources analyzed
+                            </CardDescription>
+                          </CardHeader>
+                          <CardContent className="space-y-4">
+                            {(activeResult?.sources && activeResult.sources.length > 0) ? (
+                              <div className="space-y-3">
+                                {activeResult.sources.map((source, i) => {
+                                  const urlMatch = String(source).match(/(https?:\/\/[^\s]+)/);
+                                  const url = urlMatch?.[1];
+                                  return (
+                                    <div 
+                                      key={i} 
+                                      className="p-3 bg-white/5 rounded-lg hover:bg-white/10 transition-colors"
+                                    >
+                                      <div className="flex items-start justify-between gap-2">
+                                        <div className="flex-1 min-w-0">
+                                          <div className="flex items-center gap-2">
+                                            <span className="text-xs text-muted-foreground">[{i + 1}]</span>
+                                            <span className="text-sm text-blue-400 font-medium">
+                                              {safeRender(source)}
+                                            </span>
+                                          </div>
+                                          {url && (
+                                            <a 
+                                              href={url} 
+                                              target="_blank" 
+                                              rel="noopener noreferrer"
+                                              className="text-xs text-muted-foreground hover:text-blue-400 transition-colors block mt-1 truncate"
+                                            >
+                                              {url}
+                                            </a>
+                                          )}
+                                        </div>
+                                        <Badge variant="outline" className="text-xs shrink-0">
+                                          {getCredibilityBadge(activeResult.sourceCredibility || 50).label}
+                                        </Badge>
+                                      </div>
+                                    </div>
+                                  );
+                                })}
+                              </div>
+                            ) : (
+                              <div className="text-center py-8 text-muted-foreground">
+                                <Database className="w-12 h-12 mx-auto mb-3 opacity-50" />
+                                <p>No sources available</p>
+                                <p className="text-xs mt-1">Sources will appear after research completes</p>
+                              </div>
+                            )}
+                            
+                            {activeResult?.report?.references && activeResult.report.references.length > 0 && (
+                              <div className="pt-4 border-t border-white/10">
+                                <h4 className="font-medium mb-3 flex items-center gap-2">
+                                  <BookOpen className="w-4 h-4" />
+                                  References
+                                </h4>
+                                <ul className="space-y-2">
+                                  {activeResult.report.references.map((ref, i) => (
+                                    <li key={i} className="text-sm text-muted-foreground">
+                                      {safeRender(ref)}
+                                    </li>
+                                  ))}
+                                </ul>
+                              </div>
+                            )}
                           </CardContent>
                         </Card>
                       </TabsContent>
@@ -1303,7 +1544,7 @@ setResult(null);
                                       </AccordionTrigger>
                                       <AccordionContent>
                                         <p className='text-muted-foreground leading-relaxed whitespace-pre-wrap'>
-                                          {typeof chapter.content === 'string' ? chapter.content : JSON.stringify(chapter.content) || 'No content available'}
+                                          {safeRender(chapter.content) || 'No content available'}
                                         </p>
                                       </AccordionContent>
                                     </AccordionItem>
@@ -1350,7 +1591,7 @@ setResult(null);
                                       className="text-sm text-muted-foreground flex items-start gap-2"
                                     >
                                       <Target className="w-4 h-4 text-violet-500 mt-0.5" />
-                                      {typeof obj === 'string' ? obj : JSON.stringify(obj)}
+                                      {safeRender(obj)}
                                     </li>
                                   ),
                                 )}
@@ -1447,7 +1688,7 @@ setResult(null);
                                                 {section?.heading || ''}
                                               </h5>
                                               <p className="text-sm text-muted-foreground mt-1">
-                                                {typeof section?.content === 'string' ? section.content : JSON.stringify(section?.content) || ''}
+                                                {safeRender(section?.content)}
                                               </p>
                                             </div>
                                           ))}
@@ -1464,7 +1705,7 @@ setResult(null);
                                                       className="text-sm text-muted-foreground flex items-center gap-2"
                                                     >
                                                       <CheckCircle2 className="w-3 h-3 text-green-500" />
-                                                      {typeof task === 'string' ? task : JSON.stringify(task)}
+                                                      {safeRender(task)}
                                                     </li>
                                                   ),
                                                 )}
@@ -1570,6 +1811,10 @@ setResult(null);
                             synopsis: r.synopsisResult || null,
                             progressReports: r.progressReports || null,
                             confidenceScore: r.confidenceScore || 0,
+                            trustScore: r.trustScore || 0,
+                            plagiarismScore: r.plagiarismScore || 0,
+                            sourceReliability: r.sourceReliability || 0,
+                            contradictionCount: r.contradictionCount || 0,
                             sources: [],
                             graphData: r.graphData || { nodes: [], edges: [] },
                             executionTime: r.executionTime || 0,

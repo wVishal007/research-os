@@ -9,6 +9,27 @@ interface ResearchRequest {
   depth: "basic" | "medium" | "deep";
 }
 
+interface Argument {
+  claim: string;
+  evidence: string;
+  source?: string;
+}
+
+interface JudgeVerdict {
+  verdict: string;
+  reasoning: string;
+  winner: "pro" | "con" | "neutral";
+  score: { pro: number; con: number };
+  keyInsights: string[];
+}
+
+interface DebateData {
+  pro: Argument[];
+  con: Argument[];
+  judge: JudgeVerdict;
+  balancedConclusion: string;
+}
+
 interface ResearchResponse {
   success: boolean;
   report: {
@@ -65,6 +86,7 @@ interface ResearchResponse {
     currentPhase: string;
     estimatedCompletion: string;
   } | null;
+  debate: DebateData | null;
   confidenceScore: number;
   sources: string[];
   graphData: {
@@ -97,6 +119,7 @@ export async function POST(
           dissertation: null,
           synopsis: null,
           progressReports: null,
+          debate: null,
           confidenceScore: 0,
           sources: [],
           graphData: { nodes: [], edges: [] },
@@ -116,6 +139,7 @@ export async function POST(
           dissertation: null,
           synopsis: null,
           progressReports: null,
+          debate: null,
           confidenceScore: 0,
           sources: [],
           graphData: { nodes: [], edges: [] },
@@ -140,6 +164,7 @@ export async function POST(
           dissertation: null,
           synopsis: null,
           progressReports: null,
+          debate: null,
           confidenceScore: 0,
           sources: [],
           graphData: researchResult.graphData,
@@ -184,6 +209,28 @@ export async function POST(
       console.error("Failed to save to database:", dbError);
     }
 
+    const debateData: DebateData | null = researchResult.state.debateResult
+      ? {
+          pro: researchResult.state.debateResult.forPosition.arguments.slice(0, 5),
+          con: researchResult.state.debateResult.againstPosition.arguments.slice(0, 5),
+          judge: {
+            verdict: researchResult.state.debateResult.judgeAnalysis.winner === "tie" ? "neutral" : researchResult.state.debateResult.judgeAnalysis.winner,
+            reasoning: researchResult.state.debateResult.judgeAnalysis.reasoning,
+            winner: (researchResult.state.debateResult.judgeAnalysis.winner === "tie" ? "neutral" : researchResult.state.debateResult.judgeAnalysis.winner) as "pro" | "con" | "neutral",
+            score: researchResult.state.debateResult.judgeAnalysis.score,
+            keyInsights: researchResult.state.debateResult.judgeAnalysis.keyInsights.slice(0, 5),
+          },
+          balancedConclusion: researchResult.state.debateResult.balancedConclusion,
+        }
+      : null;
+
+    console.log("[API] Debate data flow:", {
+      hasDebateResult: !!researchResult.state.debateResult,
+      debateDataKeys: debateData ? Object.keys(debateData) : null,
+      proArgsCount: debateData?.pro.length || 0,
+      conArgsCount: debateData?.con.length || 0,
+    });
+
     return NextResponse.json({
       success: true,
       report: researchResult.state.reportResult
@@ -205,6 +252,7 @@ export async function POST(
       dissertation: null,
       synopsis: synopsis || null,
       progressReports: progressReports || null,
+      debate: debateData,
       confidenceScore: researchResult.state.confidenceScore,
       sources,
       graphData: researchResult.graphData,
@@ -220,6 +268,7 @@ export async function POST(
         dissertation: null,
         synopsis: null,
         progressReports: null,
+        debate: null,
         confidenceScore: 0,
         sources: [],
         graphData: { nodes: [], edges: [] },
