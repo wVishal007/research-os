@@ -289,18 +289,18 @@ export default function Home() {
 case "complete":
       case "flow_complete": {
         const completeData = event.data as any;
-        const isSuccess = completeData.success === true;
-
-        if (isSuccess) {
+        
+        if (completeData && (completeData.success === true || completeData.reportResult)) {
           setResult(completeData);
           setDisplayedResult(completeData);
           setCurrentStatus("complete");
           setProgress(100);
+          setError(null);
           setActiveTab("research");
           loadHistory();
           loadSavedQueries();
         } else {
-          setError(completeData.error || "Research failed");
+          setError(completeData?.error || "Research failed. Please try again.");
           setCurrentStatus("error");
         }
         setIsLoading(false);
@@ -666,10 +666,10 @@ case "complete":
           <div className="grid grid-cols-1 md:grid-cols-12 gap-4 md:gap-6">
             <div className="md:col-span-4 lg:col-span-3 xl:col-span-3 space-y-4 md:space-y-6">
               <Card className="glass-card border-white/5 bg-gradient-to-b from-white/5 to-transparent">
-                <CardHeader>
+                <CardHeader className="pb-2">
                   <CardTitle className="flex items-center gap-2 text-lg">
                     <Sparkles className="w-5 h-5 text-violet-500" />
-                    What do you want to research today?
+                    Research
                   </CardTitle>
                   <CardDescription>
                     Ask anything about AI, finance, health, science...
@@ -683,18 +683,58 @@ case "complete":
                       </p>
                     )}
                     <Input
-                      placeholder="Ask anything about AI, finance, health..."
+                      placeholder="Ask anything..."
                       value={query}
                       onChange={(e) => {
                         setQuery(e.target.value);
                         setValidationError(null);
                       }}
-                      className="pr-20 bg-white/5 border-white/10 focus:border-violet-500/50 text-base py-6"
+                      onKeyDown={(e) => e.key === "Enter" && handleStartResearch()}
+                      className="bg-white/5 border-white/10 focus:border-violet-500/50 text-base py-5"
                       disabled={isLoading}
                     />
+                  </div>
+
+                  <div className="flex flex-wrap gap-2">
+                    {["AI in healthcare", "Future of jobs", "Climate change"].map((suggestion, idx) => (
+                      <motion.button
+                        key={idx}
+                        whileHover={{ scale: 1.02 }}
+                        whileTap={{ scale: 0.98 }}
+                        onClick={() => setQuery(suggestion)}
+                        className="px-3 py-1.5 text-xs bg-white/5 hover:bg-violet-500/20 border border-white/10 rounded-full transition-colors cursor-pointer text-muted-foreground hover:text-foreground"
+                      >
+                        {suggestion}
+                      </motion.button>
+                    ))}
+                  </div>
+
+                  <div className="flex items-center justify-between pt-2 border-t border-white/5">
+                    <div className="flex items-center gap-2">
+                      <Select
+                        value={depth}
+                        onValueChange={(v) => setDepth(v as ResearchDepth)}
+                        disabled={isLoading}
+                      >
+                        <SelectTrigger className="w-[120px] h-8 bg-white/5 border-white/10 text-xs">
+                          <SelectValue placeholder="Depth" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="basic">Basic</SelectItem>
+                          <SelectItem value="medium">Medium</SelectItem>
+                          <SelectItem value="deep">Deep</SelectItem>
+                        </SelectContent>
+                      </Select>
+
+                      <Badge variant="outline" className="gap-1 h-8 text-xs">
+                        <Clock className="w-3 h-3" />
+                        ~{depth === "deep" ? "3-5" : depth === "medium" ? "2-3" : "1-2"} min
+                      </Badge>
+                    </div>
+
                     <Button
                       size="sm"
-                      className="absolute right-1 top-1 h-8"
+                      className="bg-violet-600 hover:bg-violet-500"
                       onClick={handleStartResearch}
                       disabled={isLoading || !query.trim()}
                     >
@@ -702,58 +742,11 @@ case "complete":
                         <Loader2 className="w-4 h-4 animate-spin" />
                       ) : (
                         <>
-                          Start
+                          Search
                           <ArrowRight className="w-4 h-4 ml-1" />
                         </>
                       )}
                     </Button>
-                  </div>
-
-                  <motion.div 
-                    className="flex flex-wrap gap-2"
-                    initial={{ opacity: 0 }}
-                    animate={{ opacity: 1 }}
-                    transition={{ delay: 0.2 }}
-                  >
-                    {["AI in healthcare", "Future of jobs", "Climate change solutions"].map((suggestion, idx) => (
-                      <motion.button
-                        key={idx}
-                        whileHover={{ scale: 1.02 }}
-                        whileTap={{ scale: 0.98 }}
-                        onClick={() => setQuery(suggestion)}
-                        className="px-3 py-1.5 text-xs bg-white/5 hover:bg-violet-500/20 hover:border-violet-500/30 border border-white/10 rounded-full transition-colors cursor-pointer text-muted-foreground hover:text-foreground"
-                      >
-                        {suggestion}
-                      </motion.button>
-                    ))}
-                  </motion.div>
-
-                  <div className="flex flex-wrap gap-2 pt-2 border-t border-white/5">
-                    <Select
-                      value={depth}
-                      onValueChange={(v) => setDepth(v as ResearchDepth)}
-                      disabled={isLoading}
-                    >
-                      <SelectTrigger className="w-[140px] bg-white/5 border-white/10">
-                        <SelectValue placeholder="Depth" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="basic">Basic</SelectItem>
-                        <SelectItem value="medium">Medium</SelectItem>
-                        <SelectItem value="deep">Deep</SelectItem>
-                      </SelectContent>
-                    </Select>
-
-                    <Badge variant="outline" className="gap-1">
-                      <Clock className="w-3 h-3" />~
-                      {depth === "deep"
-                        ? "3-5"
-                        : depth === "medium"
-                          ? "2-3"
-                          : "1-2"}{" "}
-                      min
-                    </Badge>
-                    <Button variant='outline' size='sm' onClick={() => { if (confirm('Enable test mode? Uses mock responses')) window.location.href = '/?test=true'; }}>Test</Button>
                   </div>
                 </CardContent>
               </Card>

@@ -333,6 +333,9 @@ components/
 ├── dashboard/          # Dashboard components
 │   ├── PaperFinder.tsx
 │   ├── DataInsight.tsx
+│   ├── DashboardLayout.tsx  # NEW: AI OS layout
+│   ├── CommandInput.tsx       # NEW: Centerpiece UI
+│   ├── ResearchResultCard.tsx # NEW: Result cards
 │   └── ...
 ├── AgentGraph.tsx
 ├── AnalyticsCharts.tsx
@@ -382,3 +385,39 @@ Built with:
 - Recharts
 - Lucide React icons
 - next-themes
+
+---
+
+## NEW Components (2024 AI OS Redesign)
+
+### DashboardLayout.tsx
+Futuristic AI OS-style layout with:
+- Fixed top header with glass blur
+- Collapsible sidebar with grouped navigation (Research, Explore, Account)
+- Framer Motion animations
+- Responsive mobile support
+
+### CommandInput.tsx
+Centerpiece research input with:
+- Large centered textarea design
+- "What do you want to research today?" heading
+- Suggestion chips (AI in healthcare, Future of jobs, etc.)
+- Focus/hover gradient effects
+- Keyboard hint (Press Enter to start)
+- Depth selector + estimated time
+
+### ResearchResultCard.tsx
+Enhanced results with:
+- Metric cards with gradients (Confidence, Sources, Time)
+- Hover scale animations
+- Confidence color indicators
+- Status badges
+- Glass card design
+
+### Key Design Principles
+- Dark-first UI (#0c0c0f background)
+- Violet accent (#8b5cf6)
+- Subtle glassmorphism (NOT overused)
+- Soft borders (white/10)
+- Low opacity backgrounds
+- Framer Motion micro-interactions
