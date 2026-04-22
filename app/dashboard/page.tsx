@@ -587,7 +587,7 @@ case "complete":
 
         <div className="flex flex-1">
           {sidebarOpen && (
-            <aside className={`w-48 md:w-56 lg:w-64 min-h-[calc(100vh-57px)] md:min-h-[calc(100vh-73px)] border-r border-white/5 bg-gray-900/95 dark:bg-gray-900/95 backdrop-blur-sm p-2 md:p-4 space-y-1 md:space-y-2 fixed md:relative z-40 ${sidebarOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'} transition-transform`}>
+            <aside className={`w-48 md:w-56 lg:w-64 min-h-[calc(100vh-57px)] md:min-h-[calc(100vh-73px)] border-r border-[var(--border)] bg-[var(--card)] backdrop-blur-sm p-2 md:p-4 space-y-1 md:space-y-2 fixed md:relative z-40 ${sidebarOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'} transition-transform`}>
               <button
                 onClick={() => setActiveTab("research")}
                 className={`w-full flex items-center gap-2 md:gap-3 px-2 md:px-4 py-2 md:py-3 rounded-lg transition-colors ${
@@ -665,14 +665,14 @@ case "complete":
           <main className="flex-1 container mx-auto px-2 md:px-4 lg:px-6 py-4 md:py-8 w-full overflow-x-hidden">
           <div className="grid grid-cols-1 md:grid-cols-12 gap-4 md:gap-6">
             <div className="md:col-span-4 lg:col-span-3 xl:col-span-3 space-y-4 md:space-y-6">
-              <Card className="glass-card border-white/5">
+              <Card className="glass-card border-white/5 bg-gradient-to-b from-white/5 to-transparent">
                 <CardHeader>
-                  <CardTitle className="flex items-center gap-2">
+                  <CardTitle className="flex items-center gap-2 text-lg">
                     <Sparkles className="w-5 h-5 text-violet-500" />
-                    Research Query
+                    What do you want to research today?
                   </CardTitle>
                   <CardDescription>
-                    Enter your research topic or question
+                    Ask anything about AI, finance, health, science...
                   </CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-4">
@@ -683,13 +683,13 @@ case "complete":
                       </p>
                     )}
                     <Input
-                      placeholder="e.g., Impact of AI on healthcare diagnostics..."
+                      placeholder="Ask anything about AI, finance, health..."
                       value={query}
                       onChange={(e) => {
                         setQuery(e.target.value);
                         setValidationError(null);
                       }}
-                      className="pr-20 bg-white/5 border-white/10 focus:border-violet-500/50"
+                      className="pr-20 bg-white/5 border-white/10 focus:border-violet-500/50 text-base py-6"
                       disabled={isLoading}
                     />
                     <Button
@@ -709,7 +709,26 @@ case "complete":
                     </Button>
                   </div>
 
-                  <div className="flex flex-wrap gap-2">
+                  <motion.div 
+                    className="flex flex-wrap gap-2"
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    transition={{ delay: 0.2 }}
+                  >
+                    {["AI in healthcare", "Future of jobs", "Climate change solutions"].map((suggestion, idx) => (
+                      <motion.button
+                        key={idx}
+                        whileHover={{ scale: 1.02 }}
+                        whileTap={{ scale: 0.98 }}
+                        onClick={() => setQuery(suggestion)}
+                        className="px-3 py-1.5 text-xs bg-white/5 hover:bg-violet-500/20 hover:border-violet-500/30 border border-white/10 rounded-full transition-colors cursor-pointer text-muted-foreground hover:text-foreground"
+                      >
+                        {suggestion}
+                      </motion.button>
+                    ))}
+                  </motion.div>
+
+                  <div className="flex flex-wrap gap-2 pt-2 border-t border-white/5">
                     <Select
                       value={depth}
                       onValueChange={(v) => setDepth(v as ResearchDepth)}

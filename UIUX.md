@@ -2,30 +2,39 @@
 
 ## Overview
 
-ResearchOS is an autonomous AI research platform built with Next.js, featuring multi-agent research pipelines, academic paper discovery, and data insight capabilities. The UI follows a dark-themed, glass-morphism design language with violet/purple accent colors.
+ResearchOS is an autonomous AI research platform built with Next.js, featuring multi-agent research pipelines, academic paper discovery, and data insight capabilities. The UI follows a glass-morphism design language with violet/purple accent colors, supporting both light and dark themes.
 
 ---
 
 ## Design System
 
-### Color Palette
+### Color Palette (CSS Variables)
 
-| Role | Color | Usage |
-|------|-------|-------|
-| Primary | `#8b5cf6` (Violet 500) | CTAs, highlights, icons |
-| Primary Light | `#a78bfa` (Violet 400) | Hover states, accents |
-| Primary Dark | `#7c3aed` (Violet 600) | Active states, gradients |
-| Background | `#09090b` ( Zinc 950) | Main background |
-| Surface | `#18181b` (Zinc 900) | Cards, dialogs |
-| Surface Elevated | `#27272a` (Zinc 800) | Elevated elements |
-| Border | `rgba(255,255,255,0.1)` | Borders, dividers |
-| Text Primary | `#fafafa` (Zinc 50) | Primary text |
-| Text Secondary | `#a1a1aa` (Zinc 400) | Secondary text |
-| Text Muted | `#71717a` (Zinc 500) | Muted text |
-| Success | `#22c55e` (Green 500) | Success states |
-| Warning | `#eab308` (Yellow 500) | Warning states |
-| Error | `#ef4444` (Red 500) | Error states |
-| Info | `#3b82f6` (Blue 500) | Info states |
+The design uses CSS variables defined in `app/globals.css` for theme consistency:
+
+#### Dark Mode (Default)
+| Variable | HSL | Hex | Usage |
+|----------|-----|-----|------|
+| --background | 224 71.4% 4.1% | #0c0c0f | Main background |
+| --foreground | 210 40% 98% | #fafafa | Primary text |
+| --card | 224 71.4% 6.5% | #121218 | Card surfaces |
+| --primary | 262.83 83.27% 57.8% | #8b5cf6 | CTAs, highlights |
+| --secondary | 223 47% 11.2% | #1e1e26 | Secondary surfaces |
+| --muted | 223 47% 15.2% | #26262e | Muted backgrounds |
+| --border | 223 47% 17.2% | #2e2e3a | Borders |
+| --destructive | 0 62.8% 30.6% | #7f1f1f | Error states |
+
+#### Light Mode
+| Variable | HSL | Hex | Usage |
+|----------|-----|-----|------|
+| --background | 0 0% 98% | #fafafa | Main background |
+| --foreground | 222 84% 4.4% | #09090b | Primary text |
+| --card | 0 0% 100% | #ffffff | Card surfaces |
+| --primary | 262.83 83.27% 57.8% | #8b5cf6 | CTAs, highlights |
+| --secondary | 210 40% 96.1% | #f1f5f9 | Secondary surfaces |
+| --muted | 210 40% 90% | #e2e8f0 | Muted backgrounds |
+| --border | 214 31.8% 91.4% | #e2e8f0 | Borders |
+| --destructive | 0 84.2% 60.2% | #dc2626 | Error states |
 
 ### Typography
 
@@ -34,23 +43,12 @@ ResearchOS is an autonomous AI research platform built with Next.js, featuring m
 - **Body**: Regular, 16px base, 1.6 line-height
 - **Monospace**: For code/inline data
 
-### Spacing Scale
-
-```
-xs: 4px
-sm: 8px
-md: 16px
-lg: 24px
-xl: 32px
-2xl: 48px
-```
-
 ### Visual Effects
 
-- **Glass Cards**: `background: rgba(255,255,255,0.05)`, `backdrop-filter: blur(12px)`, border `rgba(255,255,255,0.1)`
+- **Glass Cards**: Uses `var(--border)` + gradient backgrounds
 - **Gradients**: `bg-gradient-to-br from-violet-600 to-purple-600` for brand elements
-- **Shadows**: `shadow-lg shadow-violet-500/25` for brand elements
-- **Animations**: Framer Motion for transitions, subtle pulses for loading states
+- **Shadows**: Dynamic based on theme (darker in dark mode, subtle paper-like in light mode)
+- **Animations**: Framer Motion for transitions
 
 ---
 
@@ -80,7 +78,7 @@ xl: 32px
 │  ┌────────┬────────┬────────┬────────┐  │
 │  │ Feature│ Feature│ Feature│ Feature│        │
 │  │  Card  │  Card  │  Card  │  Card  │        │
-│  └────────┴────────┴────────┴────────┘  │
+│  └────────┴────────┴────────┴──��─────┘  │
 ├─────────────────────────────────────────┤
 │  CTA SECTION                            │
 │  "Ready to Transform?" [Start Free]     │
@@ -89,41 +87,6 @@ xl: 32px
 │  Links | Social | Copyright             │
 └─────────────────────────────────────────┘
 ```
-
-#### Components
-
-1. **Header**
-   - Fixed position with glass-blur backdrop
-   - Logo with gradient background
-   - Navigation: Features, About (hidden on mobile)
-   - Theme toggle (sun/moon)
-   - Sign In / Dashboard / Logout buttons
-
-2. **Hero Section**
-   - Gradient background overlay
-   - Centered content, max-width 4xl
-   - Badge with Sparkles icon
-   - Large headline (3xl-6xl responsive)
-   - Two CTAs: Primary (gradient), Outline
-
-3. **Features Grid**
-   - 4-column grid (responsive: 1 → 2 → 4)
-   - Glass cards with icons
-   - Hover: border-violet transition
-
-4. **CTA Section**
-   - Centered, less prominent
-
-5. **Footer**
-   - 4-column grid (responsive)
-   - Brand, Quick Links, Developer, Contact
-   - Copyright
-
-#### Responsive Breakpoints
-
-- Mobile (<640px): Stacked layout, hidden nav
-- Tablet (640-1024px): 2-col grids
-- Desktop (>1024px): Full layout
 
 ---
 
@@ -140,40 +103,14 @@ xl: 32px
 │  │  ┌─────────────────────────┐    │   │
 │  │  │    [Brain Logo]    │    │   │
 │  │  └─────────────────────────┘    │   │
-│  │                                 │   │
-│  │  "Welcome to ResearchOS"         │   │
-│  │  "Sign in to access history"    │   │
-│  │                                 │   │
-│  │  [Continue with Google]        │   │
-│  │  ──────────── OR ───────────  │   │
-│  │  [Continue as Guest]           │   │
-│  │                                 │   │
-│  │  "Terms of Service"            │   │
+│  │  "Welcome to ResearchOS"       │   │
+│  │  [Continue with Google]         │   │
+│  │  ──────────── OR ───────────    │   │
+│  │  [Continue as Guest]             │   │
 │  └─────────────────────────────────┘   │
-│                                         │
 │  ← Back to Home                         │
 └─────────────────────────────────────────┘
 ```
-
-#### Components
-
-1. **Background**
-   - Radial gradient overlay
-   - Full-screen centered
-
-2. **Login Card**
-   - Glass card with blur
-   - Centered logo with glow
-   - White button for Google OAuth
-   - Divider with "Or"
-   - Outline button for guest mode
-   - Terms text
-
-#### UX Features
-
-- Auto-redirect to dashboard if already signed in
-- Loading spinner when authenticating
-- Glass-morphism card effect
 
 ---
 
@@ -181,85 +118,7 @@ xl: 32px
 
 **Purpose**: Developer profile and portfolio showcase.
 
-#### Layout Structure
-
-```
-┌─────────────────────────────────────────┐
-│  NAV (Sticky, Glass)                    │
-│  [Logo] [Theme Toggle] [Back to App]     │
-├─────────────────────────────────────────┤
-│  HERO                                  │
-│  [Avatar] "Vishal Singh"                │
-│  "Full-Stack AI Engineer"               │
-│  [Social Links]                        │
-├─────────────────────────────────────────┤
-│  PROFILE SUMMARY                        │
-│  Glass card with bio text               │
-├─────────────────────────────────────────┤
-│  TECHNICAL SKILLS                      │
-│  ┌────────┬────────┬────────┐         │
-│  │  Code  │  FE   │  BE    │         │
-│  │  Card  │  Card  │  Card  │         │
-│  └────────┴────────┴────────┘         │
-│  ┌────────┬────────┬────────┐         │
-│  │  DB   │  AI   │  Other │         │
-│  │  Card │  Card │  Card  │         │
-│  └────────┴────────┴────────┘         │
-├─────────────────────────────────────────┤
-│  WORK EXPERIENCE                        │
-│  │ TechLead, E-Commerce, Ambassador  │
-├─────────────────────────────────────────┤
-│  FEATURED PROJECTS                     │
-│  ┌────────┬──────────────────┐        │
-│  │Project │    Project       │        │
-│  └────────┴──────────────────┘        │
-├─────────────────────────────────────────┤
-│  ACHIEVEMENTS                          │
-│  ┌────────┬────────┬────────┐        │
-│  │  🏆   │  🥉   │   ⭐   │        │
-│  └────────┴────────┴────────┘        │
-├─────────────────────────────────────────┤
-│  CERTIFICATIONS                        │
-│  [Badge] [Badge] [Badge] ...           │
-├─────────────────────────────────────────┤
-│  LET'S CONNECT                         │
-│  [Email] [GitHub] [LinkedIn]          │
-├─────────────────────────────────────────┤
-│  FOOTER                                │
-└─────────────────────────────────────────┘
-```
-
-#### Components
-
-1. **Avatar Section**
-   - Large gradient box avatar
-   - Glow effect behind
-
-2. **Profile Summary**
-   - Full-width glass card
-   - Multi-line bio text
-
-3. **Skills Grid**
-   - 6 skill cards in 3×2 grid
-   - Icon + Title + Description
-   - Color-coded by category
-
-4. **Experience Timeline**
-   - Vertical stack of cards
-   - Role, company, dates
-   - Bullet points of achievements
-
-5. **Projects Grid**
-   - 2-column responsive
-   - Title, description, tags, link
-
-6. **Achievements**
-   - 3 cards with emojis
-   - Hackathon placements
-
-7. **Certifications**
-   - Horizontal wrap badges
-   - Checkmark icons
+Layout features sections for Profile, Skills, Experience, Projects, Achievements, and Certifications.
 
 ---
 
@@ -274,135 +133,51 @@ xl: 32px
 │  HEADER (Sticky, Glass)                                                       │
 │  [☰] [Brain Logo] ResearchOS         [Analytics⚡] [Theme] [Test] [User][Logout] │
 ├──────────────────────┬───────────────────────────────────────────────────────┤
-│  SIDEBAR (Collapsible) │  MAIN CONTENT AREA                                 │
+│  SIDEBAR (Grouped)   │  MAIN CONTENT AREA                                 │
 │                      │                                                     │
-│  [📊 Research]      │  ┌──────────────────┐                              │
-│  [📜 History]      │  │  RESEARCH QUERY   │                              │
-│  [📈 Analytics]   │  │  Card            │                              │
-│  [📄 Papers]      │  │  [Input] [Start] │                              │
-│  [💡 Insights]    │  │  [Depth] [Badge] │                              │
-│                    │  └──────────────────┘                              │
-│  ─────────         │                                                     │
-│  [🏠 Home]       │  ┌──────────────────┐                              │
-│  [🚪 Logout]     │  │  PROGRESS        │                              │
-│                    │  │  (During Run)   │                              │
-│                    │  └──────────────────┘                              │
-│                    │                                                     │
+│  RESEARCH            │  ┌──────────────────┐                              │
+│  ├─ New Research     │  │  RESEARCH INPUT   │                              │
+│  ├─ History         │  │  Heading + Chips │                              │
+│                      │  │  [Input] [Start]│                              │
+│  EXPLORE              │  │  [Depth][Badge]  │                              │
+│  ├─ Analytics       │  └──────────────────┐                              │
+│  ├─ Papers          │                                                     │
+│  ├─ Data Insights   │  ┌──────────────────┐                              │
+│                      │  │  PROGRESS        │                              │
+│  ACCOUNT            │  │  (During Run)   │                              │
+│  ├─ Home           │  └──────────────────┘                              │
+│  └─ Logout          │                                                     │
 │                    │  ┌──────────────────────────┐                       │
 │                    │  │  RESULTS                 │                       │
-│                    │  │  ┌────┬────┬────┬────┐ │                       │
-│                    │  │  │Conf│Srcs│Time│Trust│ │                       │
-│                    │  │  └────┴────┴────┴────┘ │                       │
-│                    │  │                         │                       │
-│                    │  │  [Graph] [Report]      │                       │
-│                    │  │  [Dissertation] [Debate]│                       │
-│                    │  │  [Sources]            │                       │
+│                    │  │  [KPI Cards + Charts]     │                       │
+│                    │  │  [Tabs: Report|Debate|..]│                       │
 │                    │  └──────────────────────────┘                       │
 └──────────────────────┴───────────────────────────────────────────────────────┘
 ```
 
-#### Components
+#### Input Section Updates (2024)
 
-##### Header Bar
-- Hamburger toggle (mobile sidebar)
-- Logo with gradient + glow
-- Title "ResearchOS"
-- Analytics button (opens dialog)
-- Theme toggle
-- Test mode toggle
-- User avatar + Logout
+- **Heading**: "What do you want to research today?"
+- **Placeholder**: "Ask anything about AI, finance, health..."
+- **Suggestion Chips**: Static buttons that populate the query
+  - "AI in healthcare"
+  - "Future of jobs"
+  - "Climate change solutions"
+- **Micro-interactions**: Framer Motion animations on hover/tap
 
-##### Sidebar (Collapsible)
-- Fixed on mobile, relative on desktop
-- Solid background (not transparent)
-- Active tab: violet background
-- Icons + Labels
-- Home link
-- Logout button
+#### Sidebar Updates (2024)
 
-##### Left Column - Input Panel
+- **Grouped items** with section headers:
+  - **Research**: New Research, History
+  - **Explore**: Analytics, Papers, Data Insights
+  - **Account**: Home, Logout
+- **Active indicator**: Left border highlight
+- **Hover animation**: Slide right effect
 
-1. **Research Query Card**
-   - Title: "Research Query"
-   - Description: "Enter your research topic or question"
-   - Input field with inline button
-   - Depth dropdown (Basic/Medium/Deep)
-   - Estimated time badge
-   - Test mode button
+#### Empty States (2024)
 
-2. **Progress Card** (conditional)
-   - Shows during research
-   - Current status with icon
-   - Progress bar
-   - Sources count
-   - Stage message + details
-
-3. **Error Card** (conditional)
-   - Red border
-   - Error icon + message
-
-4. **Saved Queries Card**
-   - List of saved queries (max 5)
-   - Click to load, delete button
-   - Empty state with icon
-
-##### Right Column - Results Panel
-
-1. **KPI Cards Row**
-   - 3 cards: Confidence, Sources, Execution Time
-   - Color-coded icons
-   - Confidence explanation text
-
-2. **Agent Flow Card**
-   - Title: "Agent Flow"
-   - Real-time graph visualization
-   - New Research button
-
-3. **Tabs Section**
-   - Tab: **Report** (default)
-     - Accordion sections:
-       - Executive Summary
-       - Introduction
-       - Key Findings
-       - Detailed Analysis
-       - Implications
-       - Limitations
-       - Conclusion
-       - References
-   - Tab: **Dissertation**
-     - Generate button
-     - Academic format output
-   - Tab: **Debate**
-     - Pro/Con arguments
-     - Judge verdict with scores
-     - Balanced conclusion
-   - Tab: **Sources**
-     - List with numbered citations
-     - Links to URLs
-   - Tab: **Graph**
-     - Agent flow visualization
-
-##### Analytics Dialog (Modal)
-
-Opens as full-screen dialog with Power BI-style charts:
-
-1. **KPI Cards**
-   - 4 gradient cards: Total Research, Avg Confidence, Avg Time, Last 7 Days
-
-2. **Charts**
-   - Pie Chart: Research Depth Distribution
-   - Line Chart: Confidence Score Trend
-   - Area Chart: Research Activity (12 months)
-   - Bar Chart: Research by Depth
-   - Recent Queries List
-
-##### Tabs Functionality
-
-- **Research**: Main research input + results (default)
-- **History**: Past researches list
-- **Analytics**: Opens analytics dialog
-- **Papers**: Academic paper finder
-- **Insights**: Data insight engine
+- **Saved queries empty**: Icon + "No saved queries yet" + CTA button
+- **History empty**: "No research history yet" + "Start Your First Research" button
 
 ---
 
@@ -410,35 +185,15 @@ Opens as full-screen dialog with Power BI-style charts:
 
 **Purpose**: Search academic papers via Tavily API.
 
-#### Layout
-
-```
-┌─────────────────────────────────────────┐
-│  SEARCH BAR                           │
-│  [Input] [Search Button]                 │
-├─────────────────────────────────────────┤
-│  FILTERS                            │
-│  [Date Range] [Include] [Exclude]       │
-├─────────────────────────────────────────┤
-│  RESULTS                           │
-│  ┌─────────────────────────────┐       │
-│  │ Paper Title            │       │
-│  │ DOI | Date            │       │
-│  │ Summary...            │       │
-│  │ [Open] [Copy]        │       │
-│  └─────────────────────────────┘       │
-│  ...more results                      │
-└─────────────────────────────────────────┘
-```
-
-#### Features
-
+Features:
 - Search input with debounce
 - Date range filter
 - Include/exclude terms
-- Result cards with metadata
-- Open paper in new tab
-- Copy citation button
+- Paper cards with:
+  - Title, authors, source, year badges
+  - Relevance score indicator
+  - Open in new tab + copy citation buttons
+- Empty state with icon
 
 ---
 
@@ -446,59 +201,13 @@ Opens as full-screen dialog with Power BI-style charts:
 
 **Purpose**: Upload and analyze CSV files.
 
-#### Layout
-
-```
-┌─────────────────────────────────────────┐
-│  UPLOAD AREA                           │
-│  ┌─────────────────────────────┐       │
-│  │   Drop CSV or Click to Upload  │       │
-│  │        [Upload Icon]        │       │
-│  └─────────────────────────────┘       │
-├─────────────────────────────────────────┤
-│  (When data loaded)                    │
-│  ┌─────────────────────────────┐       │
-│  │  SUMMARY CARDS        │       │
-│  │  Rows: X  Columns: Y │       │
-│  └─────────────────────────────┘       │
-│  ┌─────────────────────────────┐       │
-│  │  DATA QUALITY          │       │
-│  │  Missing | Duplicates    │       │
-│  │  Issues list             │       │
-│  └─────────────────────────────┘       │
-│  ┌─────────────────────────────┐       │
-│  │  VISUALIZATIONS         │       │
-│  │  [Bar|Line|Scatter|Heat] │       │
-│  │  Auto-generated charts  │       │
-│  └─────────────────────────────┘       │
-│  ┌─────────────────────────────┐       │
-│  │  OUTLIERS              │       │
-│  │  Column | Method | ...  │       │
-│  └─────────────────────────────┘       │
-│  ┌─────────────────────────────┐       │
-│  │  CORRELATIONS         │       │
-│  │  Var1 ↔ Var2: 0.85    │       │
-│  └─────────────────────────────┘       │
-│  ┌─────────────────────────────┐       │
-│  │  INSIGHTS             │       │
-│  │  AI-generated insights │       │
-│  └─────────────────────────────┘       │
-└────────────────────────────────────���─���──┘
-```
-
-#### Features
-
-- File upload with drag-drop
+Features:
+- File upload with drag-drop + click
 - CSV parsing via papaparse
-- Auto column profiling (numeric/categorical)
-- Missing value detection
-- Duplicate detection
-- Visualizations:
-  - Bar charts for categorical
-  - Histograms for numeric distributions
-  - Scatter plots for correlations
-  - Heatmaps for correlation matrices
-- Outlier detection (IQR, Z-Score)
+- Summary cards with gradients (Rows, Columns, Duplicates, Issues)
+- Auto column profiling
+- Visualizations (Bar, Line, Scatter, Heatmap)
+- Outlier detection
 - Correlation analysis
 - AI-generated insights
 
@@ -532,54 +241,6 @@ Opens as full-screen dialog with Power BI-style charts:
 
 ---
 
-## Responsive Breakpoints
-
-```
-sm: 640px    Mobile landscape
-md: 768px    Tablet
-lg: 1024px   Small laptop
-xl: 1280px   Desktop
-2xl: 1536px  Large desktop
-```
-
-### Key Responsive Behaviors
-
-1. **Sidebar**
-   - Mobile: Fixed overlay, toggle via hamburger
-   - Desktop: Always visible
-
-2. **Grid Layouts**
-   - Dashboard: `grid-cols-1` → `grid-cols-12`
-   - Analytics: 4 KPIs → 2×2 → 4×1
-
-3. **Typography**
-   - Headlines scale: 3xl → 6xl
-
-4. **Padding**
-   - Container: `px-3` mobile → `px-6` desktop
-
----
-
-## Animations
-
-### Framer Motion Usage
-
-1. **Page Transitions**
-   - `initial={{ opacity: 0, y: 20 }}`
-   - `animate={{ opacity: 1, y: 0 }}`
-
-2. **Sidebar Toggle**
-   - `translate-x-0` ↔ `-translate-x-full`
-
-3. **Loading States**
-   - Pulse animation on icons
-   - Spinning loaders
-
-4. **Tab Switching**
-   - `AnimatePresence mode="wait"`
-
----
-
 ## Theme Support
 
 ### Light/Dark Mode
@@ -588,30 +249,57 @@ xl: 1280px   Desktop
 - Toggle in header (sun/moon icon)
 - Persists to localStorage
 - System preference detection
+- Also supports `.light_mode` class
 
-### CSS Variables (in globals.css)
+### Glass-morphism (Theme-aware)
 
 ```css
---background: #09090b
---foreground: #fafafa
---card: #18181b
---card-foreground: #fafafa
---popover: #18181b
---popover-foreground: #fafafa
---primary: #8b5cf6
---primary-foreground: #fafafa
---secondary: #27272a
---secondary-foreground: #fafafa
---muted: #27272a
---muted-foreground: #a1a1aa
---accent: #27272a
---accent-foreground: #fafafa
---destructive: #ef4444
---destructive-foreground: #fafafa
---border: #27272a
---input: #27272a
---ring: #8b5cf6
+.glass-card {
+  background: linear-gradient(135deg, rgba(255,255,255,0.05), rgba(255,255,255,0.02));
+  border: 1px solid var(--border);
+}
+
+/* Light mode */
+.light .glass-card,
+[data-theme="light"] .glass-card,
+.light_mode .glass-card {
+  background: linear-gradient(135deg, rgba(248,250,252,0.95), rgba(248,250,252,0.85));
+  border: 1px solid var(--border);
+  box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1);
+}
 ```
+
+---
+
+## Recent UI/UX Updates (2024)
+
+### 1. Research Input Section
+- ✅ Changed heading to "What do you want to research today?"
+- ✅ Updated placeholder to "Ask anything about AI, finance, health..."
+- ✅ Added suggestion chips (static UI-only)
+- ✅ Added gradient background
+- ✅ Larger input field (py-6)
+
+### 2. Sidebar
+- ✅ Grouped navigation items (Research, Explore, Account)
+- ✅ Section headers with uppercase tracking
+- ✅ Left border active indicator
+- ✅ Hover slide animation
+
+### 3. Empty States
+- ✅ Saved queries: Icon + message + CTA
+- ✅ History: Icon + message + "Start Research" button
+
+### 4. Color Scheme
+- ✅ Fixed CSS variables for light mode
+- ✅ Added proper shadows
+- ✅ `.light_mode` class support
+- ✅ All colors use CSS variables
+
+### 5. Micro-interactions
+- ✅ Button hover/tap animations
+- ✅ Tab transitions
+- ✅ Fade-in results
 
 ---
 
@@ -633,16 +321,16 @@ app/
 ├── page.tsx            # Landing page
 ├── globals.css         # Global styles + theme
 ├── about/
-│   └── page.tsx       # About page
+│   └── page.tsx        # About page
 ├── auth/
 │   └── signin/
-│       └── page.tsx  # Sign in page
+│       └── page.tsx   # Sign in page
 └── dashboard/
-    └── page.tsx      # Main dashboard
+    └── page.tsx        # Main dashboard
 
 components/
-├── ui/               # shadcn/ui components
-├── dashboard/         # Dashboard components
+├── ui/                # shadcn/ui components
+├── dashboard/          # Dashboard components
 │   ├── PaperFinder.tsx
 │   ├── DataInsight.tsx
 │   └── ...
@@ -673,8 +361,18 @@ ResearchOS UI/UX features:
 3. **Interactive**: Framer Motion animations
 4. **Data-Rich**: Charts, graphs, visualizations
 5. **Accessible**: Keyboard nav, ARIA labels
-6. **Themed**: Light/dark mode support
+6. **Themed**: Proper Light/dark mode support with CSS variables
 7. **Modular**: Reusable component library
+8. **Grouped Navigation**: Organized sidebar sections
+9. **Suggestion Chips**: Quick query inputs
+10. **Enhanced Empty States**: Better UX for empty content
+
+### Recent Updates (2024)
+- Research input with heading and suggestion chips
+- Grouped sidebar navigation
+- Improved empty states
+- Fixed light mode color scheme with proper shadows
+- All colors via CSS variables
 
 Built with:
 - Next.js 14 (App Router)
@@ -683,3 +381,4 @@ Built with:
 - Framer Motion
 - Recharts
 - Lucide React icons
+- next-themes
