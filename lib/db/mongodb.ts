@@ -168,6 +168,25 @@ export interface ResearchDocument extends Document {
     estimatedCompletion: string;
   };
   confidenceScore: number;
+  debateResult?: {
+    forPosition: {
+      arguments: Array<{ claim: string; evidence: string; sources: string[] }>;
+      evidence: string;
+      strongestPoint: string;
+    };
+    againstPosition: {
+      arguments: Array<{ claim: string; evidence: string; sources: string[] }>;
+      evidence: string;
+      strongestPoint: string;
+    };
+    balancedConclusion: string;
+    judgeAnalysis: {
+      winner: "pro" | "con" | "tie";
+      score: { pro: number; con: number };
+      reasoning: string;
+      keyInsights: string[];
+    };
+  };
   executionTime: number;
   graphData: {
     nodes: Array<{

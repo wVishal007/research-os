@@ -35,7 +35,7 @@ import {
   History,
   LogOut,
   User,
-  TrendingUp,
+TrendingUp,
   Calendar,
   LayoutDashboard,
   FileSearch,
@@ -80,160 +80,32 @@ import ResearchProgress from "@/components/ResearchProgress";
 import { ToastContainer, toast } from "@/components/Toast";
 import DebateMode from "./components/DebateMode";
 import TrustBreakdown from "./components/TrustBreakdown";
-
-type ResearchDepth = "basic" | "medium" | "deep";
-type AgentStatus =
-  | "idle"
-  | "planning"
-  | "researching"
-  | "fact_checking"
-  | "analyzing_contradictions"
-  | "reflecting"
-  | "synthesizing"
-  | "generating_report"
-  | "complete"
-  | "error";
-
-interface GraphNode {
-  id: string;
-  label: string;
-  status: "pending" | "active" | "complete" | "error";
-  duration?: number;
-}
-
-interface GraphEdge {
-  source: string;
-  target: string;
-}
-
-function formatAnyToString(value: unknown, maxLength: number = 500): string {
-  if (value === null || value === undefined) return "Data unavailable";
-  if (typeof value === 'string') return value.slice(0, maxLength);
-  if (typeof value === 'number' || typeof value === 'boolean') return String(value);
-  if (Array.isArray(value)) {
-    return value.map(item => formatAnyToString(item, maxLength)).join(' ');
-  }
-  if (typeof value === 'object') {
-    const obj = value as Record<string, unknown>;
-    const text = obj.text || obj.content || obj.title || obj.summary || obj.description || obj.name;
-    if (text) return String(text).slice(0, maxLength);
-    const keys = Object.keys(obj).slice(0, 5);
-    const parts = keys.map(k => formatAnyToString(obj[k], maxLength / keys.length));
-    return parts.join(' | ').slice(0, maxLength);
-  }
-  return String(value).slice(0, maxLength);
-}
-
-function safeRender(value: unknown): string {
-  try {
-    return formatAnyToString(value, 1000);
-  } catch {
-    return "Data unavailable";
-  }
-}
-
-function formatFindingItem(finding: unknown): string {
-  return safeRender(finding);
-}
-
-function formatRefItem(ref: unknown, index: number): string {
-  const text = safeRender(ref);
-  return `${index + 1}. ${text}`;
-}
-
-function getCredibilityBadge(score: number): { label: string; color: string } {
-  if (score >= 80) return { label: "HIGH", color: "bg-green-500/20 text-green-400" };
-  if (score >= 50) return { label: "MEDIUM", color: "bg-yellow-500/20 text-yellow-400" };
-  return { label: "LOW", color: "bg-red-500/20 text-red-400" };
-}
-
-function getConfidenceExplanation(
-  confidenceScore: number,
-  sourceCount: number,
-): string {
-  const parts: string[] = [];
-  if (sourceCount >= 10) parts.push(`${sourceCount} unique sources analyzed`);
-  else if (sourceCount >= 5) parts.push(`${sourceCount} sources reviewed`);
-  else parts.push(`Limited coverage (${sourceCount} sources)`);
-  
-  if (confidenceScore >= 80) parts.push("high confidence");
-  else if (confidenceScore >= 60) parts.push("moderate confidence");
-  else parts.push("lower confidence");
-  
-  return `Based on: ${parts.join(", ")}`;
-}
-
-interface ResearchResult {
-  report: {
-    title: string;
-    executiveSummary: string;
-    introduction: string;
-    keyFindings: string[];
-    detailedAnalysis: string;
-    implications: string;
-    limitations: string;
-    conclusion: string;
-    references: string[];
-    markdown: string;
-  } | null;
-  dissertation: {
-    title: string;
-    chapters: Array<{ number: number; title: string; content: string }>;
-    references: string[];
-    totalChapters: number;
-    wordCount: number;
-  } | null;
-  synopsis: {
-    title: string;
-    introduction: string;
-    objectives: string[];
-    methodology: string;
-    chapterPlan: Array<{ chapter: string; title: string; description: string }>;
-    expectedOutcomes: string[];
-    references: string[];
-  } | null;
-  progressReports: {
-    reports: Array<{
-      reportNumber: number;
-      title: string;
-      period: string;
-      status: string;
-      sections?: Array<{ heading: string; content: string }>;
-      completedTasks?: string[];
-      pendingTasks?: string[];
-      overallProgress: number;
-    }>;
-    totalProgress: number;
-    currentPhase: string;
-    estimatedCompletion: string;
-  } | null;
-  confidenceScore: number;
-  trustScore: number;
-  plagiarismScore: number;
-  sourceReliability: number;
-  contradictionCount: number;
-  originalityScore?: number;
-  citationMap?: Record<string, string>;
-  sourceCredibility?: number;
-  sources: string[];
-  graphData: {
-    nodes: GraphNode[];
-    edges: GraphEdge[];
-  };
-  executionTime: number;
-  debate?: {
-    pro: Array<{ claim: string; evidence: string; source?: string }>;
-    con: Array<{ claim: string; evidence: string; source?: string }>;
-    judge: {
-      verdict: string;
-      reasoning: string;
-      winner: "pro" | "con" | "neutral";
-      score: { pro: number; con: number };
-      keyInsights: string[];
-    };
-    balancedConclusion: string;
-  };
-}
+import { PaperFinder } from "@/components/dashboard/PaperFinder";
+import { DataInsightEngine } from "@/components/dashboard/DataInsight";
+import {
+  BarChart,
+  Bar,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+  ResponsiveContainer,
+  PieChart,
+  Pie,
+  Cell,
+  LineChart,
+  Line,
+  AreaChart,
+  Area,
+} from "recharts";
+import { 
+  ResearchDepth, 
+  AgentStatus, 
+  GraphNode, 
+  GraphEdge, 
+  ResearchResult 
+} from "@/lib/types/dashboard";
+import { getCredibilityBadge, getConfidenceExplanation, safeRender, formatAnyToString } from "@/lib/utils/formatting";
 
 const statusSteps: {
   key: AgentStatus;
@@ -414,24 +286,26 @@ export default function Home() {
                 case "graph":
                   setLiveGraphData(event.data as { nodes: GraphNode[]; edges: GraphEdge[] });
                   break;
-                case "complete":
-                case "flow_complete":
-                  if (event.type === "complete") {
-                    const completeData = event.data as any;
-                    const isSuccess = completeData.success === true;
+case "complete":
+      case "flow_complete": {
+        const completeData = event.data as any;
+        const isSuccess = completeData.success === true;
 
-                    if (isSuccess) {
-                      setResult(completeData);
-                      setCurrentStatus("complete");
-                      setProgress(100);
-                      setDisplayedResult(completeData);
-                    } else {
-                      setError(completeData.error || "Research failed");
-                      setCurrentStatus("error");
-                    }
-                    setIsLoading(false);
-                  }
-                  break;
+        if (isSuccess) {
+          setResult(completeData);
+          setDisplayedResult(completeData);
+          setCurrentStatus("complete");
+          setProgress(100);
+          setActiveTab("research");
+          loadHistory();
+          loadSavedQueries();
+        } else {
+          setError(completeData.error || "Research failed");
+          setCurrentStatus("error");
+        }
+        setIsLoading(false);
+        break;
+      }
                 case "error":
                   setError(event.data.message);
                   setCurrentStatus("error");
@@ -713,7 +587,7 @@ export default function Home() {
 
         <div className="flex flex-1">
           {sidebarOpen && (
-            <aside className="w-48 md:w-56 lg:w-64 min-h-[calc(100vh-57px)] md:min-h-[calc(100vh-73px)] border-r border-white/5 bg-background/30 p-2 md:p-4 space-y-1 md:space-y-2 fixed md:relative z-40">
+            <aside className={`w-48 md:w-56 lg:w-64 min-h-[calc(100vh-57px)] md:min-h-[calc(100vh-73px)] border-r border-white/5 bg-gray-900/95 dark:bg-gray-900/95 backdrop-blur-sm p-2 md:p-4 space-y-1 md:space-y-2 fixed md:relative z-40 ${sidebarOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'} transition-transform`}>
               <button
                 onClick={() => setActiveTab("research")}
                 className={`w-full flex items-center gap-2 md:gap-3 px-2 md:px-4 py-2 md:py-3 rounded-lg transition-colors ${
@@ -747,6 +621,28 @@ export default function Home() {
                 <TrendingUp className="w-4 h-4 md:w-5 md:h-5" />
                 <span className="text-sm">Analytics</span>
               </button>
+              <button
+                onClick={() => setActiveTab("papers")}
+                className={`w-full flex items-center gap-2 md:gap-3 px-2 md:px-4 py-2 md:py-3 rounded-lg transition-colors ${
+                  activeTab === "papers" 
+                    ? "bg-violet-500/20 text-violet-400" 
+                    : "hover:bg-white/5 text-muted-foreground"
+                }`}
+              >
+                <BookOpen className="w-4 h-4 md:w-5 md:h-5" />
+                <span className="text-sm">Papers</span>
+              </button>
+              <button
+                onClick={() => setActiveTab("insights")}
+                className={`w-full flex items-center gap-2 md:gap-3 px-2 md:px-4 py-2 md:py-3 rounded-lg transition-colors ${
+                  activeTab === "insights" 
+                    ? "bg-violet-500/20 text-violet-400" 
+                    : "hover:bg-white/5 text-muted-foreground"
+                }`}
+              >
+                <BarChart3 className="w-4 h-4 md:w-5 md:h-5" />
+                <span className="text-sm">Insights</span>
+              </button>
               <div className="pt-2 md:pt-4 border-t border-white/5">
                 <Link 
                   href="/"
@@ -767,8 +663,8 @@ export default function Home() {
           )}
 
           <main className="flex-1 container mx-auto px-2 md:px-4 lg:px-6 py-4 md:py-8 w-full overflow-x-hidden">
-          <div className="grid grid-cols-1 xl:grid-cols-3 gap-4 md:gap-6">
-            <div className="xl:col-span-1 space-y-4 md:space-y-6">
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-4 md:gap-6">
+            <div className="md:col-span-4 lg:col-span-3 xl:col-span-3 space-y-4 md:space-y-6">
               <Card className="glass-card border-white/5">
                 <CardHeader>
                   <CardTitle className="flex items-center gap-2">
@@ -929,8 +825,12 @@ export default function Home() {
               </Card>
             </div>
 
-            <div className="xl:col-span-2 space-y-6">
-              {activeTab === "history" ? (
+            <div className="md:col-span-8 lg:col-span-9 xl:col-span-9 space-y-6 w-full">
+              {activeTab === "insights" ? (
+                <DataInsightEngine />
+              ) : activeTab === "papers" ? (
+                <PaperFinder />
+              ) : activeTab === "history" ? (
                 <Card className="glass-card border-white/5">
                   <CardHeader>
                     <CardTitle className="flex items-center gap-2">
@@ -967,6 +867,18 @@ export default function Home() {
                                     dissertation: r.dissertationResult || null,
                                     synopsis: r.synopsisResult || null,
                                     progressReports: r.progressReports || null,
+                                    debate: r.debateResult ? {
+                                      pro: r.debateResult.forPosition?.arguments?.slice(0, 5) || [],
+                                      con: r.debateResult.againstPosition?.arguments?.slice(0, 5) || [],
+                                      judge: {
+                                        verdict: r.debateResult.judgeAnalysis?.reasoning || "",
+                                        reasoning: r.debateResult.judgeAnalysis?.reasoning || "",
+                                        winner: (r.debateResult.judgeAnalysis?.winner === "tie" ? "neutral" : r.debateResult.judgeAnalysis?.winner) || "neutral",
+                                        score: r.debateResult.judgeAnalysis?.score || { pro: 50, con: 50 },
+                                        keyInsights: r.debateResult.judgeAnalysis?.keyInsights || [],
+                                      },
+                                      balancedConclusion: r.debateResult.balancedConclusion || "",
+                                    } : null,
                                     confidenceScore: r.confidenceScore || 0,
                                     trustScore: r.trustScore || 0,
                                     plagiarismScore: r.plagiarismScore || 0,
@@ -976,7 +888,7 @@ export default function Home() {
                                     graphData: r.graphData || { nodes: [], edges: [] },
                                     executionTime: r.executionTime || 0,
                                   };
-                                  setResult(researchData);
+                                  setResult(researchData as any);
                                   setQuery(r.query);
                                   setActiveTab("research");
                                   toast({ title: "Research loaded", description: r.query, variant: "success" });
@@ -1810,6 +1722,18 @@ export default function Home() {
                             dissertation: r.dissertationResult || null,
                             synopsis: r.synopsisResult || null,
                             progressReports: r.progressReports || null,
+                            debate: r.debateResult ? {
+                              pro: r.debateResult.forPosition?.arguments?.slice(0, 5) || [],
+                              con: r.debateResult.againstPosition?.arguments?.slice(0, 5) || [],
+                              judge: {
+                                verdict: r.debateResult.judgeAnalysis?.reasoning || "",
+                                reasoning: r.debateResult.judgeAnalysis?.reasoning || "",
+                                winner: (r.debateResult.judgeAnalysis?.winner === "tie" ? "neutral" : r.debateResult.judgeAnalysis?.winner) || "neutral",
+                                score: r.debateResult.judgeAnalysis?.score || { pro: 50, con: 50 },
+                                keyInsights: r.debateResult.judgeAnalysis?.keyInsights || [],
+                              },
+                              balancedConclusion: r.debateResult.balancedConclusion || "",
+                            } : null,
                             confidenceScore: r.confidenceScore || 0,
                             trustScore: r.trustScore || 0,
                             plagiarismScore: r.plagiarismScore || 0,
@@ -1819,7 +1743,7 @@ export default function Home() {
                             graphData: r.graphData || { nodes: [], edges: [] },
                             executionTime: r.executionTime || 0,
                           };
-                          setResult(researchData);
+                          setResult(researchData as any);
                           setQuery(r.query);
                           setShowHistory(false);
                           toast({ title: "Research loaded", description: r.query, variant: "success" });
@@ -1851,7 +1775,7 @@ export default function Home() {
           </DialogContent>
         </Dialog>
         <Dialog open={showAnalytics} onOpenChange={setShowAnalytics}>
-          <DialogContent className="max-w-3xl">
+          <DialogContent className="max-w-5xl max-h-[90vh] overflow-y-auto">
             <DialogHeader>
               <DialogTitle className="flex items-center gap-2">
                 <TrendingUp className="w-5 h-5" />
@@ -1861,61 +1785,96 @@ export default function Home() {
             {analytics ? (
               <div className="space-y-6">
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                  <Card className="bg-white/5 border-white/10">
+                  <Card className="bg-gradient-to-br from-violet-500/20 to-violet-600/10 border-violet-500/20">
                     <CardContent className="pt-4">
-                      <div className="flex items-center gap-2 text-muted-foreground mb-1">
+                      <div className="flex items-center gap-2 text-violet-400 mb-1">
                         <FileText className="w-4 h-4" />
                         <span className="text-xs">Total Research</span>
                       </div>
-                      <p className="text-2xl font-bold">{analytics.totalResearch}</p>
+                      <p className="text-3xl font-bold text-white">{analytics.totalResearch}</p>
                     </CardContent>
                   </Card>
-                  <Card className="bg-white/5 border-white/10">
+                  <Card className="bg-gradient-to-br from-blue-500/20 to-blue-600/10 border-blue-500/20">
                     <CardContent className="pt-4">
-                      <div className="flex items-center gap-2 text-muted-foreground mb-1">
+                      <div className="flex items-center gap-2 text-blue-400 mb-1">
                         <Shield className="w-4 h-4" />
                         <span className="text-xs">Avg Confidence</span>
                       </div>
-                      <p className="text-2xl font-bold">{analytics.avgConfidence}%</p>
+                      <p className="text-3xl font-bold text-white">{analytics.avgConfidence}%</p>
                     </CardContent>
                   </Card>
-                  <Card className="bg-white/5 border-white/10">
+                  <Card className="bg-gradient-to-br from-cyan-500/20 to-cyan-600/10 border-cyan-500/20">
                     <CardContent className="pt-4">
-                      <div className="flex items-center gap-2 text-muted-foreground mb-1">
+                      <div className="flex items-center gap-2 text-cyan-400 mb-1">
                         <Clock className="w-4 h-4" />
                         <span className="text-xs">Avg Time</span>
                       </div>
-                      <p className="text-2xl font-bold">{(analytics.avgExecutionTime / 1000).toFixed(1)}s</p>
+                      <p className="text-3xl font-bold text-white">{(analytics.avgExecutionTime / 1000).toFixed(1)}s</p>
                     </CardContent>
                   </Card>
-                  <Card className="bg-white/5 border-white/10">
+                  <Card className="bg-gradient-to-br from-green-500/20 to-green-600/10 border-green-500/20">
                     <CardContent className="pt-4">
-                      <div className="flex items-center gap-2 text-muted-foreground mb-1">
+                      <div className="flex items-center gap-2 text-green-400 mb-1">
                         <Calendar className="w-4 h-4" />
                         <span className="text-xs">Last 7 Days</span>
                       </div>
-                      <p className="text-2xl font-bold">{analytics.recent7Days}</p>
+                      <p className="text-3xl font-bold text-white">{analytics.recent7Days}</p>
                     </CardContent>
                   </Card>
                 </div>
 
-                <div className="grid grid-cols-3 gap-4">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                   <Card className="bg-white/5 border-white/10">
-                    <CardContent className="pt-4 text-center">
-                      <p className="text-xs text-muted-foreground mb-2">Basic</p>
-                      <p className="text-xl font-bold text-blue-400">{analytics.depthCounts.basic}</p>
+                    <CardHeader className="pb-2">
+                      <CardTitle className="text-sm">Research Depth Distribution</CardTitle>
+                    </CardHeader>
+                    <CardContent className="h-64">
+                      <ResponsiveContainer width="100%" height="100%">
+                        <PieChart>
+                          <Pie
+                            data={[
+                              { name: "Basic", value: analytics.depthCounts.basic },
+                              { name: "Medium", value: analytics.depthCounts.medium },
+                              { name: "Deep", value: analytics.depthCounts.deep },
+                            ]}
+                            cx="50%"
+                            cy="50%"
+                            innerRadius={50}
+                            outerRadius={80}
+                            paddingAngle={4}
+                            dataKey="value"
+                            label={({ name, value }) => `${name}: ${value}`}
+                          >
+                            <Cell fill="#3b82f6" />
+                            <Cell fill="#8b5cf6" />
+                            <Cell fill="#a855f7" />
+                          </Pie>
+                          <Tooltip
+                            contentStyle={{ backgroundColor: "#1f2937", border: "1px solid #374151" }}
+                            itemStyle={{ color: "#f3f4f6" }}
+                          />
+                        </PieChart>
+                      </ResponsiveContainer>
                     </CardContent>
                   </Card>
+
                   <Card className="bg-white/5 border-white/10">
-                    <CardContent className="pt-4 text-center">
-                      <p className="text-xs text-muted-foreground mb-2">Medium</p>
-                      <p className="text-xl font-bold text-violet-400">{analytics.depthCounts.medium}</p>
-                    </CardContent>
-                  </Card>
-                  <Card className="bg-white/5 border-white/10">
-                    <CardContent className="pt-4 text-center">
-                      <p className="text-xs text-muted-foreground mb-2">Deep</p>
-                      <p className="text-xl font-bold text-purple-400">{analytics.depthCounts.deep}</p>
+                    <CardHeader className="pb-2">
+                      <CardTitle className="text-sm">Confidence Score Trend</CardTitle>
+                    </CardHeader>
+                    <CardContent className="h-64">
+                      <ResponsiveContainer width="100%" height="100%">
+                        <LineChart data={analytics.topQueries.slice(0, 8).map((q, i) => ({ name: `R${i + 1}`, confidence: q.confidenceScore }))}>
+                          <CartesianGrid strokeDasharray="3 3" stroke="#374151" />
+                          <XAxis dataKey="name" stroke="#9ca3af" fontSize={12} />
+                          <YAxis stroke="#9ca3af" fontSize={12} domain={[0, 100]} />
+                          <Tooltip
+                            contentStyle={{ backgroundColor: "#1f2937", border: "1px solid #374151" }}
+                            itemStyle={{ color: "#f3f4f6" }}
+                          />
+                          <Line type="monotone" dataKey="confidence" stroke="#8b5cf6" strokeWidth={2} dot={{ fill: "#8b5cf6", r: 4 }} />
+                        </LineChart>
+                      </ResponsiveContainer>
                     </CardContent>
                   </Card>
                 </div>
@@ -1924,38 +1883,74 @@ export default function Home() {
                   <CardHeader className="pb-2">
                     <CardTitle className="text-sm">Research Activity (Last 12 Months)</CardTitle>
                   </CardHeader>
-                  <CardContent>
-                    <div className="flex items-end justify-between gap-2 h-24">
-                      {analytics.last12Months.map((month, i) => (
-                        <div key={i} className="flex-1 flex flex-col items-center">
-                          <div 
-                            className="w-full bg-violet-500/50 rounded-t"
-                            style={{ height: `${Math.max((month.count / (analytics.totalResearch || 1)) * 100, 4)}%` }}
-                          />
-                          <span className="text-xs text-muted-foreground mt-1">{month.month}</span>
-                        </div>
-                      ))}
-                    </div>
+                  <CardContent className="h-64">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <AreaChart data={analytics.last12Months}>
+                        <defs>
+                          <linearGradient id="colorActivity" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="5%" stopColor="#8b5cf6" stopOpacity={0.4} />
+                            <stop offset="95%" stopColor="#8b5cf6" stopOpacity={0} />
+                          </linearGradient>
+                        </defs>
+                        <CartesianGrid strokeDasharray="3 3" stroke="#374151" />
+                        <XAxis dataKey="month" stroke="#9ca3af" fontSize={11} />
+                        <YAxis stroke="#9ca3af" fontSize={11} />
+                        <Tooltip
+                          contentStyle={{ backgroundColor: "#1f2937", border: "1px solid #374151" }}
+                          itemStyle={{ color: "#f3f4f6" }}
+                        />
+                        <Area type="monotone" dataKey="count" stroke="#8b5cf6" fillOpacity={1} fill="url(#colorActivity)" strokeWidth={2} />
+                      </AreaChart>
+                    </ResponsiveContainer>
                   </CardContent>
                 </Card>
 
-                <Card className="bg-white/5 border-white/10">
-                  <CardHeader className="pb-2">
-                    <CardTitle className="text-sm">Recent Research</CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                    <div className="space-y-2 max-h-48 overflow-auto">
-                      {analytics.topQueries.slice(0, 5).map((q, i) => (
-                        <div key={i} className="flex items-center justify-between p-2 bg-white/5 rounded">
-                          <span className="text-sm truncate flex-1">{q.query}</span>
-                          <span className={`text-xs ml-2 ${q.confidenceScore >= 70 ? 'text-green-400' : 'text-yellow-400'}`}>
-                            {q.confidenceScore}%
-                          </span>
-                        </div>
-                      ))}
-                    </div>
-                  </CardContent>
-                </Card>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                  <Card className="bg-white/5 border-white/10">
+                    <CardHeader className="pb-2">
+                      <CardTitle className="text-sm">Research by Depth (Bar Chart)</CardTitle>
+                    </CardHeader>
+                    <CardContent className="h-48">
+                      <ResponsiveContainer width="100%" height="100%">
+                        <BarChart data={[
+                          { name: "Basic", count: analytics.depthCounts.basic },
+                          { name: "Medium", count: analytics.depthCounts.medium },
+                          { name: "Deep", count: analytics.depthCounts.deep },
+                        ]}>
+                          <CartesianGrid strokeDasharray="3 3" stroke="#374151" />
+                          <XAxis dataKey="name" stroke="#9ca3af" fontSize={12} />
+                          <YAxis stroke="#9ca3af" fontSize={12} />
+                          <Tooltip
+                            contentStyle={{ backgroundColor: "#1f2937", border: "1px solid #374151" }}
+                            itemStyle={{ color: "#f3f4f6" }}
+                          />
+                          <Bar dataKey="count" fill="#8b5cf6" radius={[4, 4, 0, 0]} />
+                        </BarChart>
+                      </ResponsiveContainer>
+                    </CardContent>
+                  </Card>
+
+                  <Card className="bg-white/5 border-white/10">
+                    <CardHeader className="pb-2">
+                      <CardTitle className="text-sm">Recent Research Queries</CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                      <div className="space-y-3 max-h-48 overflow-auto">
+                        {analytics.topQueries.slice(0, 6).map((q, i) => (
+                          <div key={i} className="flex items-center justify-between p-2 bg-white/5 rounded-lg">
+                            <div className="flex-1 min-w-0">
+                              <p className="text-sm truncate font-medium">{q.query}</p>
+                              <p className="text-xs text-muted-foreground">{new Date(q.createdAt).toLocaleDateString()}</p>
+                            </div>
+                            <div className={`text-lg font-bold ${q.confidenceScore >= 70 ? 'text-green-400' : q.confidenceScore >= 50 ? 'text-yellow-400' : 'text-red-400'}`}>
+                              {q.confidenceScore}%
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </CardContent>
+                  </Card>
+                </div>
               </div>
             ) : (
               <div className="text-center py-8 text-muted-foreground">

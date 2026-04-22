@@ -105,6 +105,7 @@ export interface TrustFactor {
 
 export interface Plugin {
   name: string;
+  purpose?: string;
   execute(context: PluginContext): Promise<PluginResult>;
 }
 

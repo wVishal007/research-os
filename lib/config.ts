@@ -1,9 +1,15 @@
+function getDbName(): string {
+  const uri = process.env.MONGODB_URI || 'mongodb://localhost:27017';
+  const match = uri.match(/\/([^/?]+)(\?|$)/);
+  return match ? match[1] : 'research_os';
+}
+
 export const config = {
   mistralApiKey: process.env.MISTRAL_API_KEY || '',
   openaiApiKey: process.env.OPENAI_API_KEY || '',
   tavilyApiKey: process.env.TAVILY_API_KEY || '',
   mongodbUri: process.env.MONGODB_URI || 'mongodb://localhost:27017',
-  dbName: 'research_os',
+  dbName: getDbName(),
   testMode: process.env.TEST_MODE === 'true',
 } as const;
 

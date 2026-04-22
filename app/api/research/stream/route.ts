@@ -187,6 +187,7 @@ export async function POST(
               dissertationResult: researchResult.state.dissertationResult || undefined,
               synopsisResult: researchResult.state.synopsisResult || undefined,
               progressReports: researchResult.state.progressReports || undefined,
+              debateResult: researchResult.state.debateResult || undefined,
               confidenceScore: researchResult.state.confidenceScore,
               executionTime: researchResult.executionTime,
               graphData: researchResult.graphData,
