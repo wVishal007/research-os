@@ -66,17 +66,17 @@ function parseDissertation(text: string, fallbackTitle: string): Dissertation {
     const jsonMatch = text.match(/\{[\s\S]*\}/);
     if (jsonMatch) {
       const parsed = JSON.parse(jsonMatch[0]);
-      const cleaned = validateAndCleanOutput(parsed as Record<string, unknown>) as Record<string, unknown>;
-      const chapters = Array.isArray(cleaned.chapters) ? (cleaned.chapters as Array<{title: string; content: string}>).map((ch: any, idx: number) => ({
+      const cleaned = validateAndCleanOutput(parsed as Record<string, unknown>, true) as Record<string, unknown>;
+      const chapters = Array.isArray(cleaned.chapters) ? (cleaned.chapters as Array<{title?: string; content?: string}>).map((ch: any, idx: number) => ({
         number: idx + 1,
-        title: ch.title || `Chapter ${idx + 1}`,
-        content: ch.content || "",
+        title: ch?.title || `Chapter ${idx + 1}`,
+        content: ch?.content || "",
       })) : [];
       
       return {
         title: (cleaned.title as string) || fallbackTitle,
         chapters,
-        references: Array.isArray(cleaned.references) ? cleaned.references as string[] : [],
+        references: Array.isArray(cleaned.references) ? cleaned.references.filter(Boolean) as string[] : [],
         totalChapters: chapters.length,
         wordCount: text.split(/\s+/).length,
       };

@@ -663,8 +663,8 @@ case "complete":
           )}
 
           <main className="flex-1 container mx-auto px-2 md:px-4 lg:px-6 py-4 md:py-8 w-full overflow-x-hidden">
-          <div className="grid grid-cols-1 md:grid-cols-12 gap-4 md:gap-6">
-            <div className="md:col-span-4 lg:col-span-3 xl:col-span-3 space-y-4 md:space-y-6">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 md:gap-6">
+            <div className="lg:col-span-4 xl:col-span-3 space-y-4 md:space-y-6 order-2 lg:order-1">
               <Card className="glass-card border-white/5 bg-gradient-to-b from-white/5 to-transparent">
                 <CardHeader className="pb-2">
                   <CardTitle className="flex items-center gap-2 text-lg">
@@ -837,7 +837,7 @@ case "complete":
               </Card>
             </div>
 
-            <div className="md:col-span-8 lg:col-span-9 xl:col-span-9 space-y-6 w-full">
+            <div className="lg:col-span-8 xl:col-span-9 space-y-6 w-full order-1 lg:order-2">
               {activeTab === "insights" ? (
                 <DataInsightEngine />
               ) : activeTab === "papers" ? (

@@ -219,7 +219,7 @@ export async function analyzeData(csvContent: string): Promise<DataInsightResult
         if (type === 'numeric') {
           const numericValues = nonNull
             .map(v => parseFloat(String(v)))
-            .filter(n => !isNaN(n));
+            .filter(n => !isNaN(n)) as unknown as number[];
           
           if (numericValues.length > 0) {
             const stats = computeNumericStats(numericValues);

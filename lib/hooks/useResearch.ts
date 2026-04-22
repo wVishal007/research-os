@@ -1,64 +1,46 @@
 /**
  * useResearch - Research state management hook
- * Centralizes all research state logic
+ * 
+ * This hook manages all research state in one place.
+ * Keeps things simple and straightforward.
  */
 
 import { useState, useCallback } from "react";
 import { useSession } from "next-auth/react";
-import {
-  runResearch,
-  type ResearchRequest,
-  type ResearchResponse,
-  type StreamEvent,
-  type GraphNode,
-  type GraphEdge,
-} from "@/lib/services/researchService";
+import { runResearch } from "@/lib/services/researchService";
 import { toast } from "@/components/Toast";
 
-interface UseResearchState {
-  // Query state
-  query: string;
-  depth: "basic" | "medium" | "deep";
-  
-  // Loading state
-  isLoading: boolean;
-  currentStatus: string;
-  progress: number;
-  stageMessage: string;
-  stageDetail: string;
-  
-  // Result state
-  result: ResearchResponse | null;
-  displayedResult: ResearchResponse | null;
-  error: string | null;
-  
-  // Graph state
-  liveGraphData: { nodes: GraphNode[]; edges: GraphEdge[] };
-  
-  // Sources state
-  sourcesCount: number;
-  
-  // Validation
-  validationError: string | null;
-  
-  // Callback for research completion
-  onResearchComplete?: () => void;
+// Simple type for research response
+interface ResearchResponse {
+  success: boolean;
+  output?: any;
+  error?: string;
+  executionTime?: number;
+  state?: any;
+  graphData?: any;
 }
 
-interface UseResearchActions {
-  setQuery: (query: string) => void;
-  setDepth: (depth: "basic" | "medium" | "deep") => void;
-  setValidationError: (error: string | null) => void;
-  runResearchPipeline: () => Promise<void>;
-  clearResults: () => void;
-  setDisplayedResult: (result: ResearchResponse | null) => void;
-  setResult: (result: ResearchResponse | null) => void;
-  setOnResearchComplete: (callback: () => void) => void;
+// Simple type for stream event from API
+interface StreamEvent {
+  type: string;
+  data: any;
 }
 
-export type UseResearch = UseResearchState & UseResearchActions;
+// Graph node and edge types
+interface GraphNode {
+  id: string;
+  label: string;
+  status: string;
+  duration?: number;
+}
 
-const STATUS_MAPPING: Record<string, string> = {
+interface GraphEdge {
+  source: string;
+  target: string;
+}
+
+// Map status codes to human messages
+const STATUS_MESSAGES: Record<string, string> = {
   idle: "Initializing...",
   planning: "Planning research strategy...",
   researching: "Searching and gathering information...",
@@ -78,81 +60,96 @@ const STATUS_MAPPING: Record<string, string> = {
 };
 
 /**
- * Main research hook - manages all research state and actions
+ * Main research hook
+ * Returns all state and actions for running research
  */
-export function useResearch(): UseResearch {
+export function useResearch() {
   const { data: session } = useSession();
   
-  // Query state
+  // =====================
+  // STATE
+  // =====================
+  
+  // User input
   const [query, setQuery] = useState("");
   const [depth, setDepth] = useState<"basic" | "medium" | "deep">("medium");
   const [validationError, setValidationError] = useState<string | null>(null);
   
-  // Loading state
+  // Loading states
   const [isLoading, setIsLoading] = useState(false);
   const [currentStatus, setCurrentStatus] = useState("idle");
   const [progress, setProgress] = useState(0);
   const [stageMessage, setStageMessage] = useState("");
   const [stageDetail, setStageDetail] = useState("");
   
-  // Result state
+  // Results
   const [result, setResult] = useState<ResearchResponse | null>(null);
   const [displayedResult, setDisplayedResult] = useState<ResearchResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   
-  // Graph state
+  // Graph data for visualization
   const [liveGraphData, setLiveGraphData] = useState<{ nodes: GraphNode[]; edges: GraphEdge[] }>({
     nodes: [],
     edges: [],
   });
   
-  // Sources state
+  // Sources count
   const [sourcesCount, setSourcesCount] = useState(0);
   
-  // Completion callback
+  // Callback when research completes
   const [onResearchComplete, setOnResearchComplete] = useState<() => void>(() => {});
-  
+
+  // =====================
+  // ACTIONS
+  // =====================
+
   /**
    * Set callback to run when research completes
    */
   const handleSetOnResearchComplete = useCallback((callback: () => void) => {
     setOnResearchComplete(() => callback);
   }, []);
-  
+
   /**
-   * Handle incoming stream events
+   * Handle events coming from the streaming API
+   * This updates UI in real-time as research progresses
    */
   const handleStreamEvent = useCallback((event: StreamEvent) => {
     switch (event.type) {
+      // Update stage message (e.g., "Searching...", "Writing report...")
       case "stage": {
-        const stageData = event.data as { status: string; message: string; detail?: string };
-        setCurrentStatus(stageData.status);
+        const stageData = event.data;
+        setCurrentStatus(stageData.status || "idle");
         setStageMessage(stageData.message || "");
         setStageDetail(stageData.detail || "");
         break;
       }
       
+      // Update progress bar
       case "progress": {
-        const progressData = event.data as { progress: number };
-        setProgress(progressData.progress);
+        const progressData = event.data;
+        setProgress(progressData.progress || 0);
         break;
       }
       
+      // Update sources count
       case "sources": {
-        const sourcesData = event.data as { count: number; detail?: string };
-        setSourcesCount(sourcesData.count);
+        const sourcesData = event.data;
+        setSourcesCount(sourcesData.count || 0);
         if (sourcesData.detail) setStageDetail(sourcesData.detail);
         break;
       }
       
+      // Update graph visualization
       case "graph": {
-        setLiveGraphData(event.data as { nodes: GraphNode[]; edges: GraphEdge[] });
+        setLiveGraphData(event.data);
         break;
       }
       
+      // Research completed successfully
       case "complete":
       case "flow_complete": {
-        const completeData = event.data as ResearchResponse;
+        const completeData = event.data;
         if (completeData.success) {
           setResult(completeData);
           setDisplayedResult(completeData);
@@ -167,21 +164,23 @@ export function useResearch(): UseResearch {
         break;
       }
       
+      // Error occurred
       case "error": {
-        const errorData = event.data as { message: string };
+        const errorData = event.data;
         setError(errorData.message);
         setCurrentStatus("error");
         setIsLoading(false);
         break;
       }
     }
-  }, []);
-  
+  }, [onResearchComplete]);
+
   /**
    * Run the research pipeline
+   * This is the main action users trigger
    */
   const runResearchPipeline = useCallback(async () => {
-    // Validation
+    // Validate input
     if (!query.trim()) {
       setValidationError("Please enter a research query");
       return;
@@ -195,7 +194,7 @@ export function useResearch(): UseResearch {
       return;
     }
     
-    // Reset state
+    // Reset all states before starting
     setValidationError(null);
     setIsLoading(true);
     setError(null);
@@ -209,8 +208,11 @@ export function useResearch(): UseResearch {
     setLiveGraphData({ nodes: [], edges: [] });
     
     try {
-      const request: ResearchRequest = { query, depth, useCache: true };
-      const response = await runResearch(request, handleStreamEvent);
+      // Call the research API
+      const response = await runResearch(
+        { query, depth, useCache: true },
+        handleStreamEvent
+      );
       
       if (response.success) {
         setResult(response);
@@ -228,9 +230,9 @@ export function useResearch(): UseResearch {
       setIsLoading(false);
     }
   }, [query, depth, session, handleStreamEvent]);
-  
+
   /**
-   * Clear results
+   * Clear all results
    */
   const clearResults = useCallback(() => {
     setResult(null);
@@ -240,7 +242,10 @@ export function useResearch(): UseResearch {
     setLiveGraphData({ nodes: [], edges: [] });
     setSourcesCount(0);
   }, []);
-  
+
+  // =====================
+  // RETURN
+  // =====================
   return {
     // State
     query,

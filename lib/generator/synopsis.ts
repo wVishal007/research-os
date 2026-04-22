@@ -61,19 +61,19 @@ function parseSynopsis(text: string, fallbackTitle: string): Synopsis {
     const jsonMatch = text.match(/\{[\s\S]*\}/);
     if (jsonMatch) {
       const parsed = JSON.parse(jsonMatch[0]);
-      const cleaned = validateAndCleanOutput(parsed as Record<string, unknown>) as Record<string, unknown>;
+      const cleaned = validateAndCleanOutput(parsed as Record<string, unknown>, true) as Record<string, unknown>;
       return {
         title: (cleaned.title as string) || fallbackTitle,
         introduction: (cleaned.introduction as string) || "",
-        objectives: Array.isArray(cleaned.objectives) ? cleaned.objectives as string[] : [],
+        objectives: Array.isArray(cleaned.objectives) ? cleaned.objectives.filter(Boolean) as string[] : [],
         methodology: (cleaned.methodology as string) || "",
-        chapterPlan: Array.isArray(cleaned.chapterPlan) ? (cleaned.chapterPlan as Array<{chapter: string; title: string; description: string}>).map((ch: any, idx: number) => ({
-          chapter: ch.chapter || `Chapter ${idx + 1}`,
-          title: ch.title || "",
-          description: ch.description || "",
+        chapterPlan: Array.isArray(cleaned.chapterPlan) ? (cleaned.chapterPlan as Array<{chapter?: string; title?: string; description?: string}>).map((ch: any, idx: number) => ({
+          chapter: ch?.chapter || `Chapter ${idx + 1}`,
+          title: ch?.title || "",
+          description: ch?.description || "",
         })) : [],
-        expectedOutcomes: Array.isArray(cleaned.expectedOutcomes) ? cleaned.expectedOutcomes as string[] : [],
-        references: Array.isArray(cleaned.references) ? cleaned.references as string[] : [],
+        expectedOutcomes: Array.isArray(cleaned.expectedOutcomes) ? cleaned.expectedOutcomes.filter(Boolean) as string[] : [],
+        references: Array.isArray(cleaned.references) ? cleaned.references.filter(Boolean) as string[] : [],
       };
     }
   } catch (e) {

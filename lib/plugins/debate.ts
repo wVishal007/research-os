@@ -1,5 +1,5 @@
 import type { Plugin, PluginContext, PluginResult, DebateOutput, Argument, JudgeVerdict } from "../types/schema";
-import { EventBus } from "../../.opencode/core/event-bus";
+// Note: Removed EventBus dependency - using simple console.log instead
 
 export { DebateOutput, Argument, JudgeVerdict };
 
@@ -232,7 +232,7 @@ export function createDebatePlugin(config: Partial<DebateConfig> = {}): Plugin {
         };
       }
 
-      await EventBus.emit("onDebateStart", { query });
+      console.log("[Debate] Starting for:", query);
 
       const startTime = Date.now();
 
@@ -258,13 +258,7 @@ export function createDebatePlugin(config: Partial<DebateConfig> = {}): Plugin {
         timestamp: new Date().toISOString(),
       };
 
-      await EventBus.emit("onDebateComplete", {
-        query,
-        executionTime: Date.now() - startTime,
-        proCount: proArgs.length,
-        conCount: conArgs.length,
-        winner: judgeVerdict.winner,
-      });
+      console.log("[Debate] Completed in", Date.now() - startTime, "ms. Pro:", proArgs.length, "Con:", conArgs.length);
 
       return {
         success: true,

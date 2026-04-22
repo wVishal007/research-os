@@ -1,39 +1,59 @@
-import { PipelineGuard, startPipeline, endPipeline, assertPipelineWithContext } from "./pipeline-guard";
-import { EventBus } from "../../.opencode/core/event-bus";
-import { ErrorHandler } from "../../.opencode/core/error-handler";
+/**
+ * Research Pipeline
+ * 
+ * This is the main pipeline that runs research through multiple agents.
+ * Refactored to be readable and easy to understand.
+ * 
+ * Uses LOCAL plugins from lib/plugins/ - NO OpenCode dependency!
+ * 
+ * This runs:
+ * 1. Planning (break query into questions)
+ * 2. Research (search web for answers)
+ * 3. Fact check (verify claims)
+ * 4. Analyze contradictions
+ * 5. Reflect (improve if needed)
+ * 6. Synthesize (combine findings)
+ * 7. Generate report
+ * 8. Validate output
+ * 9. Check plagiarism
+ * 10. Rewrite if needed
+ * 11. Calculate trust score
+ * 12. Format output
+ * 13. Run debate
+ */
+
+import { startPipeline, endPipeline } from "./pipeline-guard";
 
 import { plannerAgent } from "../agents/planner";
-import { researcherAgent, ResearchResult } from "../agents/researcher";
-import { factCheckerAgent, FactCheckResult } from "../agents/factChecker";
-import { contradictionAgent, ContradictionResult } from "../agents/contradiction";
-import { reflectionAgent, ReflectionResult } from "../agents/reflection";
-import { synthesisAgent, SynthesisResult } from "../agents/synthesis";
-import { reportAgent, ReportResult } from "../agents/report";
+import { researcherAgent } from "../agents/researcher";
+import { factCheckerAgent } from "../agents/factChecker";
+import { contradictionAgent } from "../agents/contradiction";
+import { reflectionAgent } from "../agents/reflection";
+import { synthesisAgent } from "../agents/synthesis";
+import { reportAgent } from "../agents/report";
 
-import { promptMemoryPlugin } from "../../.opencode/plugins/prompt-memory";
-import { validatorPlugin } from "../../.opencode/plugins/validator-plugin";
-import { plagiarismPlugin } from "../../.opencode/plugins/plagiarism-plugin";
-import { trustScorePlugin } from "../../.opencode/plugins/trust-score-plugin";
-import { outputFormatterPlugin } from "../../.opencode/plugins/output-formatter";
-import { rewritePlugin } from "../../.opencode/plugins/rewrite-plugin";
-import { debatePlugin } from "../../.opencode/plugins/debate-plugin";
+// LOCAL plugins from lib/plugins/ - no OpenCode dependency!
+import { validatorPlugin, plagiarismCheckPlugin, trustScoreCalculationPlugin } from "../plugins";
+import { outputFormatter } from "../plugins/formatter";
+import { rewriteContentPlugin } from "../plugins/rewrite";
+import { debatePlugin } from "../plugins/debate";
 
-import type { ResearchOutput, PlagiarismResult, TrustScoreResult, DebateOutput } from "../../.opencode/core/schema";
-
+/**
+ * Pipeline context - what gets passed into the pipeline
+ */
 export interface PipelineContext {
   query: string;
   depth: "basic" | "medium" | "deep";
   userId?: string;
   sessionId?: string;
-  input?: unknown;
-  output?: unknown;
-  state?: Record<string, unknown>;
-  metadata?: Record<string, unknown>;
 }
 
+/**
+ * Pipeline result - what comes out of the pipeline
+ */
 export interface PipelineResult {
   success: boolean;
-  output?: ResearchOutput;
+  output?: any;
   error?: string;
   executionTime: number;
   metadata: {
@@ -45,19 +65,24 @@ export interface PipelineResult {
   };
 }
 
+// How long to wait for LLM calls (3 minutes)
 const LLM_TIMEOUT_MS = 180000;
 
-async function withTimeout<T>(
-  promise: Promise<T>,
-  ms: number,
-  errorMsg: string,
-): Promise<T> {
+/**
+ * Wait for a promise with timeout
+ * If it takes too long, reject with error
+ */
+async function withTimeout<T>(promise: Promise<T>, ms: number, errorMsg: string): Promise<T> {
   const timeoutPromise = new Promise<never>((_, reject) =>
     setTimeout(() => reject(new Error(`${errorMsg} (timeout after ${ms}ms)`)), ms),
   );
   return Promise.race([promise, timeoutPromise]);
 }
 
+/**
+ * Get number of research iterations based on depth
+ * basic = 1, medium = 2, deep = 3
+ */
 function getIterations(depth: string): number {
   switch (depth) {
     case "basic": return 1;
@@ -66,49 +91,46 @@ function getIterations(depth: string): number {
   }
 }
 
-export async function runResearchPipeline(
-  context: PipelineContext,
-): Promise<PipelineResult> {
+// ============================================
+// Main Pipeline Function
+// ============================================
+
+export async function runResearchPipeline(context: PipelineContext): Promise<PipelineResult> {
   const pipelineName = "runResearchPipeline";
   const startTime = Date.now();
 
   startPipeline(pipelineName);
 
   try {
-    await EventBus.emit("beforeAI", { context, timestamp: new Date().toISOString() });
-
+    // Track what plugins we've run
     const pluginsRun: string[] = [];
-    let validationPassed = false;
-    let plagiarismScore = 0;
-    let trustScore = 0;
-    let needsRewrite = false;
+    
+    console.log("[Pipeline] Starting research for:", context.query);
 
-    await EventBus.emit("onPluginStart", { plugin: "prompt-memory", context });
-    const memoryResult = await promptMemoryPlugin.execute({
-      query: context.query,
-      depth: context.depth,
-      input: context.query,
-    });
-    pluginsRun.push("prompt-memory");
-    const enhancedQuery = (memoryResult.data as string) || context.query;
-    await EventBus.emit("onPluginComplete", { plugin: "prompt-memory" });
-
-    await EventBus.emit("onPluginStart", { plugin: "planner", context });
+    // ============================================
+    // STEP 1: Planning
+    // Break the query into research questions
+    // ============================================
+    console.log("[Pipeline] Running planner...");
     const plannerStart = Date.now();
-    assertPipelineWithContext("Planner agent execution");
+    
     const plannerResult = await withTimeout(
-      plannerAgent(enhancedQuery, context.depth),
+      plannerAgent(context.query, context.depth),
       LLM_TIMEOUT_MS,
       "Planner agent",
     );
     pluginsRun.push("planner");
-    const plannerDuration = Date.now() - plannerStart;
-    await EventBus.emit("onPluginComplete", { plugin: "planner", duration: plannerDuration });
+    console.log("[Pipeline] Planner completed in", Date.now() - plannerStart, "ms");
 
+    // Get sub-questions to research
     const subQuestions = plannerResult.subQuestions?.slice(0, 5) || [context.query];
     const iterations = getIterations(context.depth);
 
-    let researchResult: ResearchResult = {
+    // ============================================
+    // STEP 2: Research (runs multiple times)
+    // Search web for each question
+    // ============================================
+    let researchResult: any = {
       findings: [],
       connections: [],
       knowledgeGaps: [],
@@ -116,9 +138,9 @@ export async function runResearchPipeline(
     };
 
     for (let i = 0; i < iterations; i++) {
-      await EventBus.emit("onPluginStart", { plugin: "researcher", context: { iteration: i + 1 } });
-      assertPipelineWithContext(`Researcher agent iteration ${i + 1}`);
+      console.log("[Pipeline] Running researcher iteration", i + 1, "of", iterations);
       
+      // For intermediate iterations, use fewer questions
       const iterationSubQuestions = i < iterations - 1
         ? subQuestions.slice(0, Math.ceil(subQuestions.length / 2))
         : subQuestions;
@@ -129,30 +151,33 @@ export async function runResearchPipeline(
         "Researcher agent",
       );
       pluginsRun.push("researcher");
-      await EventBus.emit("onPluginComplete", { plugin: "researcher", iteration: i + 1 });
     }
 
+    // Combine all findings into one text
     const researchContent = researchResult.findings
-      .map((f) => f.answer)
+      .map((f: any) => f.answer)
       .join("\n\n");
 
-    await EventBus.emit("onPluginStart", { plugin: "fact-checker" });
-    await EventBus.emit("onPluginStart", { plugin: "contradiction" });
-    assertPipelineWithContext("Fact-checker and contradiction agents (parallel)");
-
+    // ============================================
+    // STEP 3: Fact Check & Contradiction (run parallel)
+    // Both run at the same time
+    // ============================================
+    console.log("[Pipeline] Running fact-checker and contradiction...");
     const [factCheckResult, contradictionResult] = await Promise.all([
       withTimeout(factCheckerAgent(researchContent, context.query), LLM_TIMEOUT_MS, "Fact checker"),
       withTimeout(contradictionAgent(researchContent, context.query), LLM_TIMEOUT_MS, "Contradiction"),
     ]);
     pluginsRun.push("fact-checker", "contradiction");
-    await EventBus.emit("onPluginComplete", { plugin: "fact-checker" });
-    await EventBus.emit("onPluginComplete", { plugin: "contradiction" });
+    console.log("[Pipeline] Fact-checking completed");
 
-    let reflectionResult: ReflectionResult;
+    // ============================================
+    // STEP 4: Reflection (only if reliability is low)
+    // Improve content if fact check found issues
+    // ============================================
+    let reflectionResult: any;
 
     if ((factCheckResult.overallReliability || 0) < 80) {
-      await EventBus.emit("onPluginStart", { plugin: "reflection" });
-      assertPipelineWithContext("Reflection agent");
+      console.log("[Pipeline] Running reflection (reliability < 80)...");
       
       reflectionResult = await withTimeout(
         reflectionAgent(
@@ -166,8 +191,8 @@ export async function runResearchPipeline(
         "Reflection agent",
       );
       pluginsRun.push("reflection");
-      await EventBus.emit("onPluginComplete", { plugin: "reflection" });
     } else {
+      // If reliability is good, skip reflection
       reflectionResult = {
         weaknesses: [],
         suggestedImprovements: [],
@@ -178,8 +203,11 @@ export async function runResearchPipeline(
       };
     }
 
-    await EventBus.emit("onPluginStart", { plugin: "synthesis" });
-    assertPipelineWithContext("Synthesis agent");
+    // ============================================
+    // STEP 5: Synthesis
+    // Combine everything into structured output
+    // ============================================
+    console.log("[Pipeline] Running synthesis...");
     const synthesisResult = await withTimeout(
       synthesisAgent(
         context.query,
@@ -194,10 +222,12 @@ export async function runResearchPipeline(
       "Synthesis agent",
     );
     pluginsRun.push("synthesis");
-    await EventBus.emit("onPluginComplete", { plugin: "synthesis" });
 
-    await EventBus.emit("onPluginStart", { plugin: "report" });
-    assertPipelineWithContext("Report agent");
+    // ============================================
+    // STEP 6: Report Generation
+    // Create final report
+    // ============================================
+    console.log("[Pipeline] Running report generation...");
     const reportResult = await withTimeout(
       reportAgent(
         context.query,
@@ -210,18 +240,19 @@ export async function runResearchPipeline(
       "Report agent",
     );
     pluginsRun.push("report");
-    await EventBus.emit("onPluginComplete", { plugin: "report" });
 
-    const sourcesList = researchResult.findings.flatMap((f) => f.sources || []).slice(0, 20);
+    // Get sources
+    const sourcesList = researchResult.findings.flatMap((f: any) => f.sources || []).slice(0, 20);
     
-    let rawOutput: Record<string, unknown> = {
+    // Build output object
+    let rawOutput: any = {
       title: synthesisResult.title || context.query,
       summary: synthesisResult.executiveSummary || "",
-      sections: (synthesisResult.sections || []).map((s: { heading?: string; content?: string }) => ({
+      sections: (synthesisResult.sections || []).map((s: any) => ({
         title: s.heading || "",
         content: s.content || "",
       })),
-      sources: sourcesList as string[],
+      sources: sourcesList,
       trustScore: 0,
       plagiarismScore: 0,
       confidenceScore: synthesisResult.confidenceScore || 0,
@@ -231,7 +262,12 @@ export async function runResearchPipeline(
       conclusion: synthesisResult.conclusion,
     };
 
-    await EventBus.emit("onPluginStart", { plugin: "validator", context: rawOutput });
+    // ============================================
+    // STEP 7: Validation
+    // Check if output has required fields
+    // ============================================
+    console.log("[Pipeline] Running validator...");
+    let validationPassed = false;
     const validatorResult = await validatorPlugin.execute({
       query: context.query,
       depth: context.depth,
@@ -239,13 +275,15 @@ export async function runResearchPipeline(
     });
     pluginsRun.push("validator");
     validationPassed = validatorResult.success;
-    await EventBus.emit("onPluginComplete", { plugin: "validator", passed: validationPassed });
+    console.log("[Pipeline] Validation passed:", validationPassed);
 
+    // ============================================
+    // STEP 8: Rewrite if validation failed
+    // ============================================
     if (!validationPassed) {
-      await EventBus.emit("onPluginStart", { plugin: "rewrite", context: rawOutput });
-      assertPipelineWithContext("Rewrite after validation failure");
+      console.log("[Pipeline] Rewriting after validation failure...");
       
-      const rewriteResult = await rewritePlugin.execute({
+      const rewriteResult = await rewriteContentPlugin.execute({
         query: context.query,
         depth: context.depth,
         output: rawOutput,
@@ -253,30 +291,33 @@ export async function runResearchPipeline(
       pluginsRun.push("rewrite");
       
       if (rewriteResult.success && rewriteResult.data) {
-        rawOutput = { ...rawOutput, ...(rewriteResult.data as Partial<ResearchOutput>) };
-        await EventBus.emit("onPluginComplete", { plugin: "rewrite" });
+        rawOutput = { ...rawOutput, ...rewriteResult.data };
       }
     }
 
-    await EventBus.emit("onPluginStart", { plugin: "plagiarism", context: rawOutput });
-    assertPipelineWithContext("Plagiarism check");
-    const plagiarismResult = await plagiarismPlugin.execute({
+    // ============================================
+    // STEP 9: Plagiarism Check
+    // ============================================
+    console.log("[Pipeline] Running plagiarism check...");
+    const plagiarismResult = await plagiarismCheckPlugin.execute({
       query: context.query,
       depth: context.depth,
       output: rawOutput,
     });
     pluginsRun.push("plagiarism");
     
-    const plagiarismData = plagiarismResult.data as PlagiarismResult | undefined;
-    plagiarismScore = plagiarismData?.plagiarismScore || 0;
-    needsRewrite = plagiarismData?.needsRewrite || false;
-    await EventBus.emit("onPluginComplete", { plugin: "plagiarism", score: plagiarismScore });
+    const plagiarismData = plagiarismResult.data as any;
+    let plagiarismScore = plagiarismData?.plagiarismScore || 0;
+    let needsRewrite = plagiarismData?.needsRewrite || false;
+    console.log("[Pipeline] Plagiarism score:", plagiarismScore);
 
+    // ============================================
+    // STEP 10: Rewrite if plagiarism is high
+    // ============================================
     if (needsRewrite) {
-      await EventBus.emit("onPluginStart", { plugin: "rewrite", context: rawOutput });
-      assertPipelineWithContext("Rewrite after plagiarism detection");
+      console.log("[Pipeline] Rewriting due to high plagiarism...");
       
-      const rewriteResult = await rewritePlugin.execute({
+      const rewriteResult = await rewriteContentPlugin.execute({
         query: context.query,
         depth: context.depth,
         output: { ...rawOutput, plagiarismScore },
@@ -284,14 +325,15 @@ export async function runResearchPipeline(
       pluginsRun.push("rewrite");
       
       if (rewriteResult.success && rewriteResult.data) {
-        rawOutput = { ...rawOutput, ...(rewriteResult.data as Partial<ResearchOutput>) };
+        rawOutput = { ...rawOutput, ...rewriteResult.data };
       }
-      await EventBus.emit("onPluginComplete", { plugin: "rewrite" });
     }
 
-    await EventBus.emit("onPluginStart", { plugin: "trust-score", context: rawOutput });
-    assertPipelineWithContext("Trust score calculation");
-    const trustResult = await trustScorePlugin.execute({
+    // ============================================
+    // STEP 11: Trust Score Calculation
+    // ============================================
+    console.log("[Pipeline] Running trust score calculation...");
+    const trustResult = await trustScoreCalculationPlugin.execute({
       query: context.query,
       depth: context.depth,
       output: {
@@ -304,13 +346,15 @@ export async function runResearchPipeline(
     });
     pluginsRun.push("trust-score");
     
-    const trustData = trustResult.data as TrustScoreResult | undefined;
-    trustScore = trustData?.trustScore || 0;
-    await EventBus.emit("onPluginComplete", { plugin: "trust-score", score: trustScore });
+    const trustData = trustResult.data as any;
+    let trustScore = trustData?.trustScore || 0;
+    console.log("[Pipeline] Trust score:", trustScore);
 
-    await EventBus.emit("onPluginStart", { plugin: "output-formatter", context: rawOutput });
-    assertPipelineWithContext("Output formatting");
-    const formatterResult = await outputFormatterPlugin.execute({
+    // ============================================
+    // STEP 12: Output Formatting
+    // ============================================
+    console.log("[Pipeline] Running output formatter...");
+    await outputFormatter.execute({
       query: context.query,
       depth: context.depth,
       output: {
@@ -320,10 +364,12 @@ export async function runResearchPipeline(
       },
     });
     pluginsRun.push("output-formatter");
-    await EventBus.emit("onPluginComplete", { plugin: "output-formatter" });
 
-    await EventBus.emit("onPluginStart", { plugin: "debate", context: rawOutput });
-    assertPipelineWithContext("Debate mode");
+    // ============================================
+    // STEP 13: Debate Mode
+    // Generate pro/con analysis
+    // ============================================
+    console.log("[Pipeline] Running debate mode...");
     const debateResult = await debatePlugin.execute({
       query: context.query,
       depth: context.depth,
@@ -331,7 +377,7 @@ export async function runResearchPipeline(
     });
 
     if (debateResult.success && debateResult.data) {
-      const debateData = debateResult.data as DebateOutput;
+      const debateData = debateResult.data as any;
       rawOutput = {
         ...rawOutput,
         debate: debateData,
@@ -342,26 +388,22 @@ export async function runResearchPipeline(
         hasJudge: !!debateData.judge,
       });
     } else {
-      console.warn("[Pipeline] Debate output missing - plugin failed or returned no data:", {
+      console.warn("[Pipeline] Debate output missing:", {
         success: debateResult.success,
         hasData: !!debateResult.data,
       });
     }
     pluginsRun.push("debate");
-    await EventBus.emit("onPluginComplete", { plugin: "debate" });
-
-    await EventBus.emit("afterAI", {
-      output: rawOutput,
-      timestamp: new Date().toISOString(),
-    });
 
     endPipeline();
 
+    // Calculate execution time
     const executionTime = Date.now() - startTime;
+    console.log("[Pipeline] Completed in", executionTime, "ms");
 
     return {
       success: true,
-      output: rawOutput as unknown as ResearchOutput,
+      output: rawOutput,
       executionTime,
       metadata: {
         pluginsRun,
@@ -371,23 +413,12 @@ export async function runResearchPipeline(
         needsRewrite,
       },
     };
+    
   } catch (error) {
     endPipeline();
 
     const errorMessage = error instanceof Error ? error.message : "Pipeline execution failed";
-
-    await EventBus.emit("onError", {
-      error,
-      context,
-      timestamp: new Date().toISOString(),
-    });
-
-    const errorContext = { query: context.query, depth: context.depth };
-    const handlerResult = await ErrorHandler.withErrorHandling(
-      async () => { throw error; },
-      errorContext,
-      "runResearchPipeline",
-    );
+    console.error("[Pipeline] Error:", errorMessage);
 
     return {
       success: false,
