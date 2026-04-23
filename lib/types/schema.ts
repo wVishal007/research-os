@@ -36,22 +36,104 @@ export interface Source {
 }
 
 export interface ResearchOutput {
-  title: string;
-  summary: string;
-  sections: ResearchSection[];
-  sources: Source[];
+  report: {
+    title: string;
+    executiveSummary: string;
+    introduction?: string;
+    keyFindings: string[];
+    detailedAnalysis: string;
+    implications: string;
+    limitations: string;
+    conclusion: string;
+    references: string[];
+    markdown: string;
+    sections: any[];
+  };
+
+  dissertation?: any;
+  synopsis?: any;
+  progressReports?: any[];
+
+  debate: {
+    pro: { claim: string; evidence: string }[];
+    con: { claim: string; evidence: string }[];
+    judge: {
+      winner: string;
+      verdict: string;
+      reasoning: string;
+      confidence: number;
+      score: { pro: number; con: number };
+      keyInsights: string[];
+    };
+  };
+
+  sources: {
+    title: string;
+    url: string;
+    snippet?: string;
+  }[];
+
   trustScore: number;
-  plagiarismScore: number;
   confidenceScore: number;
-  keyFindings: string[];
-  limitations?: string;
-  implications?: string;
-  conclusion?: string;
-  metadata?: {
-    query: string;
-    depth: string;
-    executionTime: number;
-    agentsUsed: string[];
+  plagiarismScore: number;
+  sourceReliability: number;
+  contradictionCount: number;
+
+  executionTime: number;
+
+  graphData: {
+    nodes: any[];
+    edges: any[];
+  };
+}
+
+export interface RawResearchData {
+  query?: string;
+  depth?: string;
+  confidenceScore?: number;
+  executionTime?: number;
+  graphData?: any;
+  
+  reportResult?: {
+    title?: string;
+    executiveSummary?: string;
+    sections?: any[];
+    keyFindings?: any[];
+    detailedAnalysis?: any;
+    implications?: any;
+    limitations?: any;
+    conclusion?: string;
+    references?: any[];
+    markdown?: string;
+  };
+  
+  dissertationResult?: any;
+  synopsisResult?: any;
+  progressReports?: any;
+  
+  debateResult?: {
+    forPosition?: { arguments?: any[] };
+    againstPosition?: { arguments?: any[] };
+    judgeAnalysis?: {
+      winner?: string;
+      reasoning?: string;
+      score?: { pro?: number; con?: number };
+      keyInsights?: string[];
+    };
+    balancedConclusion?: string;
+  };
+  
+  researchResult?: {
+    webResults?: any[];
+    findings?: any[];
+  };
+  
+  factCheckResult?: {
+    overallReliability?: number;
+  };
+  
+  contradictionResult?: {
+    contradictions?: any[];
   };
 }
 

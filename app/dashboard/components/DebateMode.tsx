@@ -125,11 +125,11 @@ export function DebateMode({ debateData, isRunning = false }: DebateModeProps) {
                   </div>
                   <span className="font-semibold text-green-500">Pro Position</span>
                   <Badge variant="success" className="ml-auto">
-                    {debateData.pro.length} arguments
+                    {debateData?.pro?.length || 0} arguments
                   </Badge>
                 </div>
                 <div className="h-[300px] overflow-auto pr-2 space-y-3">
-                  {debateData.pro.map((arg, i) => (
+                  {debateData?.pro?.map((arg, i) => (
                     <motion.div
                       key={i}
                       initial={{ opacity: 0, x: -20 }}
@@ -167,11 +167,11 @@ export function DebateMode({ debateData, isRunning = false }: DebateModeProps) {
                   </div>
                   <span className="font-semibold text-red-500">Con Position</span>
                   <Badge variant="destructive" className="ml-auto">
-                    {debateData.con.length} arguments
+                    {debateData?.con?.length || 0} arguments
                   </Badge>
                 </div>
                 <div className="h-[300px] overflow-auto pr-2 space-y-3">
-                  {debateData.con.map((arg, i) => (
+                  {debateData?.con?.map((arg, i) => (
                     <motion.div
                       key={i}
                       initial={{ opacity: 0, x: 20 }}
@@ -203,42 +203,42 @@ export function DebateMode({ debateData, isRunning = false }: DebateModeProps) {
                 transition={{ delay: 0.3 }}
                 className="col-span-1 lg:col-span-2 mt-4"
               >
-                <div className={`p-6 rounded-2xl border-2 ${getWinnerBg(debateData.judge.winner)}`}>
+                <div className={`p-6 rounded-2xl border-2 ${getWinnerBg(debateData?.judge?.winner)}`}>
                   <div className="flex items-center justify-between mb-4">
                     <div className="flex items-center gap-2">
-                      <Scale className={`w-6 h-6 ${getWinnerColor(debateData.judge.winner)}`} />
+                      <Scale className={`w-6 h-6 ${getWinnerColor(debateData?.judge?.winner)}`} />
                       <span className="font-bold text-lg">JUDGE VERDICT</span>
                     </div>
                     <div className="flex items-center gap-4">
                       <div className="text-center">
                         <p className="text-xs text-muted-foreground">Pro</p>
                         <p className="text-2xl font-bold text-green-500">
-                          {debateData.judge.score.pro}
+                          {debateData?.judge?.score.pro}
                         </p>
                       </div>
                       <div className="text-center">
                         <p className="text-xs text-muted-foreground">Con</p>
                         <p className="text-2xl font-bold text-red-500">
-                          {debateData.judge.score.con}
+                          {debateData?.judge?.score.con}
                         </p>
                       </div>
                     </div>
                   </div>
 
                   <div className="mb-4">
-                    <Badge className={`${getWinnerColor(debateData.judge.winner)} bg-transparent`}>
-                      Winner: {debateData.judge.winner.toUpperCase()}
+                    <Badge className={`${getWinnerColor(debateData?.judge?.winner)} bg-transparent`}>
+                      Winner: {debateData?.judge?.winner.toUpperCase()}
                     </Badge>
                   </div>
 
-                  <p className="text-sm mb-4">{debateData.judge.reasoning}</p>
+                  <p className="text-sm mb-4">{debateData?.judge?.reasoning}</p>
 
-                  {debateData.judge.keyInsights.length > 0 && (
+                  {debateData?.judge?.keyInsights.length > 0 && (
                     <div className="space-y-2">
                       <p className="text-xs font-medium text-muted-foreground">
                         Key Insights:
                       </p>
-                      {debateData.judge.keyInsights.map((insight, i) => (
+                      {debateData?.judge?.keyInsights.map((insight, i) => (
                         <div key={i} className="flex items-start gap-2">
                           <Lightbulb className="w-4 h-4 text-yellow-500 shrink-0 mt-0.5" />
                           <p className="text-xs">{insight}</p>

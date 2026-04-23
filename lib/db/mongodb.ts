@@ -387,3 +387,263 @@ export async function closeDatabase(): Promise<void> {
 
 // Export interfaces for backward compatibility
 export type { ResearchDocument, SavedQuery, CachedResearch };
+
+// ============================================
+// ML Analyses (Dataset Intelligence)
+// ============================================
+
+export interface MLAnalysisDocument {
+  _id?: string;
+  userId?: string;
+  id: string;
+  fileName: string;
+  analysis: any;
+  problemType: string;
+  models: any[];
+  code: string;
+  explanation: any[];
+  requirements: string[];
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+/**
+ * Save ML analysis result to database
+ */
+export async function saveMLAnalysis(result: Omit<MLAnalysisDocument, "_id" | "createdAt" | "updatedAt">): Promise<string> {
+  const collection = await getCollection('ml_analyses');
+  
+  const document = {
+    ...result,
+    createdAt: new Date(),
+    updatedAt: new Date(),
+  };
+  
+  const insertResult = await collection.insertOne(document);
+  return insertResult.insertedId.toString();
+}
+
+/**
+ * Get ML analysis by ID
+ */
+export async function getMLAnalysis(id: string): Promise<any | null> {
+  try {
+    const collection = await getCollection('ml_analyses');
+    const { ObjectId } = await import('mongodb');
+    return await collection.findOne({ _id: new ObjectId(id) });
+  } catch (error) {
+    console.error('Error fetching ML analysis:', error);
+    return null;
+  }
+}
+
+/**
+ * Get all ML analyses for a user
+ */
+export async function getUserMLAnalyses(userId?: string, limit: number = 20): Promise<any[]> {
+  const collection = await getCollection('ml_analyses');
+  const filter = userId ? { userId } : {};
+  return collection.find(filter).sort({ createdAt: -1 }).limit(limit).toArray();
+}
+
+/**
+ * Delete ML analysis by ID
+ */
+export async function deleteMLAnalysis(id: string): Promise<boolean> {
+  try {
+    const collection = await getCollection('ml_analyses');
+    const { ObjectId } = await import('mongodb');
+    const result = await collection.deleteOne({ _id: new ObjectId(id) });
+    return result.deletedCount > 0;
+  } catch (error) {
+    console.error('Error deleting ML analysis:', error);
+    return false;
+  }
+}
+
+// ============================================
+// Community Posts
+// ============================================
+
+export interface Post {
+  _id?: string;
+  userId: string;
+  id: string;
+  title: string;
+  content: string;
+  researchId?: string;
+  likes: string[];
+  reposts: string[];
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export interface Comment {
+  _id?: string;
+  id: string;
+  postId: string;
+  userId: string;
+  content: string;
+  createdAt: Date;
+}
+
+/**
+ * Create a new post
+ */
+export async function createPost(post: Omit<Post, "_id" | "createdAt" | "updatedAt">): Promise<string> {
+  const collection = await getCollection('posts');
+  const document = {
+    ...post,
+    likes: post.likes || [],
+    reposts: post.reposts || [],
+    createdAt: new Date(),
+    updatedAt: new Date(),
+  };
+  const result = await collection.insertOne(document);
+  return result.insertedId.toString();
+}
+
+/**
+ * Get all posts (with optional user filter)
+ */
+export async function getPosts(userId?: string, limit: number = 50, offset: number = 0): Promise<any[]> {
+  const collection = await getCollection('posts');
+  const filter = userId ? { userId } : {};
+  return collection
+    .find(filter)
+    .sort({ createdAt: -1 })
+    .skip(offset)
+    .limit(limit)
+    .toArray();
+}
+
+/**
+ * Get a single post by ID
+ */
+export async function getPost(id: string): Promise<Post | null> {
+  try {
+    const collection = await getCollection('posts');
+    const { ObjectId } = await import('mongodb');
+    return await collection.findOne({ _id: new ObjectId(id) });
+  } catch (error) {
+    console.error('Error fetching post:', error);
+    return null;
+  }
+}
+
+/**
+ * Delete a post
+ */
+export async function deletePost(id: string, userId: string): Promise<boolean> {
+  try {
+    const collection = await getCollection('posts');
+    const { ObjectId } = await import('mongodb');
+    const result = await collection.deleteOne({ _id: new ObjectId(id), userId });
+    return result.deletedCount > 0;
+  } catch (error) {
+    console.error('Error deleting post:', error);
+    return false;
+  }
+}
+
+/**
+ * Toggle like on a post
+ */
+export async function toggleLike(postId: string, userId: string): Promise<{ liked: boolean; count: number }> {
+  const collection = await getCollection('posts');
+  const { ObjectId } = await import('mongodb');
+  
+  const post = await collection.findOne({ _id: new ObjectId(postId) });
+  if (!post) {
+    return { liked: false, count: 0 };
+  }
+  
+  const likes: string[] = post.likes || [];
+  const liked = likes.includes(userId);
+  
+  if (liked) {
+    await collection.updateOne(
+      { _id: new ObjectId(postId) },
+      { $pull: { likes: userId } }
+    );
+  } else {
+    await collection.updateOne(
+      { _id: new ObjectId(postId) },
+      { $addToSet: { likes: userId } }
+    );
+  }
+  
+  const updated = await collection.findOne({ _id: new ObjectId(postId) });
+  return { liked: !liked, count: updated?.likes?.length || 0 };
+}
+
+/**
+ * Toggle repost on a post
+ */
+export async function toggleRepost(postId: string, userId: string): Promise<{ reposted: boolean; count: number }> {
+  const collection = await getCollection('posts');
+  const { ObjectId } = await import('mongodb');
+  
+  const post = await collection.findOne({ _id: new ObjectId(postId) });
+  if (!post) {
+    return { reposted: false, count: 0 };
+  }
+  
+  const reposts: string[] = post.reposts || [];
+  const reposted = reposts.includes(userId);
+  
+  if (reposted) {
+    await collection.updateOne(
+      { _id: new ObjectId(postId) },
+      { $pull: { reposts: userId } }
+    );
+  } else {
+    await collection.updateOne(
+      { _id: new ObjectId(postId) },
+      { $addToSet: { reposts: userId } }
+    );
+  }
+  
+  const updated = await collection.findOne({ _id: new ObjectId(postId) });
+  return { reposted: !reposted, count: updated?.reposts?.length || 0 };
+}
+
+/**
+ * Add a comment to a post
+ */
+export async function addComment(comment: Omit<Comment, "_id" | "createdAt">): Promise<string> {
+  const collection = await getCollection('comments');
+  const document = {
+    ...comment,
+    createdAt: new Date(),
+  };
+  const result = await collection.insertOne(document);
+  return result.insertedId.toString();
+}
+
+/**
+ * Get comments for a post
+ */
+export async function getComments(postId: string, limit: number = 50): Promise<Comment[]> {
+  const collection = await getCollection('comments');
+  return collection
+    .find({ postId })
+    .sort({ createdAt: 1 })
+    .limit(limit)
+    .toArray();
+}
+
+/**
+ * Delete a comment
+ */
+export async function deleteComment(id: string, userId: string): Promise<boolean> {
+  try {
+    const collection = await getCollection('comments');
+    const { ObjectId } = await import('mongodb');
+    const result = await collection.deleteOne({ _id: new ObjectId(id), userId });
+    return result.deletedCount > 0;
+  } catch (error) {
+    console.error('Error deleting comment:', error);
+    return false;
+  }
+}

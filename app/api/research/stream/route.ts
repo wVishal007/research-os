@@ -4,6 +4,7 @@ import { saveResearchResult, saveCachedResearch, getCachedResearch } from '@/lib
 import { isTestMode } from '@/lib/config';
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth';
+import { normalizeResearch } from '@/lib/normalizer/normalizeResearch';
 
 function sanitizeValue(value: unknown): string {
   if (value === null || value === undefined) return "";
@@ -160,6 +161,26 @@ export async function POST(
               .flatMap((f) => f.sources) || [];
             const sources = rawSources.map(sanitizeArrayItem).filter((s, i, arr) => s && arr.indexOf(s) === i).slice(0, 20);
 
+          const rawData = {
+            query: body.query,
+            depth,
+            reportResult: researchResult.state.reportResult!,
+            dissertationResult: researchResult.state.dissertationResult,
+            synopsisResult: researchResult.state.synopsisResult,
+            progressReports: researchResult.state.progressReports,
+            debateResult: researchResult.state.debateResult,
+            researchResult: researchResult.state.researchResult,
+            factCheckResult: researchResult.state.factCheckResult,
+            contradictionResult: researchResult.state.contradictionResult,
+            confidenceScore: researchResult.state.confidenceScore,
+            executionTime: researchResult.executionTime,
+            graphData: researchResult.graphData,
+          };
+
+          console.log("RAW:", JSON.stringify(rawData, null, 2).slice(0, 500));
+          const normalized = normalizeResearch(rawData);
+          console.log("NORMALIZED:", JSON.stringify(normalized, null, 2));
+
           try {
             await saveResearchResult({
               userId,
@@ -167,30 +188,9 @@ export async function POST(
               query: body.query,
               depth,
               status: 'completed',
-              plannerOutput: researchResult.state.plannerOutput!,
-              researchResult: researchResult.state.researchResult!,
-              factCheckResult: researchResult.state.factCheckResult!,
-              contradictionResult: researchResult.state.contradictionResult!,
-              synthesisResult: {
-                title: researchResult.state.synthesisResult?.title || '',
-                executiveSummary: researchResult.state.synthesisResult?.executiveSummary || '',
-                keyInsights: researchResult.state.synthesisResult?.keyInsights || [],
-                sections: researchResult.state.synthesisResult?.sections || [],
-                detailedAnalysis: researchResult.state.synthesisResult?.detailedAnalysis || '',
-                implications: researchResult.state.synthesisResult?.implications || '',
-                limitations: researchResult.state.synthesisResult?.limitations || '',
-                conclusion: researchResult.state.synthesisResult?.conclusion || '',
-                references: researchResult.state.synthesisResult?.references || [],
-                confidenceScore: researchResult.state.synthesisResult?.confidenceScore || 0,
-              },
-              reportResult: researchResult.state.reportResult!,
-              dissertationResult: researchResult.state.dissertationResult || undefined,
-              synopsisResult: researchResult.state.synopsisResult || undefined,
-              progressReports: researchResult.state.progressReports || undefined,
-              debateResult: researchResult.state.debateResult || undefined,
-              confidenceScore: researchResult.state.confidenceScore,
+              ...normalized,
+              plannerOutput: researchResult.state.plannerOutput,
               executionTime: researchResult.executionTime,
-              graphData: researchResult.graphData,
             });
           } catch (dbError) {
             console.error('Failed to save to database:', dbError);
@@ -201,11 +201,12 @@ export async function POST(
                 pro: researchResult.state.debateResult.forPosition.arguments.slice(0, 5),
                 con: researchResult.state.debateResult.againstPosition.arguments.slice(0, 5),
                 judge: {
-                  verdict: researchResult.state.debateResult.judgeAnalysis.winner === "tie" ? "neutral" as const : researchResult.state.debateResult.judgeAnalysis.winner,
-                  reasoning: researchResult.state.debateResult.judgeAnalysis.reasoning,
-                  winner: researchResult.state.debateResult.judgeAnalysis.winner === "tie" ? "neutral" as const : researchResult.state.debateResult.judgeAnalysis.winner,
-                  score: researchResult.state.debateResult.judgeAnalysis.score,
+                  verdict: researchResult.state.debateResult.judgeAnalysis.reasoning || "",
+                  reasoning: researchResult.state.debateResult.judgeAnalysis.reasoning || "",
+                  winner: researchResult.state.debateResult.judgeAnalysis.winner === "tie" ? "neutral" : researchResult.state.debateResult.judgeAnalysis.winner,
+                  score: researchResult.state.debateResult.judgeAnalysis.score || { pro: 0, con: 0 },
                   keyInsights: researchResult.state.debateResult.judgeAnalysis.keyInsights.slice(0, 5),
+                  confidence: Math.round((researchResult.state.debateResult.judgeAnalysis.score?.pro || 0 + researchResult.state.debateResult.judgeAnalysis.score?.con || 0) / 2),
                 },
                 balancedConclusion: researchResult.state.debateResult.balancedConclusion,
               }

@@ -10,7 +10,8 @@ import { generateSynopsis, Synopsis } from "@/lib/generator/synopsis";
 import { generateProgressReports, ProgressReports } from "@/lib/generator/progress";
 import { runParallelDebate, DebateAnalysisResult } from "@/lib/agents/pro-con-judge";
 import { validatorPlugin, plagiarismCheckPlugin, trustScoreCalculationPlugin, outputFormatter, rewriteContentPlugin as rewritePlugin } from "@/lib/plugins";
-import { recordFeedback } from "@/lib/feedback-memory";
+import { recordFeedback, getImprovements } from "@/lib/feedback-memory";
+import { ragContextManager } from "@/lib/rag";
 
 const LLM_TIMEOUT_MS = 180000;
 
@@ -128,9 +129,10 @@ interface ResearchState {
   plagiarismScore: number;
   sourceReliability: number;
   contradictionCount: number;
+  sourcesCount: number;
+  sources: string[];
   error: string | null;
   iterations: number;
-  sourcesCount: number;
   pipelineSteps: PipelineStep[];
   validationPassed: boolean;
   needsRewrite: boolean;
@@ -161,9 +163,10 @@ const initialState: ResearchState = {
   plagiarismScore: 0,
   sourceReliability: 0,
   contradictionCount: 0,
+  sourcesCount: 0,
+  sources: [],
   error: null,
   iterations: 0,
-  sourcesCount: 0,
   pipelineSteps: [],
   validationPassed: false,
   needsRewrite: false,
@@ -288,6 +291,7 @@ function runResearchStep(
         .flatMap(f => f.sources)
         .filter((s, i, arr) => arr.indexOf(s) === i);
       state.sourcesCount = sources.length;
+      state.sources = sources;
       emit("sources", { count: sources.length, detail: `Found ${sources.length} unique sources` });
 
       updateNodeStatus(graphData, "researcher", "complete", 0);
@@ -402,6 +406,12 @@ function runSynthesisStep(
 ): Promise<SynthesisResult> {
   emit("stage", { status: "synthesizing", message: "Synthesizing insights..." });
 
+  const ragContextPromise = ragContextManager.enhanceResearch(
+    state.query,
+    researchContent,
+    state.sources || []
+  );
+
   return withTimeout(
     synthesisAgent(
       state.query,
@@ -411,7 +421,16 @@ function runSynthesisStep(
       factCheckResult,
       state.contradictionResult!,
       state.reflectionResult!,
-    ),
+    ).then(async (result) => {
+      const ragResult = await ragContextPromise;
+      if (ragResult.context.length > 0) {
+        ragContextManager.initializeWithSources(
+          state.sources || [],
+          result.executiveSummary + "\n\n" + researchContent
+        );
+      }
+      return result;
+    }),
     LLM_TIMEOUT_MS,
     "Synthesis agent"
   ).then(result => {
@@ -532,6 +551,7 @@ async function runPlagiarismCheck(
 
   updatePipelineStep(state, "plagiarism", true);
   updateNodeStatus(graphData, "plagiarism", "complete", 0);
+  emit("graph", { ...graphData });
 }
 
 async function runRewriteIfNeeded(
@@ -560,6 +580,7 @@ async function runRewriteIfNeeded(
     updateNodeStatus(graphData, "rewrite", "skipped", 0);
     updatePipelineStep(state, "rewrite", true);
   }
+  emit("graph", { ...graphData });
 }
 
 async function runTrustScoreStep(
@@ -567,7 +588,8 @@ async function runTrustScoreStep(
   reportContent: any,
   factCheckResult: FactCheckResult,
   query: string,
-  graphData: AgentGraphData
+  graphData: AgentGraphData,
+  emit: (type: StreamEventType, data: unknown) => void,
 ): Promise<void> {
   const trustResult = await withTimeout(
     trustScoreCalculationPlugin.execute({
@@ -588,21 +610,38 @@ async function runTrustScoreStep(
   state.sourceReliability = trustData?.sourceReliability || 0;
   state.contradictionCount = trustData?.contradictionCount || 0;
 
-  const finalConfidence =
-    (state.trustScore * 0.4) +
-    (state.sourceReliability * 0.3) +
-    ((100 - state.contradictionCount * 10) * 0.2) +
-    Math.min(100, state.sourcesCount * 10);
-  state.confidenceScore = Math.min(100, finalConfidence);
+  const consistencyScore = 100 - (state.contradictionCount * 10);
+  const citationCoverage = Math.min(100, state.sourcesCount * 10);
+  
+  let confidenceScore = 
+    (state.trustScore * 0.3) +
+    (state.sourceReliability * 0.2) +
+    ((100 - state.plagiarismScore) * 0.2) +
+    (consistencyScore * 0.2) +
+    (citationCoverage * 0.1);
+  
+  if (state.sourcesCount < 3) {
+    confidenceScore = Math.min(confidenceScore, 60);
+  }
+  if (state.contradictionCount > 5) {
+    confidenceScore -= 20;
+  }
+  if (state.plagiarismScore > 70) {
+    confidenceScore = Math.min(confidenceScore, 50);
+  }
+  
+  state.confidenceScore = Math.max(0, Math.min(100, Math.round(confidenceScore)));
 
   updatePipelineStep(state, "trust-score", true);
   updateNodeStatus(graphData, "trust-score", "complete", 0);
+  emit("graph", { ...graphData });
 }
 
 async function runDebateStep(
   state: ResearchState,
   synthesisContent: string,
   graphData: AgentGraphData,
+  emit: (type: StreamEventType, data: unknown) => void,
 ): Promise<void> {
   const debateResult = await withTimeout(
     runParallelDebate(state.query, synthesisContent.slice(0, 3000)),
@@ -613,6 +652,7 @@ async function runDebateStep(
   state.debateResult = debateResult;
   updatePipelineStep(state, "debate", true);
   updateNodeStatus(graphData, "debate", "complete", 0);
+  emit("graph", { ...graphData });
 }
 
 function updateNodeStatus(
@@ -831,6 +871,7 @@ export async function runResearchFlow(
       factCheckResult,
       query,
       graphData,
+      emit,
     );
 
     if (state.trustScore < 60 && state.correctionAttempts < 2) {
@@ -874,7 +915,7 @@ export async function runResearchFlow(
       ...synthesisResult.sections.map(s => `${s.heading}: ${s.content.slice(0, 500)}`),
     ].join("\n\n");
 
-    await runDebateStep(state, synthesisContent, graphData);
+    await runDebateStep(state, synthesisContent, graphData, emit);
 
     state.progress = 100;
     state.status = "complete";

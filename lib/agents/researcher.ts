@@ -2,6 +2,8 @@ import { StringOutputParser } from "@langchain/core/output_parsers";
 import { ChatPromptTemplate } from "@langchain/core/prompts";
 import { createFastModel } from "../model";
 import { searchWeb, SearchResult } from "../websearch";
+import { ragContextManager } from "../rag";
+import { getPromptsAdjustment } from "../feedback-memory";
 
 let model: ReturnType<typeof createFastModel> | null = null;
 
@@ -25,6 +27,7 @@ TOPIC: {query}.
 DEPTH: {depth}.
 Research Questions to Answer: {subQuestions}.
 WEB SEARCH RESULTS (use these for current information): {webResults}.
+RELATED CONTEXT (from previous research): {ragContext}
 
 INSTRUCTIONS:
 1. Write EXTENSIVE paragraphs (not bullet points) for EACH research question - minimum 500 words each.
@@ -57,7 +60,18 @@ export async function researcherAgent(
   context: string = "",
 ): Promise<ResearchResult> {
   try {
-    const searchResults = await searchWeb(query, 10);
+    const depthNum = depth === "deep" ? 10 : depth === "medium" ? 7 : 5;
+    const adjustments = getPromptsAdjustment();
+    const numResults = adjustments.extraSources ? depthNum + 5 : depthNum;
+    
+    const searchResults = await searchWeb(query, numResults);
+    
+    if (searchResults.results.length < 3) {
+      console.log("[Researcher] Low results, triggering fallback search");
+      const fallbackResults = await searchWeb(`${query} research analysis`, 5);
+      searchResults.results = [...searchResults.results, ...fallbackResults.results];
+    }
+    
     const webResultsText = searchResults.results
       .map(r => `Title: ${r.title}\nURL: ${r.url}\nContent: ${r.content.slice(0, 500)}`)
       .join("\n\n");
@@ -66,6 +80,12 @@ export async function researcherAgent(
       .filter(r => r.url)
       .map(r => r.url);
 
+    const ragContext = await ragContextManager.enhanceResearch(
+      query,
+      context,
+      webSources
+    );
+
     const chatModel = getModel();
     
     const formattedPrompt = await researcherPrompt.format({
@@ -73,6 +93,7 @@ export async function researcherAgent(
       subQuestions: subQuestions.join("\n- "),
       depth,
       webResults: webResultsText || "No web results available",
+      ragContext: ragContext.enhancedQuery !== query ? ragContext.context.join("\n\n") : "",
     });
 
     const chain = chatModel.pipe(new StringOutputParser());

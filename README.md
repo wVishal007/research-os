@@ -11,9 +11,9 @@ A production-grade AI research system with **STRICT pipeline enforcement**, **au
 
 ## Key Features
 
-### 🧠 STRICT Pipeline Execution (NO SKIPPING)
+### Multi-Agent Pipeline (13 Steps)
 
-All 13 steps execute in exact order:
+All steps execute in strict order:
 1. **Planner** → Extract intent, create sub-questions
 2. **Researcher** → Gather from 5+ credible sources
 3. **FactChecker** → Validate claims
@@ -28,17 +28,36 @@ All 13 steps execute in exact order:
 12. **OutputFormatter** → Clean JSON output
 13. **Debate** → Pro/Con/Judge analysis
 
-### 📊 REAL Trust Score Engine
+### Unified Data Architecture
 
 ```
-trustScore = 
-  0.4 × sourceQuality +     // Avg quality of sources
-  0.3 × sourceCount +        // min(sources/10, 1) × 100
-  0.2 × consistencyScore + // 100 - (contradictions × 10)
-  0.1 × citationCoverage   // % claims with sources
+┌─────────────────┐
+│   Pipeline      │ Raw state from agents
+│   (flow.ts)     │
+└────────┬────────┘
+         │ normalizeResearch()
+         ▼
+┌─────────────────┐
+│   Normalizer    │ Transforms to canonical format
+│   (normalize)   │ Ensures consistent structure
+└────────┬────────┘
+         │
+    ┌────┴────┐
+    ▼         ▼
+┌───────┐  ┌──────────┐
+│ MongoDB│  │ Streaming│
+│ Storage│  │ (SSE)    │
+└───┬───┘  └────┬─────┘
+    │           │
+    └─────┬─────┘
+          ▼
+    ┌───────────┐
+    │  Frontend │
+    │  (React)  │
+    └───────────┘
 ```
 
-### 🔄 Auto-Correction System
+### Auto-Correction System
 
 | Condition | Action | Max Retries |
 |-----------|--------|-------------|
@@ -46,77 +65,118 @@ trustScore =
 | plagiarismScore > 60 | Rewrite content | 2 |
 | validationFailed | Regenerate output | 2 |
 
-### 🧠 Adaptive Feedback Memory
-
-- Records all query results to `data/feedback-memory.json`
-- Provides `getImprovements()` for analytics
-- Provides `getPromptsAdjustment()` for prompt tuning
-
 ---
 
-## Architecture (NO .opencode)
+## Architecture
 
-All plugins are now in `lib/plugins/` - completely self-contained:
+### Core Types (`lib/types/`)
 
-```
-lib/
-├── types/schema.ts    # All TypeScript interfaces
-├── plugins/           # Standalone plugins
-│   ├── validator.ts    # Output validation
-│   ├── plagiarism.ts  # Similarity detection
-│   ├── trust-score.ts  # REAL trust calculation
-│   ├── formatter.ts   # JSON cleaning
-│   ├── rewrite.ts     # Content rewriting
-│   └── index.ts       # Exports
-├── langgraph/         # Main pipeline
-│   └── flow.ts       # Uses lib/plugins/
-└── feedback-memory.ts # Adaptive learning
+**schema.ts** - Canonical ResearchOutput type (single source of truth):
+```typescript
+interface ResearchOutput {
+  report: { title, executiveSummary, keyFindings, ...sections };
+  debate: { pro[], con[], judge: { winner, verdict, reasoning, score, keyInsights } };
+  sources: { title, url, snippet }[];
+  trustScore, confidenceScore, plagiarismScore, sourceReliability;
+}
 ```
 
----
+**dashboard.ts** - Frontend ResearchResult type (UI rendering)
 
-## Authentication & User Management
+### Normalizer (`lib/normalizer/normalizeResearch.ts`)
 
-- **NextAuth.js** with Google OAuth
-- Protected dashboard
-- Per-user queries and history with scores
+Transforms raw pipeline output → canonical format:
+- `reportResult` → `report`
+- `debateResult.forPosition.arguments` → `debate.pro`
+- `debateResult.judgeAnalysis` → `debate.judge`
+- `researchResult.webResults` → `sources`
+- Calculates realistic confidence score
 
----
+### Database Layer (`lib/db/mongodb.ts`)
 
-## Output Formats
-
-- **Research Report** - Structured with sections
-- **Debate Analysis** - Pro/Con with judge verdict
-- **Trust Breakdown** - Score visualization
-- **Sources** - Clickable URLs
-
----
-
-## Visual Analytics
-
-- Real-time agent flow graph (React Flow)
-- Trust score & plagiarism score
-- Source reliability charts
-- Phase completion tracking
+- MongoDB with connection pooling
+- Stores normalized research results
+- User isolation (per-user queries/history)
 
 ---
 
-## Tech Stack
+## Project Structure
 
-### Frontend
-- Next.js 14+ (App Router)
-- TypeScript
-- Tailwind CSS, Shadcn UI
-- Framer Motion animations
-- React Flow graph visualization
+```
+ros/
+├── app/
+│   ├── dashboard/
+│   │   ├── page.tsx              # Main dashboard
+│   │   ├── hooks/
+│   │   │   ├── useDashboardState.ts  # State management + history loading
+│   │   │   ├── useStreaming.ts       # SSE streaming
+│   │   │   └── useResearch.ts        # Research logic
+│   │   ├── components/
+│   │   │   ├── DebateMode.tsx    # Pro/Con/Judge UI
+│   │   │   ├── GraphSection.tsx  # Agent flow visualization
+│   │   │   ├── TrustSection.tsx  # Trust score display
+│   │   │   └── ...
+│   │   └── sections/             # Tab content
+│   │       ├── ReportTab.tsx
+│   │       ├── DissertationTab.tsx
+│   │       ├── SynopsisTab.tsx
+│   │       └── SourcesTab.tsx
+│   └��─ api/
+│       └── research/
+│           ├── stream/route.ts   # SSE streaming + DB storage
+│           └── history/route.ts # Load research history
+│
+├── lib/
+│   ├── types/
+│   │   ├── schema.ts        # Canonical types (ResearchOutput)
+│   │   └── dashboard.ts     # Frontend types (ResearchResult)
+│   │
+│   ├── normalizer/
+│   │   └── normalizeResearch.ts  # Data transformation
+│   │
+│   ├── langgraph/
+│   │   └── flow.ts          # 13-step pipeline
+│   │
+│   ├── plugins/             # Standalone plugins
+│   │   ├── validator.ts
+│   │   ├── plagiarism.ts
+│   │   ├── trust-score.ts
+│   │   └── index.ts
+│   │
+│   ├── agents/             # AI agents
+│   ├── generator/          # Document generators
+│   └── db/
+│       └── mongodb.ts      # Database layer
+│
+├── components/
+│   ├── AgentGraph.tsx      # React Flow visualization
+│   └── ui/                 # Shadcn UI components
+│
+└── data/
+    └── feedback-memory.json
+```
 
-### Backend
-- Next.js Route Handlers
-- LangChain + LangGraph
-- Mistral AI API
+---
 
-### Database
-- MongoDB (connection pooling)
+## API Endpoints
+
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| POST | `/api/research/stream` | SSE streaming research |
+| GET | `/api/research/history` | User research history |
+| POST | `/api/research/queries` | Save query |
+| DELETE | `/api/research/queries/[id]` | Delete query |
+| POST | `/api/dissertation` | Generate dissertation |
+| POST | `/api/report` | HTML export |
+
+### SSE Events
+
+- `stage`: Current agent stage
+- `progress`: Progress percentage (0-100)
+- `sources`: Source count
+- `graph`: Graph data updates (node statuses)
+- `complete` / `flow_complete`: Final result
+- `error`: Error message
 
 ---
 
@@ -130,7 +190,7 @@ npm install
 ### 2. Environment Variables
 ```bash
 cp .env.example .env.local
-# Fill in your credentials:
+# Fill in:
 MISTRAL_API_KEY=your_api_key
 GOOGLE_CLIENT_ID=your_client_id
 GOOGLE_CLIENT_SECRET=your_client_secret
@@ -149,92 +209,32 @@ http://localhost:3000
 
 ---
 
-## API Endpoints
+## Tech Stack
 
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| POST | `/api/research/stream` | SSE streaming research |
-| GET | `/api/research/history` | User research history |
-| POST | `/api/research/queries` | Save query |
-| DELETE | `/api/research/queries/[id]` | Delete query |
-| POST | `/api/dissertation` | Generate dissertation |
-| POST | `/api/report` | HTML export |
-
----
-
-## Response Fields
-
-All research responses include:
-```json
-{
-  "report": { "title", "executiveSummary", ... },
-  "debate": { "pro": [], "con": [], "judge": {...} },
-  "confidenceScore": 0-100,
-  "trustScore": 0-100,
-  "plagiarismScore": 0-100,
-  "sourceReliability": 0-100,
-  "contradictionCount": number,
-  "sources": ["url1", "url2", ...],
-  "graphData": { "nodes": [], "edges": [] },
-  "executionTime": ms
-}
-```
+| Layer | Technology |
+|-------|------------|
+| Frontend | Next.js 14, TypeScript, Tailwind CSS, Shadcn UI |
+| Visualization | React Flow, Recharts, Framer Motion |
+| Backend | Next.js Route Handlers, LangChain |
+| AI | Mistral AI |
+| Database | MongoDB |
+| Auth | NextAuth.js (Google OAuth) |
 
 ---
 
-## Project Structure
+## Data Flow
 
-```
-ros/
-├── app/                    # Next.js App Router
-│   ├── dashboard/          # Main dashboard
-│   │   └── components/    # DebateMode, TrustBreakdown
-│   └── api/               # API routes
-│       └── research/       # Research endpoints
-├── lib/
-│   ├── langgraph/         # Core pipeline (flow.ts)
-│   ├── feedback-memory.ts # Adaptive learning
-│   ├── pipeline/          # Alternative pipeline
-│   ├── plagiarism/       # Similarity detection
-│   ├── agents/           # All AI agents
-│   └── generator/       # Document generators
-├── components/            # Shared UI components
-├── .opencode/            # Plugin architecture
-│   ├── plugins/          # Plugin implementations
-│   └── core/            # Schema, event bus
-└── data/                 # Runtime data (auto-created)
-```
+### Saving Research
+1. Pipeline executes 13 steps
+2. `normalizeResearch()` transforms raw state → canonical format
+3. Stream API saves normalized data to MongoDB
+4. Frontend receives via SSE and displays
 
----
-
-## Pipeline Visualization
-
-```
-User Input → [Planner] → [Researcher] → [FactChecker] → [Contradiction]
-               │                                              │
-               │                                              ▼
-               │                                    [Reflection]
-               │                                              │
-               │                                              ▼
-               │                                    [Synthesis] → [Report]
-               │                                              │
-               └─────────────────────────────▶ [Validator]
-                                         │
-                                         ▼
-                                    [Plagiarism]
-                                         │
-                                         ▼
-                                       [Rewrite]
-                                         │
-                                         ▼
-                                    [Trust-Score]
-                                         │
-                                         ▼
-                                   [OutputFormatter]
-                                         │
-                                         ▼
-                                       [Debate] → Final Output
-```
+### Loading History
+1. `GET /api/research/history?id=xxx`
+2. MongoDB returns stored normalized document
+3. Frontend `useDashboardState` applies backward compatibility if needed
+4. UI renders `result.report`, `result.debate`, `result.sources`
 
 ---
 
