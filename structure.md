@@ -6,6 +6,8 @@ ResearchOS is an autonomous **self-correcting AI research system** that orchestr
 - **STRICT 13-step pipeline enforcement** - Every step must execute, no skipping
 - **Auto-correction system** - Automatic regeneration on low trust scores or high plagiarism
 - **Unified data architecture** - Single source of truth with normalizer
+- **Authentication** - NextAuth.js with credentials + Google OAuth
+- **Translation** - LibreTranslate with Google fallback
 
 ## Technology Stack
 
@@ -13,8 +15,9 @@ ResearchOS is an autonomous **self-correcting AI research system** that orchestr
 - **Language**: TypeScript
 - **AI/LLM**: LangChain with Mistral AI
 - **Database**: MongoDB (with connection pooling)
-- **Authentication**: NextAuth.js with Google OAuth
+- **Authentication**: NextAuth.js (Credentials + Google OAuth)
 - **UI**: Tailwind CSS, shadcn/ui, Framer Motion, React Flow
+- **Translation**: LibreTranslate / Google Translate
 
 ---
 
@@ -32,7 +35,7 @@ ResearchOS is an autonomous **self-correcting AI research system** that orchestr
                                  │ normalizeResearch()
                                  ▼
 ┌─────────────────────────────────────────────────────────────────────────┐
-│                    NORMALIZER (lib/normalizer/)                        │
+│                    NORMALIZER (lib/normalizer/)                         │
 │                                                                         │
 │  Transforms raw nested data → Canonical ResearchOutput:                 │
 │  - reportResult.title → report.title                                   │
@@ -49,7 +52,7 @@ ResearchOS is an autonomous **self-correcting AI research system** that orchestr
          │   (Storage)      │      │   (Real-time UI)     │
          └────────┬──────────┘      └──────────┬───────────┘
                   │                             │
-                  └─────────────┬───────────────┘
+                  └─��───────────┬───────────────┘
                                 ▼
                     ┌───────────────────────────┐
                     │   FRONTEND (React)       │
@@ -72,80 +75,210 @@ ResearchOS is an autonomous **self-correcting AI research system** that orchestr
 ```
 ros/
 ├── app/
+│   ├── page.tsx                  # Landing page
 │   ├── dashboard/
-│   │   ├── page.tsx                  # Main dashboard (Protected)
+│   │   ├── page.tsx              # Main dashboard (Protected)
 │   │   ├── hooks/
-│   │   │   ├── useDashboardState.ts   # State + history loading + backward compat
-│   │   │   ├── useStreaming.ts       # SSE event handling
-│   │   │   └── useResearch.ts        # Research orchestration
+│   │   │   ├── useDashboardState.ts   # State + history loading
+│   │   │   ├── useStreaming.ts        # SSE event handling
+│   │   │   └── useResearch.ts         # Research orchestration
 │   │   ├── components/
 │   │   │   ├── DebateMode.tsx        # Pro/Con/Judge display
-│   │   │   ├── GraphSection.tsx      # Agent flow (React Flow)
-│   │   │   ├── TrustSection.tsx      # Trust score display
-│   │   │   ├── StatsSection.tsx      # Confidence/sources/time
+│   │   │   ├── GraphSection.tsx       # Agent flow (React Flow)
+│   │   │   ├── TrustSection.tsx       # Trust score display
+│   │   │   ├── StatsSection.tsx       # Confidence/sources/time
 │   │   │   └── ...
-│   │   └── sections/                 # Tab content
-│   │       ├── ReportTab.tsx         # Report display
-│   │       ├── DissertationTab.tsx   # Dissertation chapters
-│   │       ├── SynopsisTab.tsx       # Research synopsis
-│   │       ├── SourcesTab.tsx        # Source list
-│   │       └── ProgressTab.tsx       # Progress reports
-│   │
+│   │   └── sections/
+│   │       ├── ReportTab.tsx          # Report + Translation
+│   │       ├── DissertationTab.tsx    # Dissertation chapters
+│   │       ├── SynopsisTab.tsx        # Research synopsis
+│   │       ├── SourcesTab.tsx         # Source list
+│   │       └── ProgressTab.tsx        # Progress reports
+│   ├── auth/
+│   │   ├── signin/page.tsx
+│   │   ├── signup/page.tsx
+│   │   ├── verify/page.tsx
+│   │   ├── forgot-password/page.tsx
+│   │   └── reset-password/page.tsx
 │   └── api/
+│       ├── auth/
+│       │   ├── [...nextauth]/route.ts  # NextAuth handler
+│       │   ├── signup/route.ts         # Registration
+│       │   ├── verify/route.ts         # OTP verification
+│       │   ├── resend-otp/route.ts     # Resend OTP
+│       │   ├── forgot-password/route.ts # Password reset
+│       │   ├── reset-password/route.ts  # Update password
+│       │   └── logout/route.ts         # Logout handler
 │       ├── research/
-│       │   ├── route.ts             # Sync research endpoint
-│       │   ├── stream/route.ts       # SSE streaming + DB storage
-│       │   ├── history/route.ts      # Load research history
-│       │   ├── queries/route.ts      # Saved queries CRUD
-│       │   └── queries/[id]/          # Delete query by ID
-│       ├── dissertation/route.ts    # Dissertation generator
-│       └── report/route.ts           # HTML export
+│       │   ├── stream/route.ts        # SSE streaming + DB storage
+│       │   ├── history/route.ts        # Load research history
+│       │   ├── queries/route.ts        # Saved queries CRUD
+│       │   └── analytics/route.ts      # Analytics data
+│       ├── translate/route.ts         # Translation API
+│       ├── dissertation/route.ts      # Dissertation generator
+│       ├── report/route.ts            # HTML export
+│       └── ml/
+│           ├── analyze/route.ts       # ML analysis
+│           └── history/route.ts        # ML history
 │
 ├── lib/
+│   ├── auth.ts                     # NextAuth configuration
+│   ├── config.ts                   # Environment config
+│   ├── db/mongodb.ts               # MongoDB connection + CRUD
+│   ├── email.ts                    # Nodemailer SMTP
+│   ├── websearch.ts                # Tavily search
+│   ├── model.ts                    # Mistral AI
+│   ├── translation/
+│   │   └── translate.ts            # LibreTranslate / Google
+│   │
 │   ├── types/
-│   │   ├── schema.ts                 # Canonical types (ResearchOutput)
-│   │   │   └── ResearchOutput, DebateData, Source
-│   │   └── dashboard.ts              # Frontend types (ResearchResult)
+│   │   ├── schema.ts               # Canonical types (ResearchOutput)
+│   │   └── dashboard.ts            # Frontend types (ResearchResult)
 │   │
 │   ├── normalizer/
-│   │   └── normalizeResearch.ts     # Data transformation to canonical format
+│   │   └── normalizeResearch.ts    # Data transformation
 │   │
 │   ├── langgraph/
-│   │   └── flow.ts                  # 13-step pipeline orchestrator
+│   │   └── flow.ts                 # 13-step pipeline
 │   │
-│   ├── plugins/                      # Standalone plugins
-│   │   ├── validator.ts              # Output validation
-│   │   ├── plagiarism.ts             # Similarity detection
-│   │   ├── trust-score.ts            # Trust calculation
-│   │   ├── formatter.ts              # JSON cleaning
-│   │   ├── rewrite.ts                # Content rewriting
-│   │   └── index.ts                  # Plugin exports
+│   ├── plugins/
+│   │   ├── validator.ts             # Output validation
+│   │   ├── plagiarism.ts            # Similarity detection
+│   │   ├── trust-score.ts           # Trust calculation
+│   │   ├── formatter.ts             # JSON cleaning
+│   │   ├── rewrite.ts               # Content rewriting
+│   │   └── index.ts                 # Plugin exports
 │   │
-│   ├── agents/                       # AI Agent implementations
+│   ├── agents/
 │   │   ├── planner.ts, researcher.ts, factChecker.ts
 │   │   ├── contradiction.ts, reflection.ts, synthesis.ts
 │   │   ├── report.ts, pro-con-judge.ts
 │   │   └── index.ts
 │   │
-│   ├── generator/                     # Document generators
+│   ├── generator/
 │   │   ├── dissertation.ts, synopsis.ts, progress.ts
 │   │
-│   ├── db/
-│   │   └── mongodb.ts                # MongoDB connection + CRUD
-│   │
-│   └── rag/                          # RAG pipeline
+│   └── rag/
+│       └── embeddings.ts           # RAG embeddings (batched)
 │
 ├── components/
-│   ├── AgentGraph.tsx                # React Flow visualization
-│   ├── ResearchProgress.tsx          # Progress bar + stages
-│   ├── Toast.tsx                     # Toast notifications
-│   └── ui/                           # Shadcn UI components
+│   ├── ui/                         # Shadcn UI components
+│   ├── AgentGraph.tsx              # React Flow visualization
+│   ├── ResearchProgress.tsx        # Progress bar + stages
+│   ├── TranslationButton.tsx      # Translation UI
+│   └── Toast.tsx                   # Toast notifications
 │
+├── middleware.ts                   # Route protection (NextAuth)
 ├── types/
-│   └── next-auth.d.ts               # Session extensions
-│
-└── data/
-    └── feedback-memory.json          # Feedback storage
+│   └── next-auth.d.ts             # Session extensions
+└── .env.example                    # Environment template
+```
+
+---
+
+## Authentication System
+
+### Overview
+
+NextAuth.js with JWT strategy:
+- **Providers:** Credentials (email/password) + Google OAuth
+- **Password Security:** bcrypt hashing (cost factor 12)
+- **Session:** JWT with 30-day max age
+- **Verification:** Email OTP on signup
+
+### Auth Flow
+
+```
+User Signup
+    │
+    ▼
+┌─────────────────┐
+│ Create User     │ ← password hashed with bcrypt
+│ isVerified: false│
+└────────┬────────┘
+         │
+         ▼
+┌─────────────────┐
+│ Generate OTP    │ ← 6-digit code
+│ Store in DB     │ ← 10 min expiry
+└────────┬────────┘
+         │
+         ▼
+┌─────────────────┐
+│ Send Email      │ ← Nodemailer SMTP
+└────────┬────────┘
+         │
+         ▼
+    User clicks
+    verification link
+         │
+         ▼
+┌─────────────────┐
+│ Verify OTP      │ ← Check code + expiry
+│ isVerified: true│
+└────────┬────────┘
+         │
+         ▼
+    User can login
+```
+
+### Key Files
+
+| File | Purpose |
+|------|---------|
+| `lib/auth.ts` | NextAuth configuration |
+| `lib/db/mongodb.ts` | User CRUD operations |
+| `app/api/auth/signup/route.ts` | Registration |
+| `app/api/auth/verify/route.ts` | OTP verification |
+| `app/api/auth/forgot-password/route.ts` | Password reset |
+
+### Auth State (Reactive)
+
+```typescript
+// Login - use router.refresh() to sync
+await signIn("credentials", { email, password, redirect: false });
+router.refresh();
+router.push("/dashboard");
+
+// Logout
+await signOut({ redirect: false });
+router.refresh();
+router.push("/auth/signin");
+```
+
+---
+
+## Translation Feature
+
+### System
+
+- **Primary:** LibreTranslate (self-hosted Docker)
+- **Fallback:** Google Translate (no setup)
+- **Languages:** English, Hindi, Spanish, French
+
+### Usage
+
+```typescript
+import { translateText, SUPPORTED_LANGUAGES } from "@/lib/translation/translate";
+
+const translated = await translateText(text, "hi"); // Hindi
+const translated = await translateText(text, "es"); // Spanish
+```
+
+### Setup
+
+```bash
+# Option 1: Self-hosted (recommended)
+docker run -p 5000:5000 libretranslate/libretranslate
+
+# .env.local:
+LIBRE_TRANSLATE_URL=http://localhost:5000/translate
+
+# Option 2: Public API (requires key)
+LIBRE_TRANSLATE_URL=https://libretranslate.com/translate
+LIBRE_TRANSLATE_API_KEY=your_key
+
+# Option 3: No config needed - uses Google Translate
 ```
 
 ---
@@ -267,7 +400,7 @@ User Input
 │       │    └───────────────────────────────────────────────┼┘         │
 │       │                                                      │         │
 │       │    ┌──────────────────────────────────────────────▼┐         │
-│       │    │              TRUST-SCORE                      │         │
+│       │    │              TRUST-SCORE                       │         │
 │       │    └───────────────────────────────────────────────┼┘         │
 │       │                                                      │         │
 │       │    ┌──────────────────────────────────────────────▼┐         │
@@ -279,7 +412,7 @@ User Input
 │                                                               ▼         │
 │                                                        ┌───────────┐  │
 │                                                        │   Debate  │  │
-│                                                        └───────────┘  │
+│                                                        ���─���─────────┘  │
 └─────────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -296,6 +429,26 @@ User Input
 ---
 
 ## Database Schema (MongoDB)
+
+### Collection: `users`
+
+```typescript
+{
+  _id: ObjectId,
+  id: string,
+  name: string,
+  email: string,
+  password: string,        // bcrypt hashed
+  isVerified: boolean,
+  provider: "email" | "google",
+  otp: string,             // verification code
+  otpExpiry: Date,
+  resetToken: string,      // password reset token
+  resetTokenExpiry: Date,
+  createdAt: Date,
+  updatedAt: Date
+}
+```
 
 ### Collection: `research_results`
 
@@ -340,24 +493,6 @@ Stores **normalized** data (single source of truth):
 
 ---
 
-## Backend Compatibility
-
-The normalizer in `lib/normalizer/normalizeResearch.ts` ensures:
-
-1. **Backward Compatibility**: Handles both old (nested) and new (normalized) data formats
-2. **Safe Defaults**: Missing fields get empty arrays, 0, or ""
-3. **Confidence Calculation**: Realistic score based on trustScore, sourceReliability, plagiarismScore
-
-```typescript
-confidenceScore = 
-  0.5 * trustScore +
-  0.3 * sourceReliability +
-  0.2 * (100 - plagiarismScore)
-// Clamped between 0-100
-```
-
----
-
 ## API Endpoints
 
 ### POST /api/research/stream
@@ -391,20 +526,24 @@ Get user's research history (returns normalized format)
 
 Environment variables (`.env.local`):
 ```env
-# Mistral AI (required)
+# Required
 MISTRAL_API_KEY=your_mistral_api_key
+NEXTAUTH_SECRET=your_random_secret
+NEXTAUTH_URL=http://localhost:3000
+MONGODB_URI=mongodb://localhost:27017
 
-# Google OAuth (required for auth)
+# Auth (optional for Google)
 GOOGLE_CLIENT_ID=your_client_id
 GOOGLE_CLIENT_SECRET=your_client_secret
 
-# NextAuth (required)
-NEXTAUTH_SECRET=your_random_secret
-NEXTAUTH_URL=http://localhost:3000
+# Email (optional for OTP)
+EMAIL_HOST=smtp.gmail.com
+EMAIL_PORT=587
+EMAIL_USER=your_email@gmail.com
+EMAIL_PASS=your_app_password
 
-# MongoDB (optional)
-MONGODB_URI=mongodb://localhost:27017
-DB_NAME=researchos
+# Translation (optional)
+LIBRE_TRANSLATE_URL=http://localhost:5000/translate
 ```
 
 ---
@@ -415,6 +554,8 @@ DB_NAME=researchos
 - `@langchain/core` - LangChain core
 - `next-auth` - Authentication
 - `mongodb` - MongoDB driver
+- `bcrypt` - Password hashing
+- `nodemailer` - Email sending
 - `framer-motion` - Animations
 - `lucide-react` - Icons
 - `shadcn/ui` - UI components
@@ -429,4 +570,15 @@ DB_NAME=researchos
 2. **New plugins**: Add to `lib/plugins/`
 3. **New generators**: Add to `lib/generator/`
 4. **UI tabs**: Add to `app/dashboard/sections/`
-5. **Database alternatives**: Replace `lib/db/mongodb.ts`
+5. **New language**: Add to `lib/translation/translate.ts`
+6. **Database alternatives**: Replace `lib/db/mongodb.ts`
+
+---
+
+## For More Information
+
+- Quick Ref: [REFERENCE.md](./REFERENCE.md)
+- Debugging: [DEBUG_GUIDE.md](./DEBUG_GUIDE.md)
+- API Flow: [diagrams/api-flow.md](./diagrams/api-flow.md)
+- Auth Flow: [diagrams/authentication-flow.md](./diagrams/authentication-flow.md)
+- Pipeline: [diagrams/research-pipeline.md](./diagrams/research-pipeline.md)

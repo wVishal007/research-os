@@ -2,6 +2,7 @@
 
 import { useState, useCallback, useEffect, useRef } from "react";
 import { ResearchDepth, AgentStatus, GraphNode, GraphEdge, ResearchResult, DebateData } from "@/lib/types/dashboard";
+import { normalizeResearch } from "@/lib/normalizer/normalizeResearch";
 
 export interface UseDashboardState {
   query: string;
@@ -139,68 +140,31 @@ const handleLoadHistory = useCallback(async (id: string) => {
       console.log("History API response:", data);
       if (data.success && data.research) {
         const raw = data.research;
-        const hasNewFormat = raw.report && raw.debate && raw.sources;
-        let normalized = raw;
         
-        if (!hasNewFormat) {
-          console.log("Legacy format detected, applying backward compatibility...");
-          normalized = {
-            query: raw.query,
-            report: raw.reportResult ? {
-              title: raw.reportResult.title || "",
-              executiveSummary: raw.reportResult.executiveSummary || "",
-              introduction: raw.reportResult.introduction || "",
-              keyFindings: (raw.reportResult.keyFindings || []).map((f: any) => f.finding || f),
-              detailedAnalysis: typeof raw.reportResult.detailedAnalysis === 'object' ? JSON.stringify(raw.reportResult.detailedAnalysis) : (raw.reportResult.detailedAnalysis || ""),
-              implications: typeof raw.reportResult.implications === 'object' ? JSON.stringify(raw.reportResult.implications) : (raw.reportResult.implications || ""),
-              limitations: typeof raw.reportResult.limitations === 'object' ? JSON.stringify(raw.reportResult.limitations) : (raw.reportResult.limitations || ""),
-              conclusion: raw.reportResult.conclusion || "",
-              references: (raw.reportResult.references || []).map((r: any) => r.title || r || ""),
-              markdown: raw.reportResult.markdown || "",
-              sections: [],
-            } : null,
-            dissertation: raw.dissertationResult ? {
-              title: raw.dissertationResult.title || "",
-              chapters: raw.dissertationResult.chapters || [],
-              references: raw.dissertationResult.references || [],
-              totalChapters: raw.dissertationResult.totalChapters || 0,
-              wordCount: raw.dissertationResult.wordCount || 0,
-            } : null,
-            synopsis: raw.synopsisResult ? {
-              title: raw.synopsisResult.title || "",
-              introduction: raw.synopsisResult.introduction || "",
-              objectives: raw.synopsisResult.objectives || [],
-              methodology: raw.synopsisResult.methodology || "",
-              chapterPlan: raw.synopsisResult.chapterPlan || [],
-              expectedOutcomes: raw.synopsisResult.expectedOutcomes || [],
-              references: raw.synopsisResult.references || [],
-            } : null,
-            progressReports: raw.progressReports || null,
-            debate: raw.debateResult ? {
-              pro: (raw.debateResult.forPosition?.arguments || raw.debateResult.pro || []).map((a: any) => ({ claim: a.claim || "", evidence: a.evidence || "" })),
-              con: (raw.debateResult.againstPosition?.arguments || raw.debateResult.con || []).map((a: any) => ({ claim: a.claim || "", evidence: a.evidence || "" })),
-              judge: { 
-                winner: raw.debateResult.judgeAnalysis?.winner === "tie" ? "neutral" : (raw.debateResult.judgeAnalysis?.winner || "neutral"), 
-                verdict: raw.debateResult.judgeAnalysis?.reasoning || "", 
-                reasoning: raw.debateResult.judgeAnalysis?.reasoning || "", 
-                confidence: 0,
-                score: raw.debateResult.judgeAnalysis?.score || { pro: 0, con: 0 },
-                keyInsights: raw.debateResult.judgeAnalysis?.keyInsights || [],
-              },
-            } : null,
-            sources: (raw.researchResult?.webResults || []).map((s: any) => ({ title: s.title || "", url: s.url || "" })),
-            confidenceScore: raw.confidenceScore || 0,
-            trustScore: raw.factCheckResult?.overallReliability || 0,
-            plagiarismScore: raw.reportResult?.originalityScore || 0,
-            sourceReliability: raw.factCheckResult?.overallReliability || 0,
-            contradictionCount: raw.contradictionResult?.contradictions?.length || 0,
-            graphData: raw.graphData || { nodes: [], edges: [] },
-            executionTime: raw.executionTime || 0,
+        let normalized: any;
+        
+        if (raw.report && raw.debate && raw.sources && raw.trustScore !== undefined) {
+          normalized = raw;
+        } else {
+          console.log("Legacy format detected, applying backward compatibility with normalizer...");
+          const rawData = {
+            reportResult: raw.reportResult,
+            dissertationResult: raw.dissertationResult,
+            synopsisResult: raw.synopsisResult,
+            progressReports: raw.progressReports,
+            debateResult: raw.debateResult,
+            researchResult: { webResults: raw.researchResult?.webResults },
+            factCheckResult: raw.factCheckResult,
+            contradictionResult: raw.contradictionResult,
+            executionTime: raw.executionTime,
+            graphData: raw.graphData,
           };
+          normalized = normalizeResearch(rawData);
+          normalized.query = raw.query;
         }
         
         const resultData = {
-          report: normalized.report || { title: "", executiveSummary: "", introduction: "", keyFindings: [], detailedAnalysis: "", implications: "", limitations: "", conclusion: "", references: [], markdown: "" },
+          report: normalized.report || { title: "", executiveSummary: "", introduction: "", keyFindings: [], detailedAnalysis: "", implications: "", limitations: "", conclusion: "", references: [], markdown: "", sections: [] },
           dissertation: normalized.dissertation || null,
           synopsis: normalized.synopsis || null,
           progressReports: normalized.progressReports || null,
@@ -210,11 +174,11 @@ const handleLoadHistory = useCallback(async (id: string) => {
           plagiarismScore: normalized.plagiarismScore || 0,
           sourceReliability: normalized.sourceReliability || 0,
           contradictionCount: normalized.contradictionCount || 0,
-          sources: Array.isArray(normalized.sources) ? normalized.sources.map((s: any) => s.title || s) : [],
+          sources: Array.isArray(normalized.sources) ? normalized.sources : [],
           graphData: normalized.graphData || { nodes: [], edges: [] },
           executionTime: normalized.executionTime || 0,
         };
-        console.log("Final history result:", resultData);
+        
         setResult(resultData);
         setDisplayedResult(resultData);
         setQuery(normalized.query || "");

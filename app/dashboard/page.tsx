@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { useSession, signOut } from "next-auth/react";
+import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { motion } from "framer-motion";
 import { Brain, Loader2, AlertCircle, Zap, History, TrendingUp, LogOut, User, FileSearch, BookOpen, BarChart3, Database, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -40,7 +42,8 @@ const SIDEBAR_TABS = [
 ];
 
 export default function Dashboard() {
-  const { data: session } = useSession();
+  const { data: session, status } = useSession();
+  const router = useRouter();
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [activeTab, setActiveTab] = useState("research");
   const [activeSideTab, setActiveSideTab] = useState("research");
@@ -61,6 +64,13 @@ export default function Dashboard() {
   } = useDashboardState();
 
   const result = displayedResult || activeResult;
+
+  useEffect(() => {
+    if (status === "loading") return;
+    if (!session) {
+      router.push("/auth/signin");
+    }
+  }, [session, status, router]);
 
   useEffect(() => {
     loadSavedQueries();
@@ -97,6 +107,14 @@ export default function Dashboard() {
     } catch (err) { console.error("Report error:", err); }
   };
 
+  if (status === "loading") {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-background">
+        <Loader2 className="w-8 h-8 animate-spin text-violet-500" />
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-background flex flex-col">
       <div className="fixed inset-0 bg-gradient-to-br from-violet-900/10 via-transparent to-blue-900/10 pointer-events-none" />
@@ -125,11 +143,11 @@ export default function Dashboard() {
               </Button>
               {session ? (
                 <div className="flex items-center gap-2">
-                  {session.user?.image ? <img src={session.user.image} className="w-8 h-8 rounded-full" /> : 
+                  {session.user?.image ? <img src={session.user.image} className="w-8 h-8 rounded-full" alt="Profile" /> : 
                     <div className="w-8 h-8 rounded-full bg-violet-600 flex items-center justify-center"><User className="w-4 h-4 text-white" /></div>}
-                  <Button variant="ghost" size="icon" onClick={() => signOut({ callbackUrl: "/" })}><LogOut className="w-4 h-4" /></Button>
+                  <Button variant="ghost" size="icon" onClick={async () => { await signOut({ redirect: false }); router.push("/auth/signin"); router.refresh(); }}><LogOut className="w-4 h-4" /></Button>
                 </div>
-              ) : <Button variant="premium" size="sm">Sign In</Button>}
+              ) : <Link href="/auth/signin"><Button variant="premium" size="sm">Sign In</Button></Link>}
             </div>
           </div>
         </div>

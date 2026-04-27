@@ -2,6 +2,7 @@
 
 import { motion, AnimatePresence } from "framer-motion";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useSession, signOut } from "next-auth/react";
 import { 
   Brain, 
@@ -91,6 +92,7 @@ export function DashboardLayout({
   testMode,
   onTestModeToggle,
 }: DashboardLayoutProps) {
+  const router = useRouter();
   const sidebarSections: SidebarSection[] = [
     {
       title: "Research",
@@ -111,7 +113,7 @@ export function DashboardLayout({
       title: "Account",
       items: [
         { id: "home", label: "Home", icon: Home, href: "/" },
-        { id: "logout", label: "Logout", icon: LogOut, action: () => signOut({ callbackUrl: "/" }) },
+        { id: "logout", label: "Logout", icon: LogOut, action: async () => { await signOut({ redirect: false }); router.push("/auth/signin"); router.refresh(); } },
       ],
     },
   ];

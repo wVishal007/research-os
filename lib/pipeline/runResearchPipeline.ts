@@ -4,7 +4,7 @@
  * This is the main pipeline that runs research through multiple agents.
  * Refactored to be readable and easy to understand.
  * 
- * Uses LOCAL plugins from lib/plugins/ - NO OpenCode dependency!
+ * Uses LOCAL plugins from lib/plugins/ - NO  dependency!
  * 
  * This runs:
  * 1. Planning (break query into questions)
@@ -32,7 +32,7 @@ import { reflectionAgent } from "../agents/reflection";
 import { synthesisAgent } from "../agents/synthesis";
 import { reportAgent } from "../agents/report";
 
-// LOCAL plugins from lib/plugins/ - no OpenCode dependency!
+// LOCAL plugins from lib/plugins/ - no  dependency!
 import { validatorPlugin, plagiarismCheckPlugin, trustScoreCalculationPlugin } from "../plugins";
 import { outputFormatter } from "../plugins/formatter";
 import { rewriteContentPlugin } from "../plugins/rewrite";

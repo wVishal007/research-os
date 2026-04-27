@@ -11,7 +11,42 @@ export const config = {
   mongodbUri: process.env.MONGODB_URI || 'mongodb://localhost:27017',
   dbName: getDbName(),
   testMode: process.env.TEST_MODE === 'true',
+  
+  email: {
+    host: process.env.EMAIL_HOST || 'smtp.gmail.com',
+    port: parseInt(process.env.EMAIL_PORT || '587'),
+    secure: process.env.EMAIL_SECURE === 'true',
+    user: process.env.EMAIL_USER || '',
+    pass: process.env.EMAIL_PASS || '',
+    from: process.env.EMAIL_FROM || 'noreply@researchos.ai',
+  },
 } as const;
+
+function logConfigStatus() {
+  console.log('\n=== ResearchOS Configuration ===');
+  console.log(`MongoDB: ${config.mongodbUri.includes('localhost') ? '✓ Local' : '✓ Cloud'}`);
+  
+  if (!config.mistralApiKey) {
+    console.warn('⚠ MISTRAL_API_KEY not set - AI features may not work');
+  } else {
+    console.log('✓ Mistral AI configured');
+  }
+  
+  if (!config.tavilyApiKey) {
+    console.warn('⚠ TAVILY_API_KEY not set - Web search will use fallback');
+  } else {
+    console.log('✓ Tavily Search configured');
+  }
+  
+  if (config.email.user && config.email.pass) {
+    console.log(`✓ Email configured: ${config.email.host}:${config.email.port}`);
+  } else {
+    console.warn('⚠ Email not configured - Signup/Reset emails disabled');
+  }
+  console.log('============================\n');
+}
+
+logConfigStatus();
 
 export function getMistralApiKey(): string {
   if (!config.mistralApiKey) {
@@ -33,4 +68,8 @@ export function getTavilyApiKey(): string {
 
 export function isTestMode(): boolean {
   return config.testMode;
+}
+
+export function isEmailConfigured(): boolean {
+  return !!(config.email.user && config.email.pass);
 }

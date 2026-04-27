@@ -57,13 +57,19 @@ All steps execute in strict order:
     └───────────┘
 ```
 
-### Auto-Correction System
+### Authentication (NextAuth.js)
 
-| Condition | Action | Max Retries |
-|-----------|--------|-------------|
-| trustScore < 60 | Regenerate with more sources | 2 |
-| plagiarismScore > 60 | Rewrite content | 2 |
-| validationFailed | Regenerate output | 2 |
+- **Providers:** Google OAuth + Credentials (email/password)
+- **OTP Verification:** Email verification on signup
+- **Password Reset:** Forgot password flow
+- **Session:** JWT strategy with 30-day expiry
+- **Security:** bcrypt password hashing
+
+### Translation Feature
+
+- **LibreTranslate:** Self-hosted or public API
+- **Fallback:** Google Translate (no setup needed)
+- **Languages:** English, Hindi, Spanish, French
 
 ---
 
@@ -117,43 +123,43 @@ ros/
 │   │   │   ├── TrustSection.tsx  # Trust score display
 │   │   │   └── ...
 │   │   └── sections/             # Tab content
-│   │       ├── ReportTab.tsx
+│   │       ├── ReportTab.tsx     # Report + Translation
 │   │       ├── DissertationTab.tsx
 │   │       ├── SynopsisTab.tsx
 │   │       └── SourcesTab.tsx
-│   └��─ api/
-│       └── research/
-│           ├── stream/route.ts   # SSE streaming + DB storage
-│           └── history/route.ts # Load research history
+│   ├── auth/                     # Auth pages
+│   │   ├── signin/page.tsx
+│   │   ├── signup/page.tsx
+│   │   ├── verify/page.tsx
+│   │   └── forgot-password/
+│   └── api/
+│       ├── auth/                 # NextAuth + custom auth
+│       ├── research/             # Research pipeline
+│       ├── translate/           # Translation API
+│       └── ml/                   # ML analysis
 │
 ├── lib/
-│   ├── types/
-│   │   ├── schema.ts        # Canonical types (ResearchOutput)
-│   │   └── dashboard.ts     # Frontend types (ResearchResult)
-│   │
-│   ├── normalizer/
-│   │   └── normalizeResearch.ts  # Data transformation
-│   │
-│   ├── langgraph/
-│   │   └── flow.ts          # 13-step pipeline
-│   │
-│   ├── plugins/             # Standalone plugins
-│   │   ├── validator.ts
-│   │   ├── plagiarism.ts
-│   │   ├── trust-score.ts
-│   │   └── index.ts
-│   │
-│   ├── agents/             # AI agents
-│   ├── generator/          # Document generators
-│   └── db/
-│       └── mongodb.ts      # Database layer
+│   ├── auth.ts                   # NextAuth configuration
+│   ├── config.ts                 # Environment config
+│   ├── db/mongodb.ts             # Database layer
+│   ├── email.ts                  # Nodemailer
+│   ├── websearch.ts              # Tavily search
+│   ├── model.ts                  # Mistral AI
+│   ├── translation/              # Translation module
+│   ├── types/                    # TypeScript types
+│   ├── normalizer/               # Data transformation
+│   ├── langgraph/                # 13-step pipeline
+│   ├── agents/                   # AI agents
+│   ├── plugins/                  # Quality plugins
+│   └── rag/                      # RAG embeddings
 │
 ├── components/
-│   ├── AgentGraph.tsx      # React Flow visualization
-│   └── ui/                 # Shadcn UI components
+│   ├── ui/                       # Shadcn UI components
+│   ├── AgentGraph.tsx            # React Flow visualization
+│   └── TranslationButton.tsx   # Translation UI
 │
-└── data/
-    └── feedback-memory.json
+├── middleware.ts                 # Route protection
+└── types/next-auth.d.ts          # Session extensions
 ```
 
 ---
@@ -166,6 +172,10 @@ ros/
 | GET | `/api/research/history` | User research history |
 | POST | `/api/research/queries` | Save query |
 | DELETE | `/api/research/queries/[id]` | Delete query |
+| POST | `/api/auth/signup` | Register user |
+| POST | `/api/auth/verify` | Verify OTP |
+| POST | `/api/auth/forgot-password` | Request password reset |
+| POST | `/api/translate` | Translate text |
 | POST | `/api/dissertation` | Generate dissertation |
 | POST | `/api/report` | HTML export |
 
@@ -190,12 +200,21 @@ npm install
 ### 2. Environment Variables
 ```bash
 cp .env.example .env.local
-# Fill in:
-MISTRAL_API_KEY=your_api_key
-GOOGLE_CLIENT_ID=your_client_id
-GOOGLE_CLIENT_SECRET=your_client_secret
-MONGODB_URI=your_mongodb_uri
 ```
+
+Required in `.env.local`:
+```
+MISTRAL_API_KEY=your_api_key
+NEXTAUTH_SECRET=your_random_secret
+NEXTAUTH_URL=http://localhost:3000
+MONGODB_URI=mongodb://localhost:27017
+```
+
+Optional (see `.env.example` for full list):
+- `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` - Google OAuth
+- `EMAIL_*` - SMTP for OTP verification
+- `TAVILY_API_KEY` - Web search
+- `LIBRE_TRANSLATE_URL` - Translation
 
 ### 3. Run Development Server
 ```bash
@@ -218,7 +237,7 @@ http://localhost:3000
 | Backend | Next.js Route Handlers, LangChain |
 | AI | Mistral AI |
 | Database | MongoDB |
-| Auth | NextAuth.js (Google OAuth) |
+| Auth | NextAuth.js (Google OAuth + Credentials) |
 
 ---
 
@@ -235,6 +254,18 @@ http://localhost:3000
 2. MongoDB returns stored normalized document
 3. Frontend `useDashboardState` applies backward compatibility if needed
 4. UI renders `result.report`, `result.debate`, `result.sources`
+
+---
+
+## Quick Reference
+
+| Topic | Documentation |
+|-------|---------------|
+| Full architecture | [structure.md](./structure.md) |
+| Auth flow | [diagrams/authentication-flow.md](./diagrams/authentication-flow.md) |
+| Pipeline | [diagrams/research-pipeline.md](./diagrams/research-pipeline.md) |
+| Database | [diagrams/database-schema.md](./diagrams/database-schema.md) |
+| All docs | [REFERENCE.md](./REFERENCE.md) |
 
 ---
 

@@ -221,14 +221,38 @@ export function isValidResearchOutput(output: unknown): output is ResearchOutput
 
 export function createDefaultResearchOutput(): ResearchOutput {
   return {
-    title: "",
-    summary: "",
-    sections: [],
+    report: {
+      title: "",
+      executiveSummary: "",
+      keyFindings: [],
+      detailedAnalysis: "",
+      implications: "",
+      limitations: "",
+      conclusion: "",
+      references: [],
+      markdown: "",
+      sections: [],
+    },
+    debate: {
+      pro: [],
+      con: [],
+      judge: {
+        verdict: "",
+        reasoning: "",
+        winner: "neutral",
+        score: { pro: 0, con: 0 },
+        keyInsights: [],
+        confidence: 0,
+      },
+    },
     sources: [],
     trustScore: 0,
     plagiarismScore: 0,
     confidenceScore: 0,
-    keyFindings: [],
+    sourceReliability: 0,
+    contradictionCount: 0,
+    executionTime: 0,
+    graphData: { nodes: [], edges: [] },
   };
 }
 

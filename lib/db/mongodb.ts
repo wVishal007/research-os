@@ -41,13 +41,13 @@ export async function connectToDatabase(): Promise<Db> {
     client = new MongoClient(MONGODB_URI, connectionOptions);
     await client.connect();
     db = client.db(DB_NAME);
-    console.log('Connected to MongoDB');
+    console.log('✓ Connected to MongoDB');
     
     // Create indexes to make queries faster
     await createIndexes(db);
     return db;
-  } catch (error) {
-    console.error('MongoDB connection error:', error);
+  } catch (error: any) {
+    console.error('✗ MongoDB connection error:', error.message || error);
     throw error;
   }
 }
@@ -524,7 +524,20 @@ export async function getPost(id: string): Promise<Post | null> {
   try {
     const collection = await getCollection('posts');
     const { ObjectId } = await import('mongodb');
-    return await collection.findOne({ _id: new ObjectId(id) });
+    const doc = await collection.findOne({ _id: new ObjectId(id) });
+    if (!doc) return null;
+    return {
+      _id: doc._id?.toString(),
+      userId: doc.userId,
+      id: doc.id,
+      title: doc.title,
+      content: doc.content,
+      researchId: doc.researchId,
+      likes: doc.likes || [],
+      reposts: doc.reposts || [],
+      createdAt: doc.createdAt,
+      updatedAt: doc.updatedAt,
+    };
   } catch (error) {
     console.error('Error fetching post:', error);
     return null;
@@ -564,7 +577,7 @@ export async function toggleLike(postId: string, userId: string): Promise<{ like
   if (liked) {
     await collection.updateOne(
       { _id: new ObjectId(postId) },
-      { $pull: { likes: userId } }
+      { $pull: { likes: userId as any } }
     );
   } else {
     await collection.updateOne(
@@ -595,7 +608,7 @@ export async function toggleRepost(postId: string, userId: string): Promise<{ re
   if (reposted) {
     await collection.updateOne(
       { _id: new ObjectId(postId) },
-      { $pull: { reposts: userId } }
+      { $pull: { reposts: userId as any } }
     );
   } else {
     await collection.updateOne(
@@ -626,11 +639,19 @@ export async function addComment(comment: Omit<Comment, "_id" | "createdAt">): P
  */
 export async function getComments(postId: string, limit: number = 50): Promise<Comment[]> {
   const collection = await getCollection('comments');
-  return collection
+  const docs = await collection
     .find({ postId })
     .sort({ createdAt: 1 })
     .limit(limit)
     .toArray();
+  return docs.map(doc => ({
+    _id: doc._id?.toString(),
+    id: doc.id,
+    postId: doc.postId,
+    userId: doc.userId,
+    content: doc.content,
+    createdAt: doc.createdAt,
+  }));
 }
 
 /**
@@ -646,4 +667,150 @@ export async function deleteComment(id: string, userId: string): Promise<boolean
     console.error('Error deleting comment:', error);
     return false;
   }
+}
+
+// ============================================
+// User Management (Email/Password Auth)
+// ============================================
+
+export interface AuthUser {
+  _id?: string;
+  id: string;
+  name: string;
+  email: string;
+  password?: string;
+  isVerified: boolean;
+  provider: "google" | "email";
+  otp?: string;
+  otpExpiry?: Date;
+  resetToken?: string;
+  resetTokenExpiry?: Date;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export async function createUser(user: Omit<AuthUser, "_id" | "createdAt" | "updatedAt">): Promise<string> {
+  const collection = await getCollection('users');
+  const document = {
+    ...user,
+    createdAt: new Date(),
+    updatedAt: new Date(),
+  };
+  const result = await collection.insertOne(document);
+  return result.insertedId.toString();
+}
+
+export async function findUserByEmail(email: string): Promise<AuthUser | null> {
+  const collection = await getCollection('users');
+  const doc = await collection.findOne({ email: email.toLowerCase() });
+  if (!doc) return null;
+  return {
+    _id: doc._id?.toString(),
+    id: doc.id,
+    name: doc.name,
+    email: doc.email,
+    password: doc.password,
+    isVerified: doc.isVerified || false,
+    provider: doc.provider || "email",
+    otp: doc.otp,
+    otpExpiry: doc.otpExpiry,
+    resetToken: doc.resetToken,
+    resetTokenExpiry: doc.resetTokenExpiry,
+    createdAt: doc.createdAt,
+    updatedAt: doc.updatedAt,
+  };
+}
+
+export async function findUserById(id: string): Promise<AuthUser | null> {
+  try {
+    const collection = await getCollection('users');
+    const { ObjectId } = await import('mongodb');
+    const doc = await collection.findOne({ _id: new ObjectId(id) });
+    if (!doc) return null;
+    return {
+      _id: doc._id?.toString(),
+      id: doc.id,
+      name: doc.name,
+      email: doc.email,
+      password: doc.password,
+      isVerified: doc.isVerified || false,
+      provider: doc.provider || "email",
+      otp: doc.otp,
+      otpExpiry: doc.otpExpiry,
+      resetToken: doc.resetToken,
+      resetTokenExpiry: doc.resetTokenExpiry,
+      createdAt: doc.createdAt,
+      updatedAt: doc.updatedAt,
+    };
+  } catch (error) {
+    console.error('Error fetching user:', error);
+    return null;
+  }
+}
+
+export async function updateUserOTP(email: string, otp: string, otpExpiry: Date): Promise<boolean> {
+  const collection = await getCollection('users');
+  const result = await collection.updateOne(
+    { email: email.toLowerCase() },
+    { $set: { otp, otpExpiry, updatedAt: new Date() } }
+  );
+  return result.modifiedCount > 0;
+}
+
+export async function verifyUserEmail(email: string): Promise<boolean> {
+  const collection = await getCollection('users');
+  const result = await collection.updateOne(
+    { email: email.toLowerCase() },
+    { $set: { isVerified: true, otp: null, otpExpiry: null, updatedAt: new Date() } }
+  );
+  return result.modifiedCount > 0;
+}
+
+export async function setUserPassword(email: string, password: string): Promise<boolean> {
+  const bcrypt = await import('bcrypt');
+  const hashedPassword = await bcrypt.hash(password, 12);
+  const collection = await getCollection('users');
+  const result = await collection.updateOne(
+    { email: email.toLowerCase() },
+    { $set: { password: hashedPassword, updatedAt: new Date() } }
+  );
+  return result.modifiedCount > 0;
+}
+
+export async function createPasswordResetToken(email: string, token: string, expiry: Date): Promise<boolean> {
+  const collection = await getCollection('users');
+  const result = await collection.updateOne(
+    { email: email.toLowerCase() },
+    { $set: { resetToken: token, resetTokenExpiry: expiry, updatedAt: new Date() } }
+  );
+  return result.modifiedCount > 0;
+}
+
+export async function resetPasswordWithToken(token: string, newPassword: string): Promise<boolean> {
+  const bcrypt = await import('bcrypt');
+  const hashedPassword = await bcrypt.hash(newPassword, 12);
+  const collection = await getCollection('users');
+  const result = await collection.findOneAndUpdate(
+    { resetToken: token, resetTokenExpiry: { $gt: new Date() } },
+    { $set: { password: hashedPassword, resetToken: null, resetTokenExpiry: null, updatedAt: new Date() } },
+    { returnDocument: 'before' }
+  );
+  return !!result;
+}
+
+export async function validatePassword(email: string, password: string): Promise<AuthUser | null> {
+  const user = await findUserByEmail(email);
+  if (!user || !user.password) return null;
+  
+  const bcrypt = await import('bcrypt');
+  const isValid = await bcrypt.compare(password, user.password);
+  if (!isValid) return null;
+  
+  return user;
+}
+
+export async function userExists(email: string): Promise<boolean> {
+  const collection = await getCollection('users');
+  const user = await collection.findOne({ email: email.toLowerCase() });
+  return !!user;
 }

@@ -43,7 +43,6 @@ export interface MLAnalysisResult {
     importance: string;
   }>;
   requirements: string[];
-  fileName: string;
 }
 
 export interface MLAnalysis {
@@ -144,7 +143,7 @@ export function useMLAnalysis(): UseMLAnalysisReturn {
           fileName: data.analysis.fileName,
           analysis: data.analysis.analysis,
           problemType: data.analysis.problemType,
-          subType: data.analysis.problemType, // Could be enhanced
+          subType: data.analysis.problemType,
           reasoning: [],
           models: data.analysis.models,
           preprocessingNotes: [],
@@ -152,7 +151,6 @@ export function useMLAnalysis(): UseMLAnalysisReturn {
           code: data.analysis.code,
           explanation: data.analysis.explanation,
           requirements: data.analysis.requirements,
-          fileName: data.analysis.fileName,
         };
         setResult(analysis);
         return analysis;

@@ -1,6 +1,7 @@
 "use client";
 
 import { useSession, signOut } from "next-auth/react";
+import { useRouter } from "next/navigation";
 import { useTheme } from "next-themes";
 import { Button } from "@/components/ui/button";
 import { Brain, TrendingUp, Sun, Moon, Zap, User, LogOut, PanelLeftClose, PanelLeft } from "lucide-react";
@@ -22,6 +23,7 @@ export function Header({
 }: HeaderProps) {
   const { data: session } = useSession();
   const { theme, setTheme } = useTheme();
+  const router = useRouter();
 
   return (
     <header className="border-b border-white/5 bg-background/50 backdrop-blur-xl sticky top-0 z-50">
@@ -88,7 +90,7 @@ export function Header({
                     <User className="w-4 h-4 text-white" />
                   </div>
                 )}
-                <Button variant="ghost" size="icon" onClick={() => signOut({ callbackUrl: "/" })}>
+                <Button variant="ghost" size="icon" onClick={async () => { await signOut({ redirect: false }); router.push("/auth/signin"); router.refresh(); }}>
                   <LogOut className="w-4 h-4" />
                 </Button>
               </div>

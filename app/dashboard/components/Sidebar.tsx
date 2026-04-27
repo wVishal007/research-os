@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useSession, signOut } from "next-auth/react";
 import { 
   FileSearch, 
@@ -21,6 +22,7 @@ export interface SidebarProps {
 
 export function Sidebar({ activeTab, onTabChange, onAnalyticsOpen, open }: SidebarProps) {
   const { data: session } = useSession();
+  const router = useRouter();
 
   const navItems = [
     { id: 'research', icon: FileSearch, label: 'Research' },
@@ -55,7 +57,7 @@ export function Sidebar({ activeTab, onTabChange, onAnalyticsOpen, open }: Sideb
           <span className="text-sm">Home</span>
         </Link>
         <button
-          onClick={() => signOut({ callbackUrl: "/" })}
+          onClick={async () => { await signOut({ redirect: false }); router.push("/auth/signin"); router.refresh(); }}
           className="w-full flex items-center gap-2 md:gap-3 px-2 md:px-4 py-2 md:py-3 rounded-lg hover:bg-white/5 text-muted-foreground transition-colors"
         >
           <LogOut className="w-4 h-4 md:w-5 md:h-5" />

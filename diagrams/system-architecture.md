@@ -132,3 +132,19 @@ flowchart TD
 4. **Plugins** → 5 quality checks run
 5. **Response** → SSE streams progress to UI
 6. **Persistence** → Results saved to MongoDB
+7. **Translation** → Can translate report via `/api/translate`
+
+---
+
+## Additional Features
+
+### Authentication (NextAuth.js)
+- Credentials provider (email/password) + Google OAuth
+- JWT session strategy with 30-day expiry
+- bcrypt password hashing + OTP email verification
+- Protected routes via middleware
+
+### Translation
+- LibreTranslate (self-hosted Docker) → Google Translate fallback
+- Supported: English, Hindi, Spanish, French
+- Endpoint: `POST /api/translate`

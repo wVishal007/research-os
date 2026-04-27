@@ -157,10 +157,6 @@ export async function POST(
             return;
           }
 
-          const rawSources = researchResult.state.researchResult?.findings
-              .flatMap((f) => f.sources) || [];
-            const sources = rawSources.map(sanitizeArrayItem).filter((s, i, arr) => s && arr.indexOf(s) === i).slice(0, 20);
-
           const rawData = {
             query: body.query,
             depth,
@@ -177,10 +173,8 @@ export async function POST(
             graphData: researchResult.graphData,
           };
 
-          console.log("RAW:", JSON.stringify(rawData, null, 2).slice(0, 500));
-          const normalized = normalizeResearch(rawData);
-          console.log("NORMALIZED:", JSON.stringify(normalized, null, 2));
-
+          const normalized = normalizeResearch(rawData as any);
+          
           try {
             await saveResearchResult({
               userId,
@@ -196,78 +190,33 @@ export async function POST(
             console.error('Failed to save to database:', dbError);
           }
 
-          const debateData = researchResult.state.debateResult
-            ? {
-                pro: researchResult.state.debateResult.forPosition.arguments.slice(0, 5),
-                con: researchResult.state.debateResult.againstPosition.arguments.slice(0, 5),
-                judge: {
-                  verdict: researchResult.state.debateResult.judgeAnalysis.reasoning || "",
-                  reasoning: researchResult.state.debateResult.judgeAnalysis.reasoning || "",
-                  winner: researchResult.state.debateResult.judgeAnalysis.winner === "tie" ? "neutral" : researchResult.state.debateResult.judgeAnalysis.winner,
-                  score: researchResult.state.debateResult.judgeAnalysis.score || { pro: 0, con: 0 },
-                  keyInsights: researchResult.state.debateResult.judgeAnalysis.keyInsights.slice(0, 5),
-                  confidence: Math.round((researchResult.state.debateResult.judgeAnalysis.score?.pro || 0 + researchResult.state.debateResult.judgeAnalysis.score?.con || 0) / 2),
-                },
-                balancedConclusion: researchResult.state.debateResult.balancedConclusion,
-              }
-            : null;
-
-          console.log("[Stream API] Debate data flow:", {
-            hasDebateResult: !!researchResult.state.debateResult,
-            debateDataKeys: debateData ? Object.keys(debateData) : null,
-          });
+          const debateData = normalized.debate ? {
+            pro: normalized.debate.pro.slice(0, 5),
+            con: normalized.debate.con.slice(0, 5),
+            judge: normalized.debate.judge,
+            balancedConclusion: researchResult.state.debateResult?.balancedConclusion || "",
+          } : null;
 
           const resultData = {
             success: true,
-            report: researchResult.state.reportResult
-              ? {
-                  title: sanitizeTextField(researchResult.state.reportResult.title) || "Research Report",
-                  executiveSummary: sanitizeTextField(researchResult.state.reportResult.executiveSummary) || "No summary available",
-                  introduction: sanitizeTextField(researchResult.state.reportResult.introduction) || "",
-                  keyFindings: sanitizeFindings(researchResult.state.reportResult.keyFindings as unknown[]),
-                  detailedAnalysis: sanitizeTextField(researchResult.state.reportResult.detailedAnalysis) || "",
-                  implications: sanitizeTextField(researchResult.state.reportResult.implications) || "",
-                  limitations: sanitizeTextField(researchResult.state.reportResult.limitations) || "",
-                  conclusion: sanitizeTextField(researchResult.state.reportResult.conclusion) || "",
-                  references: sanitizeFindings(researchResult.state.reportResult.references as unknown[]),
-                  markdown: sanitizeTextField(researchResult.state.reportResult.markdown) || "",
-                  originalityScore: researchResult.state.reportResult.originalityScore || 75,
-                  citationMap: researchResult.state.reportResult.citationMap || {},
-                }
-              : null,
-            dissertation: researchResult.state.dissertationResult 
-              ? sanitizeNestedValues(researchResult.state.dissertationResult) as typeof researchResult.state.dissertationResult
-              : null,
-            synopsis: researchResult.state.synopsisResult
-              ? sanitizeNestedValues(researchResult.state.synopsisResult) as typeof researchResult.state.synopsisResult
-              : null,
-            progressReports: researchResult.state.progressReports
-              ? sanitizeNestedValues(researchResult.state.progressReports) as typeof researchResult.state.progressReports
-              : null,
+            report: normalized.report,
+            dissertation: normalized.dissertation,
+            synopsis: normalized.synopsis,
+            progressReports: normalized.progressReports,
             debate: debateData,
-            confidenceScore: researchResult.state.confidenceScore || 0,
-            trustScore: researchResult.state.trustScore || 0,
-            plagiarismScore: researchResult.state.plagiarismScore || 0,
-            sourceReliability: researchResult.state.sourceReliability || 0,
-            contradictionCount: researchResult.state.contradictionCount || 0,
-            sources,
-            sourceCredibility: researchResult.state.factCheckResult?.overallReliability || 0,
-            graphData: researchResult.graphData,
-            executionTime: researchResult.executionTime,
+            confidenceScore: normalized.confidenceScore,
+            trustScore: normalized.trustScore,
+            plagiarismScore: normalized.plagiarismScore,
+            sourceReliability: normalized.sourceReliability,
+            contradictionCount: normalized.contradictionCount,
+            sources: normalized.sources,
+            graphData: normalized.graphData,
+            executionTime: normalized.executionTime,
           };
 
           if (useCache) {
             try {
-              await saveCachedResearch(normalizedQuery, depth, {
-                report: resultData.report,
-                dissertation: resultData.dissertation,
-                synopsis: resultData.synopsis,
-                progressReports: resultData.progressReports,
-                confidenceScore: resultData.confidenceScore,
-                sources,
-                graphData: resultData.graphData,
-                executionTime: resultData.executionTime,
-              });
+              await saveCachedResearch(normalizedQuery, depth, resultData);
             } catch (cacheError) {
               console.error('Failed to save cache:', cacheError);
             }
