@@ -1,0 +1,312 @@
+# ResearchOS - Full Directory Structure
+
+ros/
+├── ai/
+│   ├── memory.md
+│   └── rules.md
+│
+├── app/                          # Next.js App Router
+│   ├── page.tsx                  # Landing page
+│   ├── layout.tsx                # Root layout
+│   ├── about/
+│   │   └── page.tsx
+│   │
+│   ├── api/                      # API Routes
+│   │   ├── auth/
+│   │   │   ├── [...nextauth]/    # NextAuth handler
+│   │   │   │   └── route.ts
+│   │   │   ├── forgot-password/
+│   │   │   │   └── route.ts
+│   │   │   ├── login/            # REMOVED - using NextAuth
+│   │   │   ├── logout/
+│   │   │   │   └── route.ts
+│   │   │   ├── resend-otp/
+│   │   │   │   └── route.ts
+│   │   │   ├── reset-password/
+│   │   │   │   └── route.ts
+│   │   │   ├── signup/
+│   │   │   │   └── route.ts
+│   │   │   └── verify/
+│   │   │       └── route.ts
+│   │   │
+│   │   ├── data-insight/
+│   │   │   └── route.ts
+│   │   ├── dissertation/
+│   │   │   └── route.ts
+│   │   ├── feedback/
+│   │   │   └── route.ts
+│   │   ├── ml/
+│   │   │   ├── analyze/
+│   │   │   │   └── route.ts
+│   │   │   └── history/
+│   │   │       └── route.ts
+│   │   ├── posts/
+│   │   │   ├── route.ts
+│   │   │   └── [id]/
+│   │   │       ├── route.ts
+│   │   │       ├── comments/
+│   │   │       │   └── route.ts
+│   │   │       ├── like/
+│   │   │       │   └── route.ts
+│   │   │       └── repost/
+│   │   │           └── route.ts
+│   │   ├── report/
+│   │   │   └── route.ts
+│   │   ├── research/
+│   │   │   ├── route.ts
+│   │   │   ├── [id]/             # REMOVED
+│   │   │   │   └── route.ts
+│   │   │   ├── analytics/
+│   │   │   │   └── route.ts
+│   │   │   ├── debate/
+│   │   │   │   ├── route.ts
+│   │   │   │   └── stream/
+│   │   │   │       └── route.ts
+│   │   │   ├── history/
+│   │   │   │   └── route.ts
+│   │   │   ├── queries/
+│   │   │   │   ├── route.ts
+│   │   │   │   └── [id]/
+│   │   │   │       └── route.ts
+│   │   │   └── stream/
+│   │   │       └── route.ts
+│   │   ├── research-papers/
+│   │   │   └── route.ts
+│   │   ├── translate/
+│   │   │   └── route.ts
+│   │   └── user/
+│   │       └── upload-image/
+│   │           └── route.ts
+│   │
+│   ├── auth/                     # Auth Pages
+│   │   ├── forgot-password/
+│   │   │   └── page.tsx
+│   │   ├── reset-password/
+│   │   │   └── page.tsx
+│   │   ├── signin/
+│   │   │   └── page.tsx
+│   │   ├── signup/
+│   │   │   └── page.tsx
+│   │   └── verify/
+│   │       └── page.tsx
+│   │
+│   └── dashboard/                # Protected Dashboard
+│       ├── page.tsx              # Main dashboard
+│       ├── index.ts              # Barrel export
+│       ├── components/
+│       │   ├── CommunitySection.tsx
+│       │   ├── DebateMode.tsx
+��       │   ├── GraphSection.tsx
+│       │   ├── Header.tsx        # NOT USED - inline in page.tsx
+│       │   ├── HistoryList.tsx
+│       │   ├── HistorySection.tsx
+│       │   ├── MLAnalysisSection.tsx
+│       │   ├── ProgressSection.tsx
+│       │   ├── QueryInput.tsx
+│       │   ├── QuerySection.tsx
+│       │   ├── ReasoningPanel.tsx
+│       │   ├── SavedQueriesSection.tsx
+│       │   ├── Sidebar.tsx       # NOT USED - inline in page.tsx
+│       │   ├── StatsSection.tsx
+│       │   ├── TabsSection.tsx
+│       │   ├── TrustBreakdown.tsx
+│       │   └── TrustSection.tsx
+│       ├── dialogs/
+│       │   ├── AnalyticsDialog.tsx
+│       │   ├── HistoryDialog.tsx
+│       │   └── index.ts
+│       ├── hooks/
+│       │   ├── useCommunity.ts
+│       │   ├── useDashboardState.ts
+│       │   ├── useMLAnalysis.ts
+│       │   ├── useResearch.ts
+│       │   └── useStreaming.ts
+│       └── sections/
+│           ├── DissertationTab.tsx
+│           ├── index.ts
+│           ├── ProgressTab.tsx
+│           ├── ReportTab.tsx      # Includes Translation
+│           ├── SourcesTab.tsx
+│           └── SynopsisTab.tsx
+│
+├── components/
+│   ├── AgentGraph.tsx            # React Flow
+│   ├── AnalyticsCharts.tsx        # NOT USED
+│   ├── DebateModeUI.tsx           # NOT USED
+│   ├── ExecutiveSummaryCard.tsx   # NOT USED
+│   ├── LiveExecutionPanel.tsx     # NOT USED
+│   ├── PlagiarismPanel.tsx        # NOT USED
+│   ├── ProtectedRoute.tsx         # NOT USED - middleware handles auth
+│   ├── ResearchProgress.tsx
+│   ├── SessionProvider.tsx
+│   ├── SourcesList.tsx            # NOT USED
+│   ├── ThemeProvider.tsx
+│   ├── Toast.tsx
+│   ├── TranslationButton.tsx
+│   │
+│   ├── dashboard/                 # Shared dashboard components
+│   │   ├── CommandInput.tsx       # NOT USED
+│   │   ├── DashboardLayout.tsx
+│   │   ├── DataInsight.tsx
+│   │   ├── index.ts               # Barrel export
+│   │   ├── PaperFinder.tsx
+│   │   ├── ProgressSection.tsx
+│   │   ├── QuerySection.tsx
+│   │   ├── ResearchResultCard.tsx # NOT USED
+│   │   ├── ResultsSection.tsx    # NOT USED
+│   │   ├── SavedQueries.tsx       # NOT USED
+│   │   ├── SearchBar.tsx         # NOT USED
+│   │   ├── StatsCards.tsx        # NOT USED
+│   │   └── TypewriterText.tsx    # NOT USED
+│   │
+│   └── ui/                        # Shadcn UI Components
+│       ├── accordion.tsx
+│       ├── avatar.tsx
+│       ├── badge.tsx
+│       ├── button.tsx
+│       ├── card.tsx
+│       ├── dialog.tsx
+│       ├── input.tsx
+│       ├── label.tsx
+│       ├── progress.tsx
+│       ├── select.tsx
+│       ├── tabs.tsx
+│       └── textarea.tsx
+│
+├── data/
+│   └── feedback-memory.json
+│
+├── diagrams/
+│   ├── api-flow.md
+│   ├── authentication-flow.md
+│   ├── data-insight-flow.md
+│   ├── database-schema.md
+│   ├── research-pipeline.md
+│   ├── system-architecture.md
+│   ├── auth-ros.png
+│   ├── api-ros.png
+│   ├── arch-rps.png
+│   ├── data-insight-ros.png
+│   ├── db-diagram-ros.png
+│   ├── dfd-0-ros.png
+│   ├── dfd-1-ros.png
+│   ├── research-ros.png
+│   └── project-diagrams.html
+│
+├── lib/                          # Core Logic
+��   ├── auth.ts                   # NextAuth config
+│   ├── config.ts                 # Environment config
+│   ├── email.ts                  # Nodemailer
+│   ├── model.ts                  # Mistral AI
+│   ├── toast.tsx
+│   ├── utils.ts
+│   ├── utils-report.ts
+│   ├── websearch.ts              # Tavily
+│   ├── research-paper-finder.ts
+│   ├── data-insight-engine.ts
+│   ├── feedback-memory.ts
+│   │
+│   ├── agents/                   # AI Agents
+│   │   ├── index.ts
+│   │   ├── contradiction.ts
+│   │   ├── debate.ts
+│   │   ├── factChecker.ts
+│   │   ├── planner.ts
+│   │   ├── pro-con-judge.ts
+│   │   ├── reflection.ts
+│   │   ├── report.ts
+│   │   ├── researcher.ts
+│   │   └── synthesis.ts
+│   │
+│   ├── db/
+│   │   └── mongodb.ts            # MongoDB operations
+│   │
+│   ├── events/                    # NOT USED
+│   │   ├── eventBus.ts
+│   │   └── index.ts
+│   │
+│   ├── generator/
+│   │   ├── dissertation.ts
+│   │   ├── progress.ts
+│   │   └── synopsis.ts
+│   │
+│   ├── hooks/
+│   │   ├── useResearch.ts        # DUPLICATE - NOT USED
+│   │   │                          # (app/dashboard/hooks/useResearch.ts is used)
+│   │   └── useTypewriter.ts      # NOT USED
+│   │
+│   ├── langgraph/
+│   │   └── flow.ts               # 13-step pipeline
+│   │
+│   ├── ml/
+│   │   ├── analyzer.ts
+│   │   ├── code-generator.ts
+│   │   ├── index.ts
+│   │   └── model-suggester.ts
+│   │
+│   ├── normalizer/
+│   │   └── normalizeResearch.ts
+│   │
+│   ├── pipeline/
+│   │   ├── pipeline-guard.ts
+│   │   └── runResearchPipeline.ts
+│   │
+│   ├── plagiarism/
+│   │   └── similarity.ts
+│   │
+│   ├── plugins/
+│   │   ├── debate.ts
+│   │   ├── formatter.ts
+│   │   ├── index.ts
+│   │   ├── plagiarism.ts
+│   │   ├── rewrite.ts
+│   │   ├── trust-score.ts
+│   │   └── validator.ts
+│   │
+│   ├── rag/
+│   │   ├── embeddings.ts
+│   │   ├── index.ts
+│   │   └── retriever.ts
+│   │
+│   ├── services/
+│   │   └── researchService.ts    # DUPLICATE - NOT USED
+│   │
+│   ├── translation/
+│   │   └── translate.ts          # LibreTranslate/Google
+│   │
+│   ├── types/
+│   │   ├── dashboard.ts
+│   │   └── schema.ts            # Canonical types (source of truth)
+│   │
+│   └── utils/
+│       └── formatting.ts
+│
+├── scripts/
+│   └── clean-old-data.ts          # Utility script
+│
+├── types/
+│   ├── next-auth.d.ts             # Session extensions
+│   └── output.ts
+│
+├── root files
+│   ├── .env.example
+│   ├── .env.local
+│   ├── .eslintrc.json
+│   ├── .gitignore
+│   ├── DEBUG_GUIDE.md
+│   ├── FILE_ANALYSIS.md
+│   ├── map.md
+│   ├── next.config.js
+│   ├── package.json
+│   ├── postcss.config.js
+│   ├── REFERENCE.md              # Master index
+│   ├── REFACTORING_GUIDE.md
+│   ├── REFACTORING_PROMPT.md
+│   ├── README.md
+│   ├── STUDY_GUIDE.md
+│   ├── structure.md
+│   ├── tailwind.config.ts
+│   ├── tsconfig.json
+│   └── UIUX.md
+│
+└── report/                        # Generated reports (temp)

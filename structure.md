@@ -9,6 +9,69 @@ ResearchOS is an autonomous **self-correcting AI research system** that orchestr
 - **Authentication** - NextAuth.js with credentials + Google OAuth
 - **Translation** - LibreTranslate with Google fallback
 
+---
+
+## ✨ Complete Features List
+
+### 🔬 Core Research
+- 13-step multi-agent pipeline
+- Real-time SSE streaming
+- Research depth (Basic/Medium/Deep)
+- Trust scoring (real calculation)
+- Plagiarism detection
+- Auto-correction system
+
+### 🔐 Authentication
+- NextAuth.js with JWT
+- Credentials (email/password)
+- Google OAuth
+- OTP email verification
+- Password reset flow
+- Protected routes (middleware)
+- Session sync (reactive UI)
+
+### 🌍 Translation
+- Multi-language (EN/HI/ES/FR)
+- LibreTranslate support
+- Google Translate fallback
+
+### 📊 Outputs
+- Research reports
+- Debate mode (Pro/Con/Judge)
+- Dissertations
+- Synopsis
+- Progress reports
+
+### 📈 Analytics & History
+- Research history
+- Saved queries
+- Analytics dashboard
+- Source tracking
+
+### 🤖 AI/ML
+- Mistral AI LLM
+- Tavily web search
+- RAG pipeline
+- ML dataset analysis
+- Paper finder
+
+### 👥 Community
+- Posts CRUD
+- Comments
+- Likes
+- Reposts
+
+### 🖼️ UI/UX
+- React Flow graph
+- Live progress
+- Trust breakdown
+- Recharts analytics
+- Dark/Light theme
+- Framer Motion animations
+- Shadcn UI
+
+---
+
 ## Technology Stack
 
 - **Framework**: Next.js 14 (App Router)
@@ -576,6 +639,12 @@ LIBRE_TRANSLATE_URL=http://localhost:5000/translate
 ---
 
 ## For More Information
+
+- Quick Ref: [REFERENCE.md](./REFERENCE.md)
+- Debugging: [DEBUG_GUIDE.md](./DEBUG_GUIDE.md)
+- API Flow: [diagrams/api-flow.md](./diagrams/api-flow.md)
+- Auth Flow: [diagrams/authentication-flow.md](./diagrams/authentication-flow.md)
+- Pipeline: [diagrams/research-pipeline.md](./diagrams/research-pipeline.md)
 
 - Quick Ref: [REFERENCE.md](./REFERENCE.md)
 - Debugging: [DEBUG_GUIDE.md](./DEBUG_GUIDE.md)

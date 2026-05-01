@@ -32,7 +32,7 @@ sequenceDiagram
         Flow->>Agent: 1. Planner Agent
         Agent-->>Flow: subQuestions, searchTerms
         
-        Flow->>Agent: 2. Researcher Agent (x depth)
+        Flow->>Agent: 2. Researcher Agent (x depth passes)
         Agent-->>Flow: research findings
         
         Flow->>Agent: 3. Fact Checker Agent
@@ -49,6 +49,9 @@ sequenceDiagram
         
         Flow->>Agent: 7. Report Agent
         Agent-->>Flow: reportResult
+        
+        Flow->>Agent: 8. Debate Agent
+        Agent-->>Flow: debateResult
     end
 
     rect rgb(40, 60, 50)
@@ -97,7 +100,51 @@ sequenceDiagram
 
     rect rgb(80, 40, 40)
         Note over User,FE: 7. USER SEES RESULTS
-        User->>FE: View Report, Dissertation,<br/>Debate, Sources
+        User->>FE: View Report, Dissertation,<br/>Debate, Sources, Translation
+    end
+```
+
+---
+
+## API Routes Overview
+
+```mermaid
+flowchart LR
+    subgraph Auth["Authentication"]
+        A1[signup]
+        A2[verify]
+        A3[resend-otp]
+        A4[forgot-password]
+        A5[reset-password]
+        A6[nextauth]
+    end
+
+    subgraph Research["Research"]
+        R1[stream SSE]
+        R2[history]
+        R3[analytics]
+        R4[queries]
+        R5[debate]
+        R6[papers]
+    end
+
+    subgraph Community["Community"]
+        C1[posts]
+        C2[comments]
+        C3[like]
+        C4[repost]
+    end
+
+    subgraph Gen["Generators"]
+        G1[dissertation]
+        G2[report]
+        G3[data-insight]
+        G4[translate]
+    end
+
+    subgraph ML["ML"]
+        M1[analyze]
+        M2[history]
     end
 ```
 
@@ -108,10 +155,11 @@ sequenceDiagram
 | Event Type | Description | Payload |
 |-----------|-------------|---------|
 | `stage` | Agent status update | `{status, message}` |
-| `progress` | Progress update | `{progress}` |
-| `sources` | Sources found | `{count}` |
-| `graph` | Graph data | `{nodes, edges}` |
-| `complete` | Research done | `{success, report, ...}` |
+| `progress` | Progress percentage | `{progress}` |
+| `sources` | Sources found | `{count, sources[]}` |
+| `graph` | Graph data updates | `{nodes, edges}` |
+| `stage_detail` | Current operation | `{detail}` |
+| `complete` or `flow_complete` | Research done | `{success, report, debate, ...}` |
 | `error` | Error occurred | `{message}` |
 
 ---
@@ -123,7 +171,8 @@ sequenceDiagram
 | API error | Return `{error: message}` with 500 |
 | Agent timeout | Log error, emit "error" event |
 | DB save fail | Log, continue (non-blocking) |
-| Trust score low | Auto-retry (max 2x) |
+| Trust score low | Auto-retry synthesis (max 2x) |
+| Plagiarism high | Auto-rewrite (max 2x) |
 
 ---
 
@@ -133,3 +182,35 @@ sequenceDiagram
 2. If cached result exists → return immediately
 3. Save result to cache after success
 4. Cache key: `{normalizedQuery}_{depth}`
+5. Cache TTL: 7 days
+
+---
+
+## Request/Response Flow
+
+```mermaid
+sequenceDiagram
+    participant C as Client
+    participant N as Next.js
+    participant A as API Routes
+    participant P as Pipeline
+    participant M as MongoDB
+
+    C->>N: GET /dashboard
+    N->>N: Check session (middleware)
+    N-->>C: Dashboard HTML
+
+    C->>N: POST /api/research/stream
+    N->>A: Route handler
+    A->>P: runResearchFlow()
+    
+    loop Agents & Plugins
+        P->>P: Execute
+        P-->>A: SSE events
+    end
+    
+    A-->>C: SSE stream
+    
+    A->>M: Save result
+    M-->>A: Confirm
+```

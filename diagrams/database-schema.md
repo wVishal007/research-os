@@ -2,251 +2,256 @@
 
 ```mermaid
 erDiagram
-    %% User entity (external reference)
-    USER {
-        string id PK "User ID from NextAuth"
-        string email "User email"
-        string name "User display name"
-        string image "Profile image URL"
+    %% Users Collection
+    USERS {
+        string _id PK "MongoDB ObjectId"
+        string id "UUID"
+        string name "User name"
+        string email "Lowercase email"
+        string password "bcrypt hash"
+        bool isVerified "Email verified"
+        string provider "email|google"
+        string otp "6-digit code"
+        datetime otpExpiry "10 min expiry"
+        string resetToken "Password reset"
+        datetime resetTokenExpiry "1 hr expiry"
+        datetime createdAt
+        datetime updatedAt
     }
     
-    %% Research Results collection
+    %% Research Results
     RESEARCH_RESULTS {
         string _id PK "MongoDB ObjectId"
-        string userId FK "User or 'guest'"
-        string id "Unique research ID"
+        string userId FK "User ID"
+        string id "UUID"
         string query "Original query"
         string depth "basic|medium|deep"
         string status "completed|failed"
-        object plannerOutput "Sub-questions + search terms"
-        object researchResult "Findings with sources"
-        object factCheckResult "Fact validation"
-        object contradictionResult "Contradictions found"
-        object synthesisResult "Structured output"
-        object reportResult "Final report"
-        object dissertationResult "Dissertation (optional)"
-        object synopsisResult "Synopsis (optional)"
-        object debateResult "Pro/Con analysis"
-        number confidenceScore "0-100"
+        object report "Report data"
+        object dissertation "Dissertation"
+        object synopsis "Synopsis"
+        object debate "Pro/Con analysis"
+        object sources "Source list"
         number trustScore "0-100"
+        number confidenceScore "0-100"
         number plagiarismScore "0-100"
         number sourceReliability "0-100"
-        number contradictionCount "Count of contradictions"
-        object graphData "Agent flow visualization"
+        number contradictionCount
         number executionTime "ms"
-        date createdAt "Creation timestamp"
-        date updatedAt "Update timestamp"
+        object graphData "Flow visualization"
+        datetime createdAt
+        datetime updatedAt
     }
     
-    %% Saved Queries collection
+    %% Saved Queries
     SAVED_QUERIES {
         string _id PK "MongoDB ObjectId"
-        string userId FK "User or 'guest'"
-        string id "Unique query ID"
-        string query "Saved query text"
+        string userId FK "User ID"
+        string id "UUID"
+        string query "Query text"
         string title "Display title"
         string depth "basic|medium|deep"
-        date createdAt "Creation timestamp"
+        datetime createdAt
     }
     
-    %% Cached Research collection
-    CACHED_RESEARCH {
+    %% Posts
+    POSTS {
         string _id PK "MongoDB ObjectId"
-        string query PK "Normalized query (lowercase)"
-        string depth "basic|medium|deep"
-        object report "Cached report"
-        object dissertation "Cached dissertation"
-        number confidenceScore "Cached score"
-        array sources "Cached sources"
-        object graphData "Cached graph"
-        number executionTime "Cached time"
-        date createdAt "Cache timestamp"
+        string userId FK "Author ID"
+        string content "Post content"
+        string topic "Topic tag"
+        number likes "Like count"
+        number reposts "Repost count"
+        number comments "Comment count"
+        datetime createdAt
+        datetime updatedAt
     }
     
-    %% Feedback Memory (file-based, not MongoDB)
-    FEEDBACK_MEMORY {
-        string query "Research query"
-        string topic "Normalized topic"
-        number trustScore "Final trust score"
-        number plagiarismScore "Plagiarism score"
-        number sourceReliability "Source reliability"
-        number contradictionCount "Contradiction count"
-        number sourcesCount "Total sources"
-        boolean success "Success flag"
-        array failures "Failure reasons"
-        number correctionsMade "Correction count"
-        date timestamp "Record timestamp"
+    %% Comments
+    COMMENTS {
+        string _id PK "MongoDB ObjectId"
+        string postId FK "Post ID"
+        string userId FK "Author ID"
+        string content "Comment text"
+        datetime createdAt
     }
     
     %% Relationships
-    USER ||--o{ RESEARCH_RESULTS : "has"
-    USER ||--o{ SAVED_QUERIES : "has"
+    USERS ||--o{ RESEARCH_RESULTS : "creates"
+    USERS ||--o{ SAVED_QUERIES : "bookmarks"
+    USERS ||--o{ POSTS : "author"
+    USERS ||--o{ COMMENTS : "author"
+    POSTS ||--o{ COMMENTS : "has"
     
-    RESEARCH_RESULTS ||--o{ SAVED_QUERIES : "linked by"
+    RESEARCH_RESULTS ||--o{ SAVED_QUERIES : "linked"
 ```
 
 ---
 
-## Collection Details
+## Collections Overview
 
-### RESEARCH_RESULTS
+| Collection | Purpose | Retention |
+|------------|---------|-----------|
+| `users` | User accounts & auth | Permanent |
+| `research_results` | All research outputs | Permanent |
+| `saved_queries` | Bookmarked queries | 30 days |
+| `posts` | Community posts | Permanent |
+| `comments` | Post comments | Permanent |
 
-Primary collection storing all research outputs.
+---
+
+## USERS Collection
 
 ```typescript
-interface ResearchDocument {
+interface User {
+  _id: ObjectId;
+  id: string;                    // UUID
+  name: string;
+  email: string;                // Lowercase
+  password?: string;             // bcrypt hashed (credentials only)
+  isVerified: boolean;           // Email verified
+  provider: "email" | "google";
+  
+  // Verification
+  otp?: string;
+  otpExpiry?: Date;
+  
+  // Password reset
+  resetToken?: string;
+  resetTokenExpiry?: Date;
+  
+  createdAt: Date;
+  updatedAt: Date;
+}
+```
+
+**Indexes:**
+```javascript
+db.users.createIndex({ email: 1 }, { unique: true });
+```
+
+---
+
+## RESEARCH_RESULTS Collection
+
+```typescript
+interface ResearchResult {
   _id: ObjectId;
   userId: string;
   id: string;
   query: string;
-  depth: 'basic' | 'medium' | 'deep';
-  status: 'completed' | 'failed';
+  depth: "basic" | "medium" | "deep";
+  status: "completed" | "failed";
   
-  // Agent outputs
-  plannerOutput: {
-    subQuestions: string[];
-    searchTerms: string[];
-  };
-  researchResult: {
-    findings: Array<{
-      question: string;
-      answer: string;
-      sources: string[];
-    }>;
-  };
-  factCheckResult: {
-    claims: Array<{
-      claim: string;
-      verified: boolean;
-      reliability: number;
-    }>;
-    overallReliability: number;
-  };
-  contradictionResult: {
-    contradictions: Array<{
-      claim1: string;
-      claim2: string;
-      severity: 'minor' | 'major';
-    }>;
-    consistencyScore: number;
-  };
-  synthesisResult: {
-    title: string;
-    executiveSummary: string;
-    keyInsights: string[];
-    // ... more fields
-  };
-  reportResult: {
+  report: {
     title: string;
     executiveSummary: string;
     introduction: string;
     keyFindings: string[];
     detailedAnalysis: string;
+    implications: string;
+    limitations: string;
     conclusion: string;
     references: string[];
     markdown: string;
-    originalityScore: number;
+    sections: any[];
   };
-  debateResult?: {
-    forPosition: { arguments: string[] };
-    againstPosition: { arguments: string[] };
-    judgeAnalysis: { winner: string; reasoning: string };
-    balancedConclusion: string;
+  
+  dissertation?: {
+    title: string;
+    chapters: { title: string; content: string }[];
   };
+  
+  synopsis?: {
+    title: string;
+    objectives: string[];
+    summary: string;
+  };
+  
+  debate?: {
+    pro: { claim: string; evidence: string }[];
+    con: { claim: string; evidence: string }[];
+    judge: {
+      winner: string;
+      verdict: string;
+      reasoning: string;
+      score: { pro: number; con: number };
+      keyInsights: string[];
+    };
+  };
+  
+  sources: {
+    title: string;
+    url: string;
+    snippet?: string;
+  }[];
   
   // Metrics
-  confidenceScore: number;
   trustScore: number;
+  confidenceScore: number;
   plagiarismScore: number;
   sourceReliability: number;
   contradictionCount: number;
-  sourcesCount: number;
-  
-  // Metadata
   executionTime: number;
+  
+  graphData: { nodes: any[]; edges: any[] };
+  
   createdAt: Date;
+  updatedAt: Date;
 }
 ```
 
-### SAVED_QUERIES
+**Indexes:**
+```javascript
+db.research_results.createIndex({ userId: 1, createdAt: -1 });
+db.research_results.createIndex({ query: 1, depth: 1 });
+```
 
-Short-term storage for bookmarked queries.
+---
+
+## POSTS Collection
 
 ```typescript
-interface SavedQuery {
+interface Post {
   _id: ObjectId;
   userId: string;
-  id: string;
-  query: string;
-  title: string;
-  depth: 'basic' | 'medium' | 'deep';
+  content: string;
+  topic?: string;
+  likes: number;
+  reposts: number;
+  commentsCount: number;
   createdAt: Date;
+  updatedAt: Date;
 }
 ```
 
-### CACHED_RESEARCH
+---
 
-Short-lived cache for repeated queries.
+## COMMENTS Collection
 
 ```typescript
-interface CachedResearch {
+interface Comment {
   _id: ObjectId;
-  query: string; // Normalized (lowercase, trimmed)
-  depth: 'basic' | 'medium' | 'deep';
-  report: object;
-  dissertation: object;
-  confidenceScore: number;
-  sources: string[];
-  graphData: object;
-  executionTime: number;
+  postId: string;
+  userId: string;
+  content: string;
   createdAt: Date;
 }
 ```
 
-### FEEDBACK_MEMORY
+---
 
-File-based JSON for analytics.
+## Auto-Correction Tracking
+
+Track what was corrected:
 
 ```typescript
-interface FeedbackMemory {
-  query: string;
-  topic: string;
-  trustScore: number;
-  plagiarismScore: number;
-  sourceReliability: number;
-  contradictionCount: number;
-  sourcesCount: number;
-  success: boolean;
-  failures: string[];
-  correctionsMade: number;
+interface CorrectionLog {
+  researchId: string;
+  type: "trust" | "plagiarism" | "validation";
+  attempt: number;
+  previousScore: number;
+  newScore: number;
   timestamp: Date;
 }
 ```
-
----
-
-## Indexes
-
-```javascript
-// RESEARCH_RESULTS
-db.research_results.createIndex({ userId: 1, createdAt: -1 });
-db.research_results.createIndex({ query: 1, depth: 1 });
-
-// SAVED_QUERIES
-db.saved_queries.createIndex({ userId: 1 });
-db.saved_queries.createIndex({ userId: 1, createdAt: -1 });
-
-// CACHED_RESEARCH
-db.cached_research.createIndex({ query: 1, depth: 1 }, { unique: true });
-```
-
----
-
-## Data Retention
-
-| Collection | Retention | TTL |
-|-----------|-----------|-----|
-| RESEARCH_RESULTS | Permanent | None |
-| SAVED_QUERIES | 30 days | Auto-delete |
-| CACHED_RESEARCH | 7 days | Auto-delete |
-| FEEDBACK_MEMORY | 90 days | Prune old entries |

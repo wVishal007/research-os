@@ -6,107 +6,128 @@ flowchart TD
     subgraph External["External Services"]
         GAuth[Google OAuth]
         Tavily[Tavily API]
+        Mistral[Mistral AI]
+        SMTP[Email SMTP]
+        LibreTrans[LibreTranslate]
     end
 
     %% User Layer
     subgraph User["User Layer"]
         Browser[Web Browser]
+        Mobile[Mobile App]
     end
 
     %% Frontend
     subgraph Frontend["Frontend (Next.js)"]
-        Dashboard[Dashboard Page]
-        Components[Components]
-        State[React State]
+        Landing[Landing Page]
+        Dashboard[Dashboard<br/>6 Tabs]
+        AuthPages[Auth Pages]
     end
 
     %% API Layer
-    subgraph API["API Routes"]
-        StreamAPI[/api/research/stream]
-        HistoryAPI[/api/research/history]
-        AnalyticsAPI[/api/research/analytics]
-        PapersAPI[/api/research-papers]
-        DataInsightAPI[/api/data-insight]
+    subgraph API["API Routes (35+ endpoints)"]
+        AuthAPI[Auth APIs]
+        ResearchAPI[Research APIs]
+        CommunityAPI[Community APIs]
+        MLAPI[ML APIs]
+        UtilsAPI[Utility APIs]
+    end
+
+    %% Auth Layer
+    subgraph Auth["Authentication"]
+        NextAuth[NextAuth.js]
+        Credentials[Credentials Provider]
+        Google[Google Provider]
+        OTP[OTP System]
     end
 
     %% Core Pipeline
-    subgraph Pipeline["LangGraph Pipeline"]
-        Planner[Planner Agent]
-        Researcher[Researcher Agent]
-        FactChecker[Fact Checker Agent]
-        Contradiction[Contradiction Agent]
-        Reflection[Reflection Agent]
-        Synthesis[Synthesis Agent]
-        Report[Report Agent]
+    subgraph Pipeline["LangGraph Pipeline (13 Agents)"]
+        Planner[Planner]
+        Researcher[Researcher]
+        FactChecker[Fact Checker]
+        Contradiction[Contradiction]
+        Reflection[Reflection]
+        Synthesis[Synthesis]
+        Report[Report]
     end
 
     %% Plugins
     subgraph Plugins["Plugins Layer"]
-        Validator[Validator Plugin]
-        Plagiarism[Plagiarism Plugin]
-        TrustScore[Trust Score Plugin]
-        Rewrite[Rewrite Plugin]
-        Formatter[Formatter Plugin]
+        Validator[Validator]
+        Plagiarism[Plagiarism]
+        TrustScore[Trust Score]
+        Rewrite[Rewrite]
+        Formatter[Formatter]
     end
 
     %% Database
     subgraph Database["Database (MongoDB)"]
-        ResearchResults[research_results]
-        SavedQueries[saved_queries]
-        CachedResearch[cached_research]
-        FeedbackMemory[feedback_memory.json]
+        Users[users]
+        Research[research_results]
+        Queries[saved_queries]
+        Posts[posts]
+        Comments[comments]
     end
 
-    %% Data Flow
-    Browser -->|User Input| Dashboard
-    Dashboard -->|React State| State
-    State -->|SSE Stream| StreamAPI
+    %% Data Flow - User
+    Browser -->|Visit| Landing
+    Browser -->|Login/Register| AuthPages
+    AuthPages -->|OAuth/SignIn| NextAuth
+    NextAuth -->|Verify| GAuth
+    NextAuth -->|JWT| Dashboard
     
-    StreamAPI -->|Call| runResearchFlow
-    runResearchFlow -->|1. Plan| Planner
-    Planner -->|2. Research| Researcher
-    Researcher -->|3. Validate| FactChecker
-    Researcher -->|4. Check| Contradiction
-    FactChecker -->|5. Reflect| Reflection
-    Reflection -->|6. Synthesize| Synthesis
-    Synthesis -->|7. Report| Report
+    %% Data Flow - Research
+    Dashboard -->|Query| ResearchAPI
+    ResearchAPI -->|Stream| Pipeline
+    Pipeline -->|1| Planner
+    Planner -->|2| Researcher
+    Researcher -->|Web| Tavily
+    Researcher -->|LLM| Mistral
+    Planner -->|3| FactChecker
+    Planner -->|4| Contradiction
+    FactChecker -->|5| Reflection
+    Reflection -->|6| Synthesis
+    Synthesis -->|7| Report
     
-    Report -->|Quality Checks| Validator
-    Validator -->|Plagiarism| Plagiarism
-    Plagiarism -->|Trust Score| TrustScore
+    Report -->|Quality| Validator
+    Validator -->|Check| Plagiarism
+    Plagiarism -->|Score| TrustScore
     TrustScore -->|Rewrite if low| Rewrite
     Rewrite -->|Format| Formatter
     
-    Formatter -->|Stream Events| StreamAPI
-    StreamAPI -->|SSE| Dashboard
+    Formatter -->|SSE| ResearchAPI
+    ResearchAPI -->|Save| Research
     
-    StreamAPI -->|Save Results| ResearchResults
-    StreamAPI -->|Cache| CachedResearch
-    StreamAPI -->|Analytics| AnalyticsAPI
+    %% Data Flow - Community
+    Dashboard -->|Posts| CommunityAPI
+    CommunityAPI -->|CRUD| Posts
+    Posts -->|Link| Comments
     
-    Researcher -->|Web Search| Tavily
-    PapersAPI -->|Paper Search| Tavily
-    
-    Dashboard -->|Auth| GAuth
+    %% Data Flow - Translation
+    Dashboard -->|Translate| UtilsAPI
+    UtilsAPI -->|Call| LibreTrans
     
     %% Feedback Loop
     TrustScore -.->|Score < 60| Researcher
-    TrustScore -.->|Record| FeedbackMemory
+    TrustScore -.->|Retry| Synthesis
     
     %% Styling
-    classDef external fill:#f9f,stroke:#333,stroke-width:2px
-    classDef frontend fill:#bbf,stroke:#333,stroke-width:2px
-    classDef api fill:#bfb,stroke:#333,stroke-width:2px
-    classDef pipeline fill:#fdb,stroke:#333,stroke-width:2px
-    classDef plugins fill:#feb,stroke:#333,stroke-width:2px
-    classDef database fill:#dba,stroke:#333,stroke-width:2px
+    classDef external fill:#f9a,stroke:#333,stroke-width:2px
+    classDef frontend fill:#9cf,stroke:#333,stroke-width:2px
+    classDef api fill:#9f9,stroke:#333,stroke-width:2px
+    classDef auth fill:#f9f,stroke:#333,stroke-width:2px
+    classDef pipeline fill:#fc9,stroke:#333,stroke-width:2px
+    classDef plugins fill:#ff9,stroke:#333,stroke-width:2px
+    classDef database fill:#c9f,stroke:#333,stroke-width:2px
     
-    class GAuth,Tavily external
-    class Browser,Dashboard,Components,State frontend
-    class StreamAPI,HistoryAPI,AnalyticsAPI,PapersAPI,DataInsightAPI api
+    class GAuth,Tavily,Mistral,SMTP,LibreTrans external
+    class Landing,Dashboard,AuthPages frontend
+    class AuthAPI,ResearchAPI,CommunityAPI,MLAPI,UtilsAPI api
+    class NextAuth,Credentials,Google,OTP auth
     class Planner,Researcher,FactChecker,Contradiction,Reflection,Synthesis,Report pipeline
     class Validator,Plagiarism,TrustScore,Rewrite,Formatter plugins
-    class ResearchResults,SavedQueries,CachedResearch,FeedbackMemory database
+    class Users,Research,Queries,Posts,Comments database
 ```
 
 ---
@@ -116,35 +137,75 @@ flowchart TD
 | Layer | Description | Color |
 |-------|-------------|-------|
 | External | Third-party services | Pink |
-| Frontend | Next.js React components | Blue |
-| API | API routes (/api/*) | Green |
+| Frontend | Next.js pages | Blue |
+| API | API routes | Green |
+| Auth | Authentication | Purple |
 | Pipeline | LangGraph agents | Orange |
-| Plugins | Quality assurance | Light Orange |
-| Database | MongoDB collections | Purple |
+| Plugins | Quality assurance | Yellow |
+| Database | MongoDB collections | Light Purple |
 
 ---
 
 ## Data Flow Summary
 
-1. **User Input** → Dashboard receives query
-2. **API Call** → POST `/api/research/stream`
-3. **Pipeline** → 7 agents execute in sequence
-4. **Plugins** → 5 quality checks run
-5. **Response** → SSE streams progress to UI
-6. **Persistence** → Results saved to MongoDB
-7. **Translation** → Can translate report via `/api/translate`
+1. **User visits** → Landing page or Auth
+2. **Authentication** → NextAuth + Credentials/Google + OTP
+3. **Dashboard access** → Protected route through middleware
+4. **Research query** → POST /api/research/stream
+5. **Pipeline execution** → 13 agents in sequence
+6. **Plugins run** → 5 quality checks
+7. **SSE streaming** → Real-time progress to UI
+8. **Save results** → MongoDB persistence
 
 ---
 
-## Additional Features
+## All API Endpoints
 
-### Authentication (NextAuth.js)
-- Credentials provider (email/password) + Google OAuth
-- JWT session strategy with 30-day expiry
-- bcrypt password hashing + OTP email verification
-- Protected routes via middleware
+### Auth (7)
+- `POST /api/auth/signup`
+- `POST /api/auth/verify`
+- `POST /api/auth/resend-otp`
+- `POST /api/auth/forgot-password`
+- `POST /api/auth/reset-password`
+- `POST /api/auth/logout`
+- `GET /api/auth/[...nextauth]`
 
-### Translation
-- LibreTranslate (self-hosted Docker) → Google Translate fallback
-- Supported: English, Hindi, Spanish, French
-- Endpoint: `POST /api/translate`
+### Research (8)
+- `GET/POST /api/research`
+- `POST /api/research/stream` (SSE)
+- `GET /api/research/history`
+- `GET /api/research/analytics`
+- `POST /api/research/queries`
+- `DELETE /api/research/queries/[id]`
+- `POST /api/research/debate`
+- `GET /api/research-papers`
+
+### Community (7)
+- `GET/POST /api/posts`
+- `GET /api/posts/[id]`
+- `GET/POST /api/posts/[id]/comments`
+- `POST /api/posts/[id]/like`
+- `POST /api/posts/[id]/repost`
+
+### Generators (4)
+- `POST /api/dissertation`
+- `POST /api/report`
+- `POST /api/data-insight`
+- `POST /api/translate`
+
+### ML (2)
+- `POST /api/ml/analyze`
+- `GET /api/ml/history`
+
+---
+
+## Dashboard Tabs
+
+| Tab | Description |
+|-----|-------------|
+| Research | Query input, live progress, results |
+| Dataset ML | CSV analysis with visualizations |
+| Community | Posts feed, create posts |
+| Papers | Academic paper search |
+| Insights | Data insight engine |
+| History | Past research, saved queries |
