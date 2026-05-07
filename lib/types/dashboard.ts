@@ -84,6 +84,12 @@ export interface ProgressReport {
   estimatedCompletion: string;
 }
 
+export interface SourceItem {
+  title: string;
+  url: string;
+  snippet?: string;
+}
+
 export interface ResearchResult {
   report: ReportData | null;
   dissertation: DissertationData | null;
@@ -98,7 +104,7 @@ export interface ResearchResult {
   originalityScore?: number;
   citationMap?: Record<string, string>;
   sourceCredibility?: number;
-  sources: string[];
+  sources: (string | SourceItem)[];
   graphData: {
     nodes: GraphNode[];
     edges: GraphEdge[];

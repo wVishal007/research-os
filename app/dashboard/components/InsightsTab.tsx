@@ -12,6 +12,7 @@ import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { useInsightsStore, ChartConfig } from "@/lib/stores/insightsStore";
 import { CSVData, AIInsight, ProblemAnalysis, GeneratedCode, ExplanationStep } from "@/types/insights";
+import { InsightsSummary } from "./InsightsSummary";
 import { motion, AnimatePresence } from "framer-motion";
 
 // Recharts imports
@@ -29,7 +30,7 @@ export function InsightsTab() {
     csvData, parsedData, mlResults, problemAnalysis, generatedCode, aiInsights, charts,
     history, isLoading, error, activeTab,
     setCSVData, setParsedData, setMLResults, setProblemAnalysis, setGeneratedCode,
-    setAIInsights, setCharts, setHistory, addToHistory,
+    setAIInsights, setCharts, setCorrelations, setDataSummary, setHistory, addToHistory,
     setActiveTab, setIsLoading, setError, clearResults, resetInsights,
   } = useInsightsStore();
 
@@ -131,6 +132,8 @@ export function InsightsTab() {
 
       setAIInsights(data.data.aiInsights || []);
       setCharts(data.data.charts || []);
+      setCorrelations(data.data.correlations || []);
+      setDataSummary(data.data.dataSummary || null);
 
       addToHistory({
         _id: data.data.id, id: data.data.id, fileName: selectedFile.name,
@@ -331,6 +334,7 @@ export function InsightsTab() {
         <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }}>
           <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as any)} className="space-y-4">
             <TabsList className="bg-white/5 flex overflow-x-auto p-1 rounded-lg">
+              <TabsTrigger value="summary" className="text-xs sm:text-sm">Summary Dashboard</TabsTrigger>
               <TabsTrigger value="overview" className="text-xs sm:text-sm">Overview</TabsTrigger>
               <TabsTrigger value="visualizations" className="text-xs sm:text-sm">Charts</TabsTrigger>
               <TabsTrigger value="models" className="text-xs sm:text-sm">ML Models</TabsTrigger>
@@ -338,6 +342,11 @@ export function InsightsTab() {
               <TabsTrigger value="insights" className="text-xs sm:text-sm">AI Insights</TabsTrigger>
               <TabsTrigger value="patterns" className="text-xs sm:text-sm">Patterns</TabsTrigger>
             </TabsList>
+
+            {/* Summary Dashboard Tab */}
+            <TabsContent value="summary">
+              <InsightsSummary />
+            </TabsContent>
 
             {/* Overview Tab */}
             <TabsContent value="overview" className="space-y-4">

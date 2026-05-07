@@ -3,7 +3,7 @@
  * Generates chart configurations based on data analysis
  */
 
-import { CSVData } from "@/types/insights";
+import { CSVData, CorrelationResult } from "@/types/insights";
 import { DatasetAnalysis, ColumnInfo } from "@/lib/ml/analyzer";
 import { ChartConfig, ChartType } from "@/types/insights";
 
@@ -85,6 +85,43 @@ export function generateCharts(
   }
 
   return charts;
+}
+
+/**
+ * Generate a scatter-plot-based correlation matrix chart config
+ */
+export function generateCorrelationHeatmap(
+  correlations: CorrelationResult[],
+  numericColumns: string[]
+): ChartConfig | null {
+  if (correlations.length === 0 || numericColumns.length < 2) return null;
+
+  const colIndices: Record<string, number> = {};
+  numericColumns.forEach((col, i) => { colIndices[col] = i; });
+
+  const data = correlations.map(c => ({
+    x: colIndices[c.columnA] ?? 0,
+    y: colIndices[c.columnB] ?? 0,
+    colA: c.columnA,
+    colB: c.columnB,
+    score: c.score,
+    absScore: Math.abs(c.score),
+  }));
+
+  return {
+    id: `chart-${Date.now()}-corr-heatmap`,
+    type: "scatter",
+    title: "Correlation Matrix",
+    description: "Scatter-based correlation heatmap of numeric columns",
+    data,
+    config: {
+      xAxisKey: "x",
+      yAxisKey: "y",
+      zAxisKey: "absScore",
+      numericColumns,
+      isHeatmap: true,
+    },
+  };
 }
 
 /**

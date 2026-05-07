@@ -169,7 +169,7 @@ export default function Dashboard() {
                 <Button variant="ghost" size="sm" onClick={() => setSidebarOpen(false)}>✕</Button>
               </div>
               {SIDEBAR_TABS.map(tab => (
-                <button key={tab.id} onClick={() => { setActiveSideTab(tab.id); setSidebarOpen(false); }}
+                <button key={tab.id} onClick={() => setActiveSideTab(tab.id)}
                   className={`w-full flex items-center gap-2 px-3 py-2 rounded-lg transition-colors text-left ${activeSideTab === tab.id ? "bg-violet-500/20 text-violet-600 dark:text-violet-400" : "hover:bg-accent text-muted-foreground"}`}>
                   <tab.icon className="w-4 h-4 shrink-0" /><span className="text-sm">{tab.label}</span>
                 </button>

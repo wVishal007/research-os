@@ -52,7 +52,7 @@ export interface ResearchOutput {
 
   dissertation?: any;
   synopsis?: any;
-  progressReports?: any[];
+  progressReports?: any;
 
   debate: {
     pro: { claim: string; evidence: string }[];
@@ -233,6 +233,9 @@ export function createDefaultResearchOutput(): ResearchOutput {
       markdown: "",
       sections: [],
     },
+    dissertation: null,
+    synopsis: null,
+    progressReports: null,
     debate: {
       pro: [],
       con: [],

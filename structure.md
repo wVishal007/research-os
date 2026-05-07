@@ -236,6 +236,11 @@ ros/
 ├── middleware.ts                   # Route protection (NextAuth)
 ├── types/
 │   └── next-auth.d.ts             # Session extensions
+├── report/                         # BCA project submission reports
+│   ├── Synopsis_Report.pdf/.docx  # Synopsis (17 pages)
+│   ├── Project_Report.pdf/.docx   # Project report (45 pages)
+│   ├── Figure_*.png               # Diagrams & screenshots
+│   └── generate_*.py              # Report generation scripts
 └── .env.example                    # Environment template
 ```
 
@@ -669,9 +674,4 @@ All changed from `w-[*px]` to `w-full sm:w-[*px]` for proper mobile rendering.
 - API Flow: [diagrams/api-flow.md](./diagrams/api-flow.md)
 - Auth Flow: [diagrams/authentication-flow.md](./diagrams/authentication-flow.md)
 - Pipeline: [diagrams/research-pipeline.md](./diagrams/research-pipeline.md)
-
-- Quick Ref: [REFERENCE.md](./REFERENCE.md)
-- Debugging: [DEBUG_GUIDE.md](./DEBUG_GUIDE.md)
-- API Flow: [diagrams/api-flow.md](./diagrams/api-flow.md)
-- Auth Flow: [diagrams/authentication-flow.md](./diagrams/authentication-flow.md)
-- Pipeline: [diagrams/research-pipeline.md](./diagrams/research-pipeline.md)
+- BCA Reports: [report/](./report/) — Project submission documents

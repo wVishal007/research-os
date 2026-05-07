@@ -13,9 +13,11 @@ function getModel() {
 }
 
 const dissertationPrompt = ChatPromptTemplate.fromTemplate(
-  "Write a detailed academic dissertation about: {query}. " +
+  "Write a comprehensive academic dissertation about: {query}. " +
   "Use this research data: {synthesisData}. " +
-  "Return ONLY JSON format with title, chapters array with title and content, and references array."
+  "The dissertation MUST have at least 6 chapters, each with substantial content (500-1000 words per chapter). " +
+  "Include chapters such as: Introduction, Literature Review, Methodology, Analysis, Discussion, Conclusion. " +
+  "Return ONLY valid JSON format with title (string), chapters (array of {title: string, content: string}), and references (array of strings)."
 );
 
 export interface DissertationChapter {
@@ -99,11 +101,23 @@ function parseDissertation(text: string, fallbackTitle: string): Dissertation {
   }
 
   if (chapters.length === 0) {
-    chapters.push({
-      number: 1,
-      title: "Introduction",
-      content: text.slice(0, 3000),
+    const words = text.split(/\s+/);
+    const wordsPerChapter = Math.max(500, Math.floor(words.length / 6));
+    const sectionTitles = [
+      "Introduction", "Literature Review", "Methodology",
+      "Analysis and Findings", "Discussion", "Conclusion and Recommendations",
+    ];
+    sectionTitles.forEach((title, idx) => {
+      const start = idx * wordsPerChapter;
+      const end = Math.min(start + wordsPerChapter, words.length);
+      const content = words.slice(start, end).join(" ");
+      if (content.trim().length > 50) {
+        chapters.push({ number: idx + 1, title, content: content.trim() });
+      }
     });
+    if (chapters.length === 0) {
+      chapters.push({ number: 1, title: "Introduction", content: text.slice(0, 3000) });
+    }
   }
 
   const referencesMatch = text.match(/(?:REFERENCES|References)(?:\s+\([^)]+\))?\s*\n([\s\S]*?)$/i);

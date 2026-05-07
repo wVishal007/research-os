@@ -10,7 +10,7 @@ import { generateAIInsights } from "./ai";
 import { AIInsight } from "@/types/insights";
 import { generateCharts } from "./charts";
 import { ChartConfig } from "@/types/insights";
-import { CSVData, ParsedData, InsightsResult } from "@/types/insights";
+import { CSVData, ParsedData, InsightsResult, CorrelationResult, DataSummary } from "@/types/insights";
 
 /**
  * Process CSV data through the full insights pipeline
@@ -36,6 +36,10 @@ export async function processInsights(
 
   onProgress?.("Creating visualizations...", 70);
   const charts = generateCharts(csvData, analysis);
+
+  onProgress?.("Computing correlations...", 75);
+  const correlations = computeCorrelations(csvData, analysis);
+  const dataSummary = computeDataSummary(analysis);
 
   // Stage 2: ML analysis (if numeric columns exist)
   let problemAnalysis: ProblemAnalysis | undefined;
@@ -86,6 +90,8 @@ export async function processInsights(
     patterns,
     aiInsights,
     charts,
+    correlations,
+    dataSummary,
     problemAnalysis,
     generatedCode,
   };
@@ -113,6 +119,73 @@ function detectTargetColumn(analysis: DatasetAnalysis): string | null {
   }
 
   return analysis.targetColumn;
+}
+
+/**
+ * Compute Pearson correlation between two numeric arrays
+ */
+function pearsonCorrelation(x: number[], y: number[]): number {
+  const n = Math.min(x.length, y.length);
+  if (n < 3) return 0;
+  const xMean = x.slice(0, n).reduce((a, b) => a + b, 0) / n;
+  const yMean = y.slice(0, n).reduce((a, b) => a + b, 0) / n;
+  let num = 0, denX = 0, denY = 0;
+  for (let i = 0; i < n; i++) {
+    const dx = x[i] - xMean;
+    const dy = y[i] - yMean;
+    num += dx * dy;
+    denX += dx * dx;
+    denY += dy * dy;
+  }
+  if (denX === 0 || denY === 0) return 0;
+  return Math.round((num / Math.sqrt(denX * denY)) * 100) / 100;
+}
+
+/**
+ * Compute correlations between all numeric column pairs
+ */
+function computeCorrelations(csvData: CSVData, analysis: DatasetAnalysis): CorrelationResult[] {
+  const results: CorrelationResult[] = [];
+  const numericCols = analysis.numericColumns;
+  if (numericCols.length < 2) return [];
+
+  const numericData: Record<string, number[]> = {};
+  numericCols.forEach(col => {
+    const idx = csvData.headers.indexOf(col);
+    numericData[col] = csvData.rows
+      .map(row => parseFloat(row[idx]))
+      .filter(v => !isNaN(v));
+  });
+
+  for (let i = 0; i < numericCols.length; i++) {
+    for (let j = i + 1; j < numericCols.length; j++) {
+      const score = pearsonCorrelation(numericData[numericCols[i]], numericData[numericCols[j]]);
+      if (!isNaN(score)) {
+        results.push({
+          columnA: numericCols[i],
+          columnB: numericCols[j],
+          score,
+        });
+      }
+    }
+  }
+
+  return results.sort((a, b) => Math.abs(b.score) - Math.abs(a.score));
+}
+
+/**
+ * Compute data summary from analysis
+ */
+function computeDataSummary(analysis: DatasetAnalysis): DataSummary {
+  return {
+    rowCount: analysis.rowCount,
+    columnCount: analysis.columnCount,
+    numericCount: analysis.numericColumns.length,
+    categoricalCount: analysis.categoricalColumns.length,
+    missingValueCount: analysis.missingValuesSummary.totalMissing,
+    duplicateCount: 0,
+    qualityScore: Math.max(0, 100 - analysis.missingValuesSummary.totalMissing),
+  };
 }
 
 /**

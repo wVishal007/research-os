@@ -150,24 +150,32 @@ export interface InsightsHistoryEntry {
 // Full Insights Result
 // =====================
 
+export interface CorrelationResult {
+  columnA: string;
+  columnB: string;
+  score: number;
+}
+
+export interface DataSummary {
+  rowCount: number;
+  columnCount: number;
+  numericCount: number;
+  categoricalCount: number;
+  missingValueCount: number;
+  duplicateCount: number;
+  qualityScore: number;
+}
+
 export interface InsightsResult {
   csvData: CSVData;
   parsedData: ParsedData;
   patterns: DataPattern[];
   aiInsights: AIInsight[];
   charts: ChartConfig[];
+  correlations: CorrelationResult[];
+  dataSummary: DataSummary;
   problemAnalysis?: ProblemAnalysis;
   generatedCode?: GeneratedCode;
-}
-
-export interface InsightsHistoryEntry {
-  _id: string;
-  id: string;
-  fileName: string;
-  problemType: string;
-  createdAt: string;
-  rowCount: number;
-  columnCount: number;
 }
 
 // =====================

@@ -20,7 +20,7 @@ import {
 interface AnalyticsChartsProps {
   result: {
     confidenceScore: number;
-    sources: string[];
+    sources: (string | { title: string; url: string; snippet?: string })[];
     graphData: {
       nodes: Array<{
         id: string;

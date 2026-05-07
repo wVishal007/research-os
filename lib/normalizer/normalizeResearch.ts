@@ -336,6 +336,46 @@ function normalizeDebate(debateResult: RawResearchData["debateResult"]): Researc
 /**
  * Normalizes dissertation result
  */
+/**
+ * Cleans malformed synopsis titles that have JSON artifacts like `": "title""`
+ */
+function cleanTitle(title: string): string {
+  let cleaned = title.trim();
+  cleaned = cleaned.replace(/^"\s*:\s*"/, "");
+  cleaned = cleaned.replace(/^"?\s*:\s*/, "");
+  cleaned = cleaned.replace(/",?\s*$/, "").replace(/"\s*$/, "").replace(/,\s*$/, "");
+  return cleaned.trim();
+}
+
+/**
+ * Normalizes synopsis result
+ */
+function normalizeSynopsis(synopsis: unknown): any {
+  if (!synopsis) return null;
+
+  const obj = synopsis as Record<string, unknown>;
+
+  let title = ensureString(obj.title, "");
+  if (title) title = cleanTitle(title);
+
+  let introduction = ensureString(obj.introduction, "");
+  if (introduction) introduction = cleanTitle(introduction);
+
+  return {
+    title: title || "",
+    introduction: introduction || "",
+    objectives: Array.isArray(obj.objectives) ? cleanArray(obj.objectives).map((o: any) => ensureString(o)).filter(Boolean) : [],
+    methodology: ensureString(obj.methodology, ""),
+    chapterPlan: Array.isArray(obj.chapterPlan) ? obj.chapterPlan.map((ch: any) => ({
+      chapter: ch?.chapter || "",
+      title: ch?.title || "",
+      description: ch?.description || "",
+    })).filter((ch: any) => ch.title || ch.chapter) : [],
+    expectedOutcomes: Array.isArray(obj.expectedOutcomes) ? cleanArray(obj.expectedOutcomes).map((o: any) => ensureString(o)).filter(Boolean) : [],
+    references: Array.isArray(obj.references) ? cleanArray(obj.references).map((r: any) => ensureString(r)).filter((r: unknown): r is string => typeof r === "string") : [],
+  };
+}
+
 function normalizeDissertation(dissertation: unknown): any {
   if (!dissertation) return null;
   
@@ -346,11 +386,11 @@ function normalizeDissertation(dissertation: unknown): any {
     chapters = safeParse(chapters);
   }
   if (Array.isArray(chapters)) {
-    chapters = chapters.map((ch: any) => {
+    chapters = chapters.map((ch: any, idx: number) => {
       const normalized = {
         title: ensureString(ch.title || ch.name || ch.heading, ""),
         content: ensureString(ch.content || ch.text || ch.body, ""),
-        order: typeof ch.order === "number" ? ch.order : 0,
+        number: typeof ch.number === "number" ? ch.number : (typeof ch.order === "number" ? ch.order : idx + 1),
       };
       return normalized;
     }).filter((ch: any) => ch.title || ch.content);
@@ -370,14 +410,41 @@ function normalizeDissertation(dissertation: unknown): any {
 /**
  * Normalizes progress reports
  */
-function normalizeProgressReports(progressReports: RawResearchData["progressReports"]): any[] {
-  if (!progressReports) return [];
-  if (Array.isArray(progressReports)) return progressReports;
-  if (progressReports && typeof progressReports === "object") {
+function normalizeProgressReports(progressReports: RawResearchData["progressReports"]): any {
+  if (!progressReports) return null;
+
+  const normalizeReportItem = (item: any, idx: number) => ({
+    reportNumber: item.reportNumber ?? (idx + 1),
+    title: item.title || item.phase || "",
+    period: item.period || item.date || "",
+    status: item.status || "IN PROGRESS",
+    sections: item.sections
+      ? item.sections.map((s: any) => ({ heading: ensureString(s.heading, ""), content: ensureString(s.content, "") }))
+      : item.progress
+        ? [{ heading: "Progress", content: ensureString(item.progress) }]
+        : [],
+    completedTasks: Array.isArray(item.completedTasks) ? item.completedTasks.map((t: any) => ensureString(t)).filter(Boolean) : [],
+    pendingTasks: Array.isArray(item.pendingTasks)
+      ? item.pendingTasks.map((t: any) => ensureString(t)).filter(Boolean)
+      : item.challenges
+        ? [ensureString(item.challenges)]
+        : [],
+    overallProgress: item.overallProgress ?? 0,
+  });
+
+  if (typeof progressReports === "object") {
     const obj = progressReports as Record<string, unknown>;
-    if (Array.isArray(obj.reports)) return obj.reports;
+    if (Array.isArray(obj.reports) || obj.totalProgress !== undefined) {
+      return {
+        reports: Array.isArray(obj.reports) ? obj.reports.map(normalizeReportItem) : [],
+        totalProgress: typeof obj.totalProgress === "number" ? obj.totalProgress : 0,
+        currentPhase: typeof obj.currentPhase === "string" ? obj.currentPhase : "",
+        estimatedCompletion: typeof obj.estimatedCompletion === "string" ? obj.estimatedCompletion : "",
+      };
+    }
   }
-  return [];
+  const arr = Array.isArray(progressReports) ? progressReports : [];
+  return { reports: arr.map(normalizeReportItem), totalProgress: 0, currentPhase: "", estimatedCompletion: "" };
 }
 
 /**
@@ -411,7 +478,7 @@ export function normalizeResearch(raw: RawResearchData | null | undefined): Rese
   const debate = normalizeDebate(raw.debateResult);
   const sources = normalizeSources(raw.researchResult?.webResults);
   const dissertation = normalizeDissertation(raw.dissertationResult);
-  const synopsis = raw.synopsisResult;
+  const synopsis = normalizeSynopsis(raw.synopsisResult);
   const progressReports = normalizeProgressReports(raw.progressReports);
   
   const trustScore = raw.factCheckResult?.overallReliability || 0;
@@ -464,6 +531,9 @@ export function createDefaultOutput(): ResearchOutput {
       markdown: "",
       sections: [],
     },
+    dissertation: null,
+    synopsis: null,
+    progressReports: null,
     debate: {
       pro: [],
       con: [],

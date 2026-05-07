@@ -159,7 +159,11 @@ ros/
 │   └── TranslationButton.tsx   # Translation UI
 │
 ├── middleware.ts                 # Route protection
-└── types/next-auth.d.ts          # Session extensions
+├── types/next-auth.d.ts          # Session extensions
+└── report/                       # Project reports for submission
+    ├── Synopsiseport.pdf/.docx   # BCA synopsis report
+    ├── Project_Report.pdf/.docx  # BCA project report
+    └── Figure_*.png              # Diagrams & screenshots
 ```
 
 ---
@@ -274,6 +278,7 @@ http://localhost:3000
 | Pipeline | [diagrams/research-pipeline.md](./diagrams/research-pipeline.md) |
 | Database | [diagrams/database-schema.md](./diagrams/database-schema.md) |
 | All docs | [REFERENCE.md](./REFERENCE.md) |
+| BCA Reports | [report/](./report/) — Synopsis & Project Report for submission |
 
 ---
 

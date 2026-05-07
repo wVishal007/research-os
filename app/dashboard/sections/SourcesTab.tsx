@@ -1,7 +1,6 @@
 "use client";
 
-import { Database, BookOpen } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Database, BookOpen, ExternalLink } from "lucide-react";
 import {
   Card,
   CardContent,
@@ -20,6 +19,24 @@ interface SourcesTabProps {
 export function SourcesTab({ result }: SourcesTabProps) {
   const sources = result.sources || [];
 
+  const getSourceTitle = (source: any): string => {
+    if (typeof source === "string") return source;
+    return source?.title || source?.name || "";
+  };
+
+  const getSourceUrl = (source: any): string | null => {
+    if (typeof source === "string") {
+      const match = source.match(/(https?:\/\/[^\s]+)/);
+      return match?.[1] || null;
+    }
+    return source?.url || null;
+  };
+
+  const getSourceSnippet = (source: any): string | null => {
+    if (typeof source === "string") return null;
+    return source?.snippet || source?.description || null;
+  };
+
   return (
     <Card className="glass-card border-white/5">
       <CardHeader>
@@ -33,8 +50,9 @@ export function SourcesTab({ result }: SourcesTabProps) {
         {sources.length > 0 ? (
           <div className="space-y-3">
             {sources.map((source, i) => {
-              const urlMatch = String(source).match(/(https?:\/\/[^\s]+)/);
-              const url = urlMatch?.[1];
+              const title = getSourceTitle(source);
+              const url = getSourceUrl(source);
+              const snippet = getSourceSnippet(source);
 
               return (
                 <div
@@ -44,20 +62,37 @@ export function SourcesTab({ result }: SourcesTabProps) {
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-2">
-                        <span className="text-xs text-muted-foreground">[{i + 1}]</span>
-                        <span className="text-sm text-blue-400 font-medium">
-                          {safeRender(source)}
-                        </span>
+                        <span className="text-xs text-muted-foreground shrink-0">[{i + 1}]</span>
+                        {url ? (
+                          <a
+                            href={url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-sm text-blue-400 font-medium hover:text-blue-300 hover:underline transition-colors truncate inline-flex items-center gap-1"
+                          >
+                            {title || url}
+                            <ExternalLink className="w-3 h-3 shrink-0 opacity-60" />
+                          </a>
+                        ) : (
+                          <span className="text-sm text-blue-400 font-medium truncate">
+                            {title}
+                          </span>
+                        )}
                       </div>
                       {url && (
                         <a
                           href={url}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="text-xs text-muted-foreground hover:text-blue-400 transition-colors block mt-1 truncate"
+                          className="text-xs text-muted-foreground hover:text-blue-400 transition-colors block mt-0.5 truncate"
                         >
                           {url}
                         </a>
+                      )}
+                      {snippet && (
+                        <p className="text-xs text-muted-foreground/70 mt-1 line-clamp-2">
+                          {snippet}
+                        </p>
                       )}
                     </div>
                     <Badge variant="outline" className="text-xs shrink-0">

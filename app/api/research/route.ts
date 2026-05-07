@@ -249,7 +249,7 @@ export async function POST(
             markdown: researchResult.state.reportResult.markdown,
           }
         : null,
-      dissertation: null,
+      dissertation: researchResult.state.dissertationResult || null,
       synopsis: synopsis || null,
       progressReports: progressReports || null,
       debate: debateData,

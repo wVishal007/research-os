@@ -5,6 +5,7 @@
 import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
 import { ColumnInfo, DatasetAnalysis } from "@/lib/ml/analyzer";
+import { CorrelationResult, DataSummary } from "@/types/insights";
 
 // CSV data state
 export interface CSVData {
@@ -116,13 +117,17 @@ interface InsightsState {
   aiInsights: AIInsight[];
   charts: ChartConfig[];
 
+  // Correlations & Summary
+  correlations: CorrelationResult[];
+  dataSummary: DataSummary | null;
+
   // History
   history: InsightsHistoryEntry[];
 
   // UI state
   isLoading: boolean;
   error: string | null;
-  activeTab: "upload" | "overview" | "visualizations" | "insights" | "patterns";
+  activeTab: "summary" | "upload" | "overview" | "visualizations" | "insights" | "patterns";
 
   // Actions
   setCSVData: (data: CSVData | null) => void;
@@ -140,6 +145,8 @@ interface InsightsState {
   setIsLoading: (isLoading: boolean) => void;
   setError: (error: string | null) => void;
   setActiveTab: (tab: InsightsState["activeTab"]) => void;
+  setCorrelations: (correlations: CorrelationResult[]) => void;
+  setDataSummary: (summary: DataSummary | null) => void;
   resetInsights: () => void;
   clearResults: () => void;
 }
@@ -159,11 +166,13 @@ export const useInsightsStore = create<InsightsState>()(
       generatedCode: null,
       aiInsights: [],
       charts: [],
+      correlations: [],
+      dataSummary: null,
       history: [],
 
       isLoading: false,
       error: null,
-      activeTab: "upload",
+      activeTab: "summary",
 
       setCSVData: (csvData) => set({ csvData }),
       setParsedData: (parsedData) => set({ parsedData }),
@@ -186,6 +195,8 @@ export const useInsightsStore = create<InsightsState>()(
       setIsLoading: (isLoading) => set({ isLoading }),
       setError: (error) => set({ error }),
       setActiveTab: (activeTab) => set({ activeTab }),
+      setCorrelations: (correlations) => set({ correlations }),
+      setDataSummary: (dataSummary) => set({ dataSummary }),
 
       resetInsights: () =>
         set({
@@ -196,9 +207,11 @@ export const useInsightsStore = create<InsightsState>()(
           generatedCode: null,
           aiInsights: [],
           charts: [],
+          correlations: [],
+          dataSummary: null,
           isLoading: false,
           error: null,
-          activeTab: "upload",
+          activeTab: "summary",
         }),
 
       clearResults: () =>
@@ -208,6 +221,8 @@ export const useInsightsStore = create<InsightsState>()(
           generatedCode: null,
           aiInsights: [],
           charts: [],
+          correlations: [],
+          dataSummary: null,
           error: null,
         }),
     }),
