@@ -33,29 +33,29 @@ interface AgentGraphProps {
 
 const nodeColors = {
   pending: {
-    bg: "bg-slate-500/20",
-    border: "border-slate-500/50",
-    text: "text-slate-400",
+    bg: "dark:bg-slate-500/20 bg-slate-200/50",
+    border: "dark:border-slate-500/50 border-slate-300",
+    text: "dark:text-slate-400 text-slate-600",
   },
   active: {
-    bg: "bg-violet-500/20",
-    border: "border-violet-500",
-    text: "text-violet-400",
+    bg: "dark:bg-violet-500/20 bg-violet-200/50",
+    border: "dark:border-violet-500 border-violet-400",
+    text: "dark:text-violet-400 text-violet-600",
   },
   complete: {
-    bg: "bg-green-500/20",
-    border: "border-green-500",
-    text: "text-green-400",
+    bg: "dark:bg-green-500/20 bg-green-200/50",
+    border: "dark:border-green-500 border-green-400",
+    text: "dark:text-green-400 text-green-600",
   },
   skipped: {
-    bg: "bg-yellow-500/20",
-    border: "border-yellow-500/50",
-    text: "text-yellow-400",
+    bg: "dark:bg-yellow-500/20 bg-yellow-200/50",
+    border: "dark:border-yellow-500/50 border-yellow-400",
+    text: "dark:text-yellow-400 text-yellow-600",
   },
   error: {
-    bg: "bg-red-500/20",
-    border: "border-red-500",
-    text: "text-red-400",
+    bg: "dark:bg-red-500/20 bg-red-200/50",
+    border: "dark:border-red-500 border-red-400",
+    text: "dark:text-red-400 text-red-600",
   },
 };
 
@@ -169,9 +169,9 @@ export default function AgentGraph({ nodes, edges }: AgentGraphProps) {
         nodeTypes={nodeTypes}
         fitView
         attributionPosition="bottom-left"
-        className="bg-slate-950/50"
+         className="dark:bg-slate-950/50 bg-slate-100/50"
       >
-        <Background color="#334155" gap={20} />
+        <Background color="var(--border)" gap={20} />
         <Controls className="!bg-slate-900 !border-slate-700 !shadow-xl [&>button]:!bg-slate-800 [&>button]:!border-slate-700 [&>button:hover]:!bg-slate-700" />
       </ReactFlow>
     </div>

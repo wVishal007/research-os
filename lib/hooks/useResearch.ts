@@ -1,43 +1,13 @@
 /**
- * useResearch - Research state management hook
- * 
- * This hook manages all research state in one place.
- * Keeps things simple and straightforward.
+ * useResearch - Research hook that uses Zustand store
+ * Now uses researchStore as single source of truth
  */
-
-import { useState, useCallback } from "react";
+import { useCallback, useRef } from "react";
 import { useSession } from "next-auth/react";
 import { runResearch } from "@/lib/services/researchService";
 import { toast } from "@/components/Toast";
-
-// Simple type for research response
-interface ResearchResponse {
-  success: boolean;
-  output?: any;
-  error?: string;
-  executionTime?: number;
-  state?: any;
-  graphData?: any;
-}
-
-// Simple type for stream event from API
-interface StreamEvent {
-  type: string;
-  data: any;
-}
-
-// Graph node and edge types
-interface GraphNode {
-  id: string;
-  label: string;
-  status: string;
-  duration?: number;
-}
-
-interface GraphEdge {
-  source: string;
-  target: string;
-}
+import { useResearchStore } from "@/lib/stores/researchStore";
+import { ResearchResponse } from "@/types/api";
 
 // Map status codes to human messages
 const STATUS_MESSAGES: Record<string, string> = {
@@ -61,126 +31,91 @@ const STATUS_MESSAGES: Record<string, string> = {
 
 /**
  * Main research hook
- * Returns all state and actions for running research
+ * Now delegates state management to Zustand store
  */
 export function useResearch() {
   const { data: session } = useSession();
-  
-  // =====================
-  // STATE
-  // =====================
-  
-  // User input
-  const [query, setQuery] = useState("");
-  const [depth, setDepth] = useState<"basic" | "medium" | "deep">("medium");
-  const [validationError, setValidationError] = useState<string | null>(null);
-  
-  // Loading states
-  const [isLoading, setIsLoading] = useState(false);
-  const [currentStatus, setCurrentStatus] = useState("idle");
-  const [progress, setProgress] = useState(0);
-  const [stageMessage, setStageMessage] = useState("");
-  const [stageDetail, setStageDetail] = useState("");
-  
-  // Results
-  const [result, setResult] = useState<ResearchResponse | null>(null);
-  const [displayedResult, setDisplayedResult] = useState<ResearchResponse | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  
-  // Graph data for visualization
-  const [liveGraphData, setLiveGraphData] = useState<{ nodes: GraphNode[]; edges: GraphEdge[] }>({
-    nodes: [],
-    edges: [],
-  });
-  
-  // Sources count
-  const [sourcesCount, setSourcesCount] = useState(0);
-  
-  // Callback when research completes
-  const [onResearchComplete, setOnResearchComplete] = useState<() => void>(() => {});
 
-  // =====================
-  // ACTIONS
-  // =====================
+  // Use Zustand store as single source of truth
+  const {
+    query, depth, validationError,
+    isLoading, currentStatus, progress, stageMessage, stageDetail,
+    result, displayedResult, error,
+    liveGraphData, sourcesCount,
+    abortController,
+    setQuery, setDepth, setValidationError,
+    setIsLoading, setAbortController, abortResearch,
+    setCurrentStatus, setProgress, setStageMessage, setStageDetail,
+    setResult, setDisplayedResult, setError,
+    setLiveGraphData, setSourcesCount,
+    resetResearch, clearResults,
+  } = useResearchStore();
 
-  /**
-   * Set callback to run when research completes
-   */
-  const handleSetOnResearchComplete = useCallback((callback: () => void) => {
-    setOnResearchComplete(() => callback);
-  }, []);
+  // Track if research is already running to prevent race conditions
+  const isRunningRef = useRef(false);
 
   /**
    * Handle events coming from the streaming API
-   * This updates UI in real-time as research progresses
    */
-  const handleStreamEvent = useCallback((event: StreamEvent) => {
+  const handleStreamEvent = useCallback((event: { type: string; data: unknown }) => {
     switch (event.type) {
-      // Update stage message (e.g., "Searching...", "Writing report...")
       case "stage": {
-        const stageData = event.data;
-        setCurrentStatus(stageData.status || "idle");
+        const stageData = event.data as { status?: string; message?: string; detail?: string };
+        setCurrentStatus((stageData.status as any) || "idle");
         setStageMessage(stageData.message || "");
         setStageDetail(stageData.detail || "");
         break;
       }
-      
-      // Update progress bar
       case "progress": {
-        const progressData = event.data;
+        const progressData = event.data as { progress?: number };
         setProgress(progressData.progress || 0);
         break;
       }
-      
-      // Update sources count
       case "sources": {
-        const sourcesData = event.data;
+        const sourcesData = event.data as { count?: number; detail?: string };
         setSourcesCount(sourcesData.count || 0);
         if (sourcesData.detail) setStageDetail(sourcesData.detail);
         break;
       }
-      
-      // Update graph visualization
       case "graph": {
-        setLiveGraphData(event.data);
+        setLiveGraphData(event.data as { nodes: any[]; edges: any[] });
         break;
       }
-      
-      // Research completed successfully
       case "complete":
       case "flow_complete": {
-        const completeData = event.data;
+        const completeData = event.data as ResearchResponse;
         if (completeData.success) {
           setResult(completeData);
           setDisplayedResult(completeData);
           setCurrentStatus("complete");
           setProgress(100);
-          onResearchComplete();
         } else {
           setError(completeData.error || "Research failed");
           setCurrentStatus("error");
         }
         setIsLoading(false);
+        setAbortController(null);
+        isRunningRef.current = false;
         break;
       }
-      
-      // Error occurred
       case "error": {
-        const errorData = event.data;
-        setError(errorData.message);
+        const errorData = event.data as { message?: string };
+        setError(errorData.message || "An error occurred");
         setCurrentStatus("error");
         setIsLoading(false);
+        setAbortController(null);
+        isRunningRef.current = false;
         break;
       }
     }
-  }, [onResearchComplete]);
+  }, [setCurrentStatus, setStageMessage, setStageDetail, setProgress, setSourcesCount, setLiveGraphData, setResult, setDisplayedResult, setError, setIsLoading, setAbortController]);
 
   /**
-   * Run the research pipeline
-   * This is the main action users trigger
+   * Run the research pipeline with race condition protection
    */
   const runResearchPipeline = useCallback(async () => {
-    // Validate input
+    // Prevent double-clicks
+    if (isRunningRef.current) return;
     if (!query.trim()) {
       setValidationError("Please enter a research query");
       return;
@@ -193,8 +128,13 @@ export function useResearch() {
       toast({ title: "Please sign in", description: "You need to be signed in to run research", variant: "warning" });
       return;
     }
-    
-    // Reset all states before starting
+
+    // Set running flag and create abort controller
+    isRunningRef.current = true;
+    const controller = new AbortController();
+    setAbortController(controller);
+
+    // Reset states
     setValidationError(null);
     setIsLoading(true);
     setError(null);
@@ -206,14 +146,14 @@ export function useResearch() {
     setStageMessage("");
     setStageDetail("");
     setLiveGraphData({ nodes: [], edges: [] });
-    
+
     try {
-      // Call the research API
       const response = await runResearch(
         { query, depth, useCache: true },
-        handleStreamEvent
+        handleStreamEvent,
+        controller.signal
       );
-      
+
       if (response.success) {
         setResult(response);
         setDisplayedResult(response);
@@ -224,52 +164,30 @@ export function useResearch() {
         setCurrentStatus("error");
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : "An error occurred");
+      if (err instanceof Error && err.name === "AbortError") {
+        setError("Research cancelled");
+      } else {
+        setError(err instanceof Error ? err.message : "An error occurred");
+      }
       setCurrentStatus("error");
     } finally {
       setIsLoading(false);
+      setAbortController(null);
+      isRunningRef.current = false;
     }
-  }, [query, depth, session, handleStreamEvent]);
+  }, [query, depth, session, handleStreamEvent, setValidationError, setIsLoading, setError, setResult, setDisplayedResult, setCurrentStatus, setProgress, setSourcesCount, setStageMessage, setStageDetail, setLiveGraphData, setAbortController]);
 
-  /**
-   * Clear all results
-   */
-  const clearResults = useCallback(() => {
-    setResult(null);
-    setDisplayedResult(null);
-    setError(null);
-    setProgress(0);
-    setLiveGraphData({ nodes: [], edges: [] });
-    setSourcesCount(0);
-  }, []);
-
-  // =====================
-  // RETURN
-  // =====================
   return {
-    // State
-    query,
-    depth,
-    isLoading,
-    currentStatus,
-    progress,
-    stageMessage,
-    stageDetail,
-    result,
-    displayedResult,
-    error,
-    liveGraphData,
-    sourcesCount,
-    validationError,
-    
+    // State from store
+    query, depth, validationError,
+    isLoading, currentStatus, progress, stageMessage, stageDetail,
+    result, displayedResult, error,
+    liveGraphData, sourcesCount,
+
     // Actions
-    setQuery,
-    setDepth,
-    setValidationError,
-    runResearchPipeline,
-    clearResults,
-    setDisplayedResult,
-    setResult,
-    setOnResearchComplete: handleSetOnResearchComplete,
+    setQuery, setDepth, setValidationError,
+    runResearchPipeline, clearResults, resetResearch,
+    abortResearch,
+    setDisplayedResult, setResult,
   };
 }

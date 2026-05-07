@@ -170,7 +170,7 @@ export function CommandInput({
           {/* Options Row */}
           <div className="flex items-center gap-3 pt-2">
             <Select value={depth} onValueChange={onDepthChange} disabled={isLoading}>
-              <SelectTrigger className="w-[130px] bg-[var(--muted)]/50 border-[var(--border)]">
+              <SelectTrigger className="w-full sm:w-[130px] bg-[var(--muted)]/50 border-[var(--border)]">
                 <SelectValue placeholder="Depth" />
               </SelectTrigger>
               <SelectContent>

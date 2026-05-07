@@ -1,11 +1,15 @@
 "use client";
 
+export const dynamic = "force-dynamic";
+export const fetchCache = "force-no-store";
+export const revalidate = 0;
+
 import { useEffect, useState } from "react";
 import { useSession, signOut } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { motion } from "framer-motion";
-import { Brain, Loader2, AlertCircle, Zap, History, TrendingUp, LogOut, User, FileSearch, BookOpen, BarChart3, Database, Users } from "lucide-react";
+import { Brain, Loader2, AlertCircle, Zap, History, TrendingUp, LogOut, User, FileSearch, BookOpen, BarChart3, Database, Users, Globe, UserPlus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -22,23 +26,23 @@ import { SavedQueriesSection } from "./components/SavedQueriesSection";
 import { HistoryList } from "./components/HistoryList";
 import ResearchProgress from "@/components/ResearchProgress";
 import { PaperFinder } from "@/components/dashboard/PaperFinder";
-import { DataInsightEngine } from "@/components/dashboard/DataInsight";
 import DebateMode from "./components/DebateMode";
 import { ReportTab } from "./sections/ReportTab";
 import { SourcesTab } from "./sections/SourcesTab";
 import { DissertationTab } from "./sections/DissertationTab";
 import { SynopsisTab } from "./sections/SynopsisTab";
 import { ProgressTab } from "./sections/ProgressTab";
-import { MLAnalysisSection } from "./components/MLAnalysisSection";
+import { InsightsTab } from "./components/InsightsTab";
 import { CommunitySection } from "./components/CommunitySection";
 
 const SIDEBAR_TABS = [
   { id: "research", icon: FileSearch, label: "Research" },
-  { id: "ml", icon: Database, label: "Dataset ML" },
-  { id: "community", icon: Users, label: "Community" },
-  { id: "papers", icon: BookOpen, label: "Papers" },
   { id: "insights", icon: BarChart3, label: "Insights" },
+  { id: "community", icon: Users, label: "Community" },
+  { id: "discover", icon: UserPlus, label: "Discover" },
+  { id: "papers", icon: BookOpen, label: "Papers" },
   { id: "history", icon: History, label: "History" },
+  { id: "published", icon: Globe, label: "Published" },
 ];
 
 export default function Dashboard() {
@@ -47,7 +51,7 @@ export default function Dashboard() {
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [activeTab, setActiveTab] = useState("research");
   const [activeSideTab, setActiveSideTab] = useState("research");
-  
+
   const {
     query, setQuery,
     depth, setDepth,
@@ -96,10 +100,10 @@ export default function Dashboard() {
     try {
       const response = await fetch("/api/report", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ 
-          query, report: result.report, dissertation: result.dissertation, 
-          synopsis: result.synopsis, confidenceScore: result.confidenceScore, 
-          sources: result.sources, executionTime: result.executionTime 
+        body: JSON.stringify({
+          query, report: result.report, dissertation: result.dissertation,
+          synopsis: result.synopsis, confidenceScore: result.confidenceScore,
+          sources: result.sources, executionTime: result.executionTime
         }),
       });
       const data = await response.json();
@@ -118,8 +122,8 @@ export default function Dashboard() {
   return (
     <div className="min-h-screen bg-background flex flex-col">
       <div className="fixed inset-0 bg-gradient-to-br from-violet-900/10 via-transparent to-blue-900/10 pointer-events-none" />
-      
-      <header className="border-b border-white/5 bg-background/50 backdrop-blur-xl sticky top-0 z-50">
+
+      <header className="border-b border-border bg-background/50 backdrop-blur-xl sticky top-0 z-50">
         <div className="container mx-auto px-3 md:px-4 lg:px-6 py-3 md:py-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2 md:gap-3">
@@ -130,7 +134,7 @@ export default function Dashboard() {
                 <Brain className="w-4 h-4 md:w-6 md:h-6 text-white" />
               </div>
               <div>
-                <h1 className="text-base md:text-xl font-bold bg-gradient-to-r from-white to-white/80 bg-clip-text text-transparent">ResearchOS</h1>
+                <h1 className="text-base md:text-xl font-bold bg-gradient-to-r from-slate-900 to-slate-600 dark:from-white dark:to-white/80 bg-clip-text text-transparent">ResearchOS</h1>
                 <p className="text-xs text-muted-foreground hidden md:block">Autonomous AI Research</p>
               </div>
             </div>
@@ -138,13 +142,15 @@ export default function Dashboard() {
               <Button variant="ghost" size="icon" onClick={() => { setActiveSideTab("history"); loadAnalytics(); }} title="Analytics">
                 <TrendingUp className="w-4 h-4" />
               </Button>
-              <Button variant="ghost" size="sm" onClick={() => setTestMode(!testMode)} className={testMode ? "text-green-500" : ""}>
+               <Button variant="ghost" size="sm" onClick={() => setTestMode(!testMode)} className={testMode ? "text-green-600 dark:text-green-500" : ""}>
                 <Zap className="w-4 h-4 mr-1" />Test
               </Button>
               {session ? (
                 <div className="flex items-center gap-2">
-                  {session.user?.image ? <img src={session.user.image} className="w-8 h-8 rounded-full" alt="Profile" /> : 
-                    <div className="w-8 h-8 rounded-full bg-violet-600 flex items-center justify-center"><User className="w-4 h-4 text-white" /></div>}
+                  <Link href="/dashboard/profile">
+                    {session.user?.image ? <img src={session.user.image} className="w-8 h-8 rounded-full hover:opacity-80 transition-opacity" alt="Profile" /> :
+                      <div className="w-8 h-8 rounded-full bg-violet-600 flex items-center justify-center hover:opacity-80 transition-opacity"><User className="w-4 h-4 text-white" /></div>}
+                  </Link>
                   <Button variant="ghost" size="icon" onClick={async () => { await signOut({ redirect: false }); router.push("/auth/signin"); router.refresh(); }}><LogOut className="w-4 h-4" /></Button>
                 </div>
               ) : <Link href="/auth/signin"><Button variant="premium" size="sm">Sign In</Button></Link>}
@@ -153,99 +159,316 @@ export default function Dashboard() {
         </div>
       </header>
 
-      <div className="flex flex-1">
+      <div className="flex flex-1 relative">
         {sidebarOpen && (
-          <aside className="w-48 md:w-56 lg:w-64 min-h-[calc(100vh-73px)] border-r border-white/5 bg-background/50 p-2 md:p-4 space-y-2 fixed md:relative z-40">
-            {SIDEBAR_TABS.map(tab => (
-              <button key={tab.id} onClick={() => setActiveSideTab(tab.id)}
-                className={`w-full flex items-center gap-2 px-3 py-2 rounded-lg transition-colors ${activeSideTab === tab.id ? "bg-violet-500/20 text-violet-400" : "hover:bg-white/5 text-muted-foreground"}`}>
-                <tab.icon className="w-4 h-4" /><span className="text-sm">{tab.label}</span>
-              </button>
-            ))}
-          </aside>
+          <>
+            <div className="fixed inset-0 bg-black/50 z-30 md:hidden" onClick={() => setSidebarOpen(false)} />
+             <aside className="fixed md:relative inset-y-0 left-0 z-40 w-56 sm:w-64 min-h-[calc(100vh-73px)] border-r border-border bg-background/95 backdrop-blur-xl p-3 space-y-2 overflow-y-auto">
+              <div className="flex justify-between items-center mb-2 md:hidden">
+                <span className="text-sm font-medium">Menu</span>
+                <Button variant="ghost" size="sm" onClick={() => setSidebarOpen(false)}>✕</Button>
+              </div>
+              {SIDEBAR_TABS.map(tab => (
+                <button key={tab.id} onClick={() => { setActiveSideTab(tab.id); setSidebarOpen(false); }}
+                  className={`w-full flex items-center gap-2 px-3 py-2 rounded-lg transition-colors text-left ${activeSideTab === tab.id ? "bg-violet-500/20 text-violet-600 dark:text-violet-400" : "hover:bg-accent text-muted-foreground"}`}>
+                  <tab.icon className="w-4 h-4 shrink-0" /><span className="text-sm">{tab.label}</span>
+                </button>
+              ))}
+            </aside>
+          </>
         )}
 
-        <main className="flex-1 container mx-auto px-2 md:px-4 lg:px-6 py-4 md:py-8 w-full">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 md:gap-6">
-            <div className="lg:col-span-4 xl:col-span-3 space-y-4 order-2 lg:order-1">
-              <Card className="glass-card border-white/5">
-                <CardHeader className="pb-2"><CardTitle className="flex items-center gap-2 text-lg">🔬 Research</CardTitle></CardHeader>
-                <CardContent className="space-y-4">
-                  <Input placeholder="Ask anything..." value={query} onChange={e => setQuery(e.target.value)} 
-                    onKeyDown={e => e.key === "Enter" && handleStartResearch()} className="bg-white/5" disabled={isLoading} />
-                  {validationError && <p className="text-xs text-red-500">{validationError}</p>}
-                  <div className="flex items-center justify-between">
-                    <Select value={depth} onValueChange={v => setDepth(v as ResearchDepth)}>
-                      <SelectTrigger className="w-[120px]"><SelectValue /></SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="basic">Basic</SelectItem>
-                        <SelectItem value="medium">Medium</SelectItem>
-                        <SelectItem value="deep">Deep</SelectItem>
-                      </SelectContent>
-                    </Select>
-                    <Button onClick={handleStartResearch} disabled={isLoading || !query.trim()}>
-                      {isLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : "Search"}
-                    </Button>
-                  </div>
-                </CardContent>
-              </Card>
+        <main className="flex-1 w-full min-w-0">
+          <div className="container mx-auto px-2 sm:px-3 md:px-4 lg:px-6 py-4 md:py-8">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 md:gap-4 lg:gap-6">
+              {/* Left Panel */}
+              <div className="lg:col-span-4 xl:col-span-3 space-y-3 md:space-y-4 order-2 lg:order-1">
+                <Card className="glass-card border-white/5">
+                  <CardHeader className="pb-2"><CardTitle className="flex items-center gap-2 text-lg">🔬 Research</CardTitle></CardHeader>
+                  <CardContent className="space-y-4">
+                    <Input placeholder="Ask anything..." value={query} onChange={e => setQuery(e.target.value)}
+                      onKeyDown={e => e.key === "Enter" && handleStartResearch()} className="bg-white/5" disabled={isLoading} />
+                    {validationError && <p className="text-xs text-red-500">{validationError}</p>}
+                    <div className="flex items-center justify-between">
+                      <Select value={depth} onValueChange={v => setDepth(v as ResearchDepth)}>
+                        <SelectTrigger className="w-full sm:w-[120px]"><SelectValue /></SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="basic">Basic</SelectItem>
+                          <SelectItem value="medium">Medium</SelectItem>
+                          <SelectItem value="deep">Deep</SelectItem>
+                        </SelectContent>
+                      </Select>
+                      <Button onClick={handleStartResearch} disabled={isLoading || !query.trim()}>
+                        {isLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : "Search"}
+                      </Button>
+                    </div>
+                  </CardContent>
+                </Card>
 
-              {isLoading && <Card className="glass-card border-white/5">
-                <CardHeader><CardTitle className="flex items-center gap-2">🧠 Research Progress</CardTitle></CardHeader>
-                <CardContent><ResearchProgress status={currentStatus} progress={progress} sourcesCount={sourcesCount} error={error} stageMessage={stageMessage} detail={stageDetail} /></CardContent>
-              </Card>}
+                {isLoading && <Card className="glass-card border-white/5">
+                  <CardHeader><CardTitle className="flex items-center gap-2">🧠 Research Progress</CardTitle></CardHeader>
+                  <CardContent><ResearchProgress status={currentStatus} progress={progress} sourcesCount={sourcesCount} error={error} stageMessage={stageMessage} detail={stageDetail} /></CardContent>
+                </Card>}
 
-              {error && <Card className="border-red-500/20 bg-red-500/5">
-                <CardContent className="pt-6"><div className="flex items-center gap-2 text-red-500"><AlertCircle className="w-5 h-5" /><span>{error}</span></div></CardContent>
-              </Card>}
+                {error && <Card className="border-red-500/20 bg-red-500/5">
+                  <CardContent className="pt-6"><div className="flex items-center gap-2 text-red-500"><AlertCircle className="w-5 h-5" /><span>{error}</span></div></CardContent>
+                </Card>}
 
-              <SavedQueriesSection onDelete={handleDeleteQuery} />
-              <HistoryList history={history} onLoad={handleLoadHistory} />
-            </div>
+                <SavedQueriesSection onDelete={handleDeleteQuery} />
+                <HistoryList history={history} onLoad={handleLoadHistory} />
+              </div>
 
-            <div className="lg:col-span-8 xl:col-span-9 space-y-6 order-1 lg:order-2">
-              {activeSideTab === "ml" ? (
-                <MLAnalysisSection />
-              ) : activeSideTab === "community" ? (
-                <CommunitySection />
-              ) : activeSideTab === "insights" ? <DataInsightEngine /> : 
-               activeSideTab === "papers" ? <PaperFinder /> : 
-               result ? (
-                <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="space-y-6">
-                  <StatsSection result={result} />
-                  <GraphSection nodes={result.graphData?.nodes || liveGraphData.nodes} edges={result.graphData?.edges || liveGraphData.edges} isLoading={isLoading} />
-                  <TrustSection result={result} />
-                  
-                  <Tabs defaultValue="report" className="space-y-4">
-                    <TabsList className="bg-white/5 flex overflow-x-auto">
-                      <TabsTrigger value="report">Report</TabsTrigger>
-                      <TabsTrigger value="sources">Sources</TabsTrigger>
-                      <TabsTrigger value="debate">Debate</TabsTrigger>
-                      <TabsTrigger value="dissertation">Dissertation</TabsTrigger>
-                      <TabsTrigger value="synopsis">Synopsis</TabsTrigger>
-                      <TabsTrigger value="progress">Progress</TabsTrigger>
-                    </TabsList>
-                    
-                    <TabsContent value="report"><ReportTab result={result} onOpenReport={openFullReport} onDownload={() => {}} onExportMarkdown={exportMarkdown} /></TabsContent>
-                    <TabsContent value="sources"><SourcesTab result={result} /></TabsContent>
-                    <TabsContent value="debate">{result.debate ? <DebateMode debateData={result.debate} /> : <div className="text-center py-8 text-muted-foreground">No debate analysis</div>}</TabsContent>
-                    <TabsContent value="dissertation"><DissertationTab result={result} /></TabsContent>
-                    <TabsContent value="synopsis"><SynopsisTab result={result} /></TabsContent>
-                    <TabsContent value="progress"><ProgressTab result={result} /></TabsContent>
-                  </Tabs>
-                </motion.div>
-              ) : (
-                <div className="flex flex-col items-center justify-center py-24 text-center">
-                  <div className="text-6xl mb-4">🔬</div>
-                  <h2 className="text-2xl font-bold mb-2">Ready to Research</h2>
-                  <p className="text-muted-foreground max-w-md">Enter your research query to start the autonomous AI research process.</p>
-                </div>
-              )}
+              {/* Main Content */}
+              <div className="lg:col-span-8 xl:col-span-9 space-y-4 md:space-y-6 order-1 lg:order-2 min-w-0">
+                {activeSideTab === "insights" ? (
+                  <InsightsTab />
+                ) : activeSideTab === "community" ? (
+                  <CommunitySection />
+                  ) : activeSideTab === "discover" ? (
+                  <DiscoverSection />
+                  ) : activeSideTab === "papers" ? <PaperFinder /> : activeSideTab === "published" ? (
+                    <PublishedContent />
+                  ) :
+                  result ? (
+                    <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="space-y-6">
+                      <div className="flex items-center justify-between">
+                        <StatsSection result={result} />
+                        <PublishButton result={result} />
+                      </div>
+                      <GraphSection nodes={result.graphData?.nodes || liveGraphData.nodes} edges={result.graphData?.edges || liveGraphData.edges} isLoading={isLoading} />
+                      <TrustSection result={result} />
+
+                      <Tabs defaultValue="report" className="space-y-4">
+                        <TabsList className="bg-white/5 flex overflow-x-auto">
+                          <TabsTrigger value="report">Report</TabsTrigger>
+                          <TabsTrigger value="sources">Sources</TabsTrigger>
+                          <TabsTrigger value="debate">Debate</TabsTrigger>
+                          <TabsTrigger value="dissertation">Dissertation</TabsTrigger>
+                          <TabsTrigger value="synopsis">Synopsis</TabsTrigger>
+                          <TabsTrigger value="progress">Progress</TabsTrigger>
+                        </TabsList>
+
+                        <TabsContent value="report"><ReportTab result={result} onOpenReport={openFullReport} onDownload={() => {}} onExportMarkdown={exportMarkdown} /></TabsContent>
+                        <TabsContent value="sources"><SourcesTab result={result} /></TabsContent>
+                        <TabsContent value="debate">{result.debate ? <DebateMode debateData={result.debate} /> : <div className="text-center py-8 text-muted-foreground">No debate analysis</div>}</TabsContent>
+                        <TabsContent value="dissertation"><DissertationTab result={result} /></TabsContent>
+                        <TabsContent value="synopsis"><SynopsisTab result={result} /></TabsContent>
+                        <TabsContent value="progress"><ProgressTab result={result} /></TabsContent>
+                      </Tabs>
+                    </motion.div>
+                  ) : (
+                    <div className="flex flex-col items-center justify-center py-12 md:py-24 text-center">
+                      <div className="text-4xl md:text-6xl mb-4">🔬</div>
+                      <h2 className="text-xl md:text-2xl font-bold mb-2">Ready to Research</h2>
+                      <p className="text-muted-foreground max-w-md text-sm md:text-base">Enter your research query to start the autonomous AI research process.</p>
+                    </div>
+                  )}
+              </div>
             </div>
           </div>
         </main>
       </div>
       <ToastContainer />
+    </div>
+  );
+}
+
+function PublishButton({ result }: { result: any }) {
+  const [isPublished, setIsPublished] = useState(result?.published || false);
+  const [isLoading, setIsLoading] = useState(false);
+
+  const handleTogglePublish = async () => {
+    if (!result?.id) return;
+    setIsLoading(true);
+    try {
+      const res = await fetch(`/api/research/${result.id}/publish`, {
+        method: "PATCH",
+      });
+      const data = await res.json();
+      if (data.success) {
+        setIsPublished(data.published);
+      }
+    } catch (error) {
+      console.error("Error toggling publish:", error);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  if (!result?.id) return null;
+
+  return (
+    <Button
+      onClick={handleTogglePublish}
+      disabled={isLoading}
+      variant={isPublished ? "outline" : "default"}
+      size="sm"
+    >
+      {isLoading ? (
+        <Loader2 className="w-4 h-4 animate-spin mr-2" />
+      ) : isPublished ? (
+        "Unpublish"
+      ) : (
+        "Publish Research"
+      )}
+    </Button>
+  );
+}
+
+function DiscoverSection() {
+  const [searchTerm, setSearchTerm] = useState("");
+  const [results, setResults] = useState<any[]>([]);
+  const [isSearching, setIsSearching] = useState(false);
+  const [hasSearched, setHasSearched] = useState(false);
+
+  const handleSearch = async () => {
+    if (!searchTerm.trim() || searchTerm.length < 2) return;
+    setIsSearching(true);
+    setHasSearched(true);
+    try {
+      const res = await fetch(`/api/user/search?username=${encodeURIComponent(searchTerm)}`);
+      const data = await res.json();
+      if (data.success) {
+        setResults([data.user]);
+      } else {
+        setResults([]);
+      }
+    } catch (error) {
+      console.error("Search error:", error);
+      setResults([]);
+    } finally {
+      setIsSearching(false);
+    }
+  };
+
+  const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === "Enter") handleSearch();
+  };
+
+  return (
+    <div className="space-y-6">
+      <Card className="glass-card border-white/5">
+        <CardContent className="pt-6">
+          <h2 className="text-2xl font-bold mb-4">Discover Users</h2>
+          <div className="flex gap-2">
+            <Input
+              placeholder="Search by name or email..."
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              onKeyDown={handleKeyDown}
+              className="bg-white/5"
+            />
+            <Button onClick={handleSearch} disabled={isSearching || searchTerm.length < 2}>
+              {isSearching ? <Loader2 className="w-4 h-4 animate-spin" /> : "Search"}
+            </Button>
+          </div>
+          {searchTerm.length > 0 && searchTerm.length < 2 && (
+            <p className="text-xs text-muted-foreground mt-2">Enter at least 2 characters</p>
+          )}
+        </CardContent>
+      </Card>
+
+      {hasSearched && !isSearching && results.length === 0 && (
+        <p className="text-center text-muted-foreground py-8">No users found.</p>
+      )}
+
+      {results.map((user) => (
+        <Card key={user.id} className="glass-card border-white/5">
+          <CardContent className="pt-6">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-4">
+                {user.image ? (
+                  <img src={user.image} className="w-12 h-12 rounded-full" alt="" />
+                ) : (
+                  <div className="w-12 h-12 rounded-full bg-violet-600 flex items-center justify-center">
+                    <User className="w-6 h-6 text-white" />
+                  </div>
+                )}
+                <div>
+                  <Link href={`/user/${user.id}`} className="font-semibold hover:text-violet-500 transition-colors">
+                    {user.name}
+                  </Link>
+                  <p className="text-sm text-muted-foreground">{user.email}</p>
+                </div>
+              </div>
+              <Link href={`/user/${user.id}`}>
+                <Button variant="outline" size="sm">View Profile</Button>
+              </Link>
+            </div>
+          </CardContent>
+        </Card>
+      ))}
+    </div>
+  );
+}
+
+function PublishedContent() {
+  const { data: session } = useSession();
+  const router = useRouter();
+  const [published, setPublished] = useState<any[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+
+  useEffect(() => {
+    fetchPublished();
+  }, []);
+
+  const fetchPublished = async () => {
+    try {
+      const res = await fetch("/api/research/published");
+      const data = await res.json();
+      if (data.success) {
+        setPublished(data.research);
+      }
+    } catch (error) {
+      console.error("Error fetching published research:", error);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  if (isLoading) {
+    return (
+      <div className="flex items-center justify-center py-12">
+        <Loader2 className="w-6 h-6 animate-spin text-violet-500" />
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center justify-between">
+        <h2 className="text-2xl font-bold">Published Research Feed</h2>
+        <Link href="/dashboard/published">
+          <Button variant="outline" size="sm">
+            View All
+          </Button>
+        </Link>
+      </div>
+
+      {published.length > 0 ? (
+        published.slice(0, 10).map((item) => (
+          <Card key={item.id} className="glass-card border-white/5">
+            <CardContent className="pt-6">
+              <h3 className="font-semibold mb-2">{item.title || item.query}</h3>
+              {item.summary && (
+                <p className="text-sm text-muted-foreground mb-3 line-clamp-2">{item.summary}</p>
+              )}
+              <div className="flex items-center gap-4 text-sm text-muted-foreground">
+                <span className="flex items-center gap-1">
+                  <TrendingUp className="w-4 h-4" />
+                  {item.confidenceScore}%
+                </span>
+                <span className="flex items-center gap-1">
+                  <Globe className="w-4 h-4" />
+                  {new Date(item.publishedAt || item.createdAt).toLocaleDateString()}
+                </span>
+              </div>
+            </CardContent>
+          </Card>
+        ))
+      ) : (
+        <p className="text-center text-muted-foreground py-8">No published research yet.</p>
+      )}
     </div>
   );
 }

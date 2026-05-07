@@ -80,7 +80,7 @@ export function QuerySection({
         <div className="flex items-center justify-between pt-2 border-t border-white/05">
           <div className="flex items-center gap-2">
             <Select value={depth} onValueChange={(v) => onDepthChange(v as ResearchDepth)} disabled={isLoading}>
-              <SelectTrigger className="w-[120px] h-8 bg-white/5 border-white/10 text-xs">
+              <SelectTrigger className="w-full sm:w-[120px] h-8 bg-white/5 border-white/10 text-xs">
                 <SelectValue placeholder="Depth" />
               </SelectTrigger>
               <SelectContent>

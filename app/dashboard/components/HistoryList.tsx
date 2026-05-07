@@ -1,6 +1,6 @@
 "use client";
 
-import { History } from "lucide-react";
+import { History, Globe } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
 interface HistoryItem {
@@ -8,6 +8,7 @@ interface HistoryItem {
   query: string;
   createdAt: string;
   confidenceScore: number;
+  published?: boolean;
 }
 
 interface HistorySectionProps {
@@ -57,6 +58,9 @@ export function HistoryList({ history, onLoad }: HistorySectionProps) {
               <span className={`text-xs px-2 py-0.5 rounded ${item.confidenceScore >= 70 ? 'bg-green-500/20 text-green-400' : 'bg-yellow-500/20 text-yellow-400'}`}>
                 {item.confidenceScore}%
               </span>
+              {item.published && (
+                <Globe className="w-3 h-3 text-blue-400" />
+              )}
             </div>
           </div>
         ))}

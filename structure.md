@@ -8,6 +8,7 @@ ResearchOS is an autonomous **self-correcting AI research system** that orchestr
 - **Unified data architecture** - Single source of truth with normalizer
 - **Authentication** - NextAuth.js with credentials + Google OAuth
 - **Translation** - LibreTranslate with Google fallback
+- **Responsive Design** - Mobile-first approach with responsive breakpoints
 
 ---
 
@@ -81,6 +82,7 @@ ResearchOS is an autonomous **self-correcting AI research system** that orchestr
 - **Authentication**: NextAuth.js (Credentials + Google OAuth)
 - **UI**: Tailwind CSS, shadcn/ui, Framer Motion, React Flow
 - **Translation**: LibreTranslate / Google Translate
+- **Responsive**: Mobile-first with `sm:`, `md:`, `lg:` breakpoints
 
 ---
 
@@ -635,6 +637,28 @@ LIBRE_TRANSLATE_URL=http://localhost:5000/translate
 4. **UI tabs**: Add to `app/dashboard/sections/`
 5. **New language**: Add to `lib/translation/translate.ts`
 6. **Database alternatives**: Replace `lib/db/mongodb.ts`
+7. **Responsive fixes**: Use `w-full sm:w-[*px]` pattern for SelectTrigger components
+
+---
+
+## Responsive Design
+
+### Overview
+ResearchOS uses a mobile-first approach with Tailwind CSS responsive breakpoints:
+- `sm:` - 640px and up (small devices)
+- `md:` - 768px and up (medium devices)
+- `lg:` - 1024px and up (large devices)
+
+### Recent Fixes
+Fixed hardcoded widths in SelectTrigger components:
+- `app/dashboard/page.tsx` - Depth selector
+- `app/dashboard/components/QueryInput.tsx` - Depth selector
+- `app/dashboard/sections/ReportTab.tsx` - Language selector
+- `app/dashboard/components/QuerySection.tsx` - Depth selector
+- `components/TranslationButton.tsx` - Language selector
+- `components/dashboard/CommandInput.tsx` - Depth selector
+
+All changed from `w-[*px]` to `w-full sm:w-[*px]` for proper mobile rendering.
 
 ---
 

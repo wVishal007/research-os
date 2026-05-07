@@ -93,7 +93,7 @@ function parseCSVLine(line: string): string[] {
 /**
  * Detect the type of a column based on its values
  */
-function detectColumnType(values: string[]): ColumnInfo["type"] {
+export function detectColumnType(values: string[]): ColumnInfo["type"] {
   const nonEmpty = values.filter(v => v.trim() !== "");
   if (nonEmpty.length === 0) return "unknown";
 

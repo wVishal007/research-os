@@ -373,6 +373,78 @@ export async function deleteCachedResearch(query: string): Promise<boolean> {
   return result.deletedCount > 0;
 }
 
+// ============================================
+// Publish Research Functions
+// ============================================
+
+export async function togglePublishResearch(researchId: string, userId: string): Promise<{ published: boolean; research: any } | null> {
+  try {
+    const collection = await getCollection('research_results');
+    const { ObjectId } = await import('mongodb');
+
+    // First get the current research to check ownership and current status
+    const research = await collection.findOne({ _id: new ObjectId(researchId), userId });
+    if (!research) {
+      return null;
+    }
+
+    const newPublishedStatus = !research.published;
+
+    const result = await collection.updateOne(
+      { _id: new ObjectId(researchId), userId },
+      {
+        $set: {
+          published: newPublishedStatus,
+          publishedAt: newPublishedStatus ? new Date() : null,
+          updatedAt: new Date(),
+        },
+      }
+    );
+
+    if (result.modifiedCount === 0) {
+      return null;
+    }
+
+    const updated = await collection.findOne({ _id: new ObjectId(researchId) });
+    return {
+      published: newPublishedStatus,
+      research: updated,
+    };
+  } catch (error) {
+    console.error('Error toggling publish status:', error);
+    return null;
+  }
+}
+
+export async function getPublishedResearch(limit: number = 20, offset: number = 0): Promise<any[]> {
+  try {
+    const collection = await getCollection('research_results');
+    return collection
+      .find({ published: true })
+      .sort({ publishedAt: -1 })
+      .skip(offset)
+      .limit(limit)
+      .toArray();
+  } catch (error) {
+    console.error('Error fetching published research:', error);
+    return [];
+  }
+}
+
+export async function getUserPublishedResearch(userId: string, limit: number = 20): Promise<any[]> {
+  try {
+    const collection = await getCollection('research_results');
+    return collection
+      .find({ userId, published: true })
+      .sort({ publishedAt: -1 })
+      .limit(limit)
+      .toArray();
+  } catch (error) {
+    console.error('Error fetching user published research:', error);
+    return [];
+  }
+}
+
 /**
  * Close database connection
  * Call this when shutting down the app
@@ -678,6 +750,10 @@ export interface AuthUser {
   id: string;
   name: string;
   email: string;
+  image?: string;
+  bio?: string;
+  followers?: string[];
+  following?: string[];
   password?: string;
   isVerified: boolean;
   provider: "google" | "email";
@@ -709,6 +785,10 @@ export async function findUserByEmail(email: string): Promise<AuthUser | null> {
     id: doc.id,
     name: doc.name,
     email: doc.email,
+    image: doc.image,
+    bio: doc.bio,
+    followers: doc.followers || [],
+    following: doc.following || [],
     password: doc.password,
     isVerified: doc.isVerified || false,
     provider: doc.provider || "email",
@@ -732,6 +812,10 @@ export async function findUserById(id: string): Promise<AuthUser | null> {
       id: doc.id,
       name: doc.name,
       email: doc.email,
+      image: doc.image,
+      bio: doc.bio,
+      followers: doc.followers || [],
+      following: doc.following || [],
       password: doc.password,
       isVerified: doc.isVerified || false,
       provider: doc.provider || "email",
@@ -813,4 +897,124 @@ export async function userExists(email: string): Promise<boolean> {
   const collection = await getCollection('users');
   const user = await collection.findOne({ email: email.toLowerCase() });
   return !!user;
+}
+
+// ============================================
+// Follow/Unfollow Functions
+// ============================================
+
+export async function followUser(userId: string, targetUserId: string): Promise<boolean> {
+  if (userId === targetUserId) return false; // Can't follow yourself
+
+  const collection = await getCollection('users');
+  const { ObjectId } = await import('mongodb');
+
+  try {
+    // Add to follower's following list and following's followers list
+    const result1 = await collection.updateOne(
+      { _id: new ObjectId(userId) },
+      { $addToSet: { following: targetUserId }, $set: { updatedAt: new Date() } }
+    );
+
+    const result2 = await collection.updateOne(
+      { _id: new ObjectId(targetUserId) },
+      { $addToSet: { followers: userId }, $set: { updatedAt: new Date() } }
+    );
+
+    return result1.modifiedCount > 0 && result2.modifiedCount > 0;
+  } catch (error) {
+    console.error('Error following user:', error);
+    return false;
+  }
+}
+
+export async function unfollowUser(userId: string, targetUserId: string): Promise<boolean> {
+  if (userId === targetUserId) return false;
+
+  const collection = await getCollection('users');
+  const { ObjectId } = await import('mongodb');
+
+  try {
+    const result1 = await collection.updateOne(
+      { _id: new ObjectId(userId) },
+      { $pull: { following: targetUserId }, $set: { updatedAt: new Date() } } as any
+    );
+
+    const result2 = await collection.updateOne(
+      { _id: new ObjectId(targetUserId) },
+      { $pull: { followers: userId }, $set: { updatedAt: new Date() } } as any
+    );
+
+    return result1.modifiedCount > 0 || result2.modifiedCount > 0;
+  } catch (error) {
+    console.error('Error unfollowing user:', error);
+    return false;
+  }
+}
+
+export async function getFollowers(userId: string, limit: number = 50, offset: number = 0): Promise<any[]> {
+  try {
+    const collection = await getCollection('users');
+    const { ObjectId } = await import('mongodb');
+
+    const user = await collection.findOne({ _id: new ObjectId(userId) });
+    if (!user || !user.followers || user.followers.length === 0) return [];
+
+    const followerIds = user.followers.slice(offset, offset + limit);
+    const followers = await collection.find(
+      { _id: { $in: followerIds.map((id: string) => new ObjectId(id)) } }
+    ).toArray();
+
+    return followers.map((u: any) => ({
+      id: u._id.toString(),
+      name: u.name,
+      email: u.email,
+      image: u.image,
+      bio: u.bio,
+    }));
+  } catch (error) {
+    console.error('Error fetching followers:', error);
+    return [];
+  }
+}
+
+export async function getFollowing(userId: string, limit: number = 50, offset: number = 0): Promise<any[]> {
+  try {
+    const collection = await getCollection('users');
+    const { ObjectId } = await import('mongodb');
+
+    const user = await collection.findOne({ _id: new ObjectId(userId) });
+    if (!user || !user.following || user.following.length === 0) return [];
+
+    const followingIds = user.following.slice(offset, offset + limit);
+    const following = await collection.find(
+      { _id: { $in: followingIds.map((id: string) => new ObjectId(id)) } }
+    ).toArray();
+
+    return following.map((u: any) => ({
+      id: u._id.toString(),
+      name: u.name,
+      email: u.email,
+      image: u.image,
+      bio: u.bio,
+    }));
+  } catch (error) {
+    console.error('Error fetching following:', error);
+    return [];
+  }
+}
+
+export async function isFollowing(userId: string, targetUserId: string): Promise<boolean> {
+  try {
+    const collection = await getCollection('users');
+    const { ObjectId } = await import('mongodb');
+
+    const user = await collection.findOne(
+      { _id: new ObjectId(userId), following: targetUserId }
+    );
+    return !!user;
+  } catch (error) {
+    console.error('Error checking follow status:', error);
+    return false;
+  }
 }

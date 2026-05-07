@@ -191,7 +191,7 @@ export async function POST(
 
     try {
       await saveResearchResult({
-        id: Math.random().toString(36).substring(2, 15),
+        id: crypto.randomUUID(),
         query: body.query,
         depth,
         status: "completed",

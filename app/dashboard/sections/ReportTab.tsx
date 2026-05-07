@@ -105,7 +105,7 @@ export function ReportTab({ result, onOpenReport, onDownload, onExportMarkdown }
                 setTranslation(null);
               }}
             >
-              <SelectTrigger className="w-[130px] h-8">
+              <SelectTrigger className="w-full sm:w-[130px] h-8">
                 <Globe className="w-3 h-3 mr-2" />
                 <SelectValue />
               </SelectTrigger>

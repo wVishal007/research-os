@@ -1,48 +1,14 @@
 /**
  * Research Service - API communication layer
- * 
+ *
  * Simple functions to call the research API.
  * Uses Server-Sent Events (SSE) for real-time updates.
  */
+import { ResearchResponse as APIResearchResponse, ResearchRequest as APIResearchRequest, GraphNode, GraphEdge } from "@/types/api";
 
-// Request to start research
-export interface ResearchRequest {
-  query: string;
-  depth: "basic" | "medium" | "deep";
-  useCache?: boolean;
-}
-
-// Graph node for visualization
-export interface GraphNode {
-  id: string;
-  label: string;
-  status: "pending" | "active" | "complete" | "error" | "skipped";
-  duration?: number;
-}
-
-// Graph edge for visualization
-export interface GraphEdge {
-  source: string;
-  target: string;
-}
-
-// Full research result
-export interface ResearchResponse {
-  success: boolean;
-  report?: any;
-  debate?: any;
-  confidenceScore?: number;
-  trustScore?: number;
-  plagiarismScore?: number;
-  sourceReliability?: number;
-  contradictionCount?: number;
-  sources?: string[];
-  graphData?: any;
-  executionTime?: number;
-  error?: string;
-  state?: any;
-  output?: any;
-}
+// Re-export types for backward compatibility
+export type ResearchRequest = APIResearchRequest;
+export type ResearchResponse = APIResearchResponse;
 
 // Stream event types
 export type StreamEventType = "stage" | "progress" | "sources" | "graph" | "complete" | "flow_complete" | "error";
@@ -59,15 +25,18 @@ type EventCallback = (event: StreamEvent) => void;
 /**
  * Run research with streaming updates
  * Uses Server-Sent Events (SSE) to get real-time progress
+ * Supports AbortController for cancellation
  */
 export async function runResearch(
   request: ResearchRequest,
-  onEvent: EventCallback
-): Promise<ResearchResponse> {
+  onEvent: EventCallback,
+  signal?: AbortSignal
+): Promise<APIResearchResponse> {
   const response = await fetch("/api/research/stream", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(request),
+    signal,
   });
 
   if (!response.ok) {
@@ -91,6 +60,12 @@ export async function runResearch(
 
   // Read events from the stream
   while (true) {
+    // Check if aborted
+    if (signal?.aborted) {
+      reader.cancel();
+      throw new DOMException("Aborted", "AbortError");
+    }
+
     const { done, value } = await reader.read();
     if (done) break;
 
@@ -102,13 +77,13 @@ export async function runResearch(
       if (line.startsWith("data: ")) {
         try {
           const event = JSON.parse(line.slice(6)) as StreamEvent;
-          
+
           // Send event to callback
           onEvent(event);
 
           // If complete, return the data
           if (event.type === "complete" || event.type === "flow_complete") {
-            return event.data as ResearchResponse;
+            return event.data as APIResearchResponse;
           }
         } catch {
           // Skip invalid JSON

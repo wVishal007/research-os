@@ -131,7 +131,7 @@ export function QueryInput({
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
               <Select value={depth} onValueChange={setDepth} disabled={isLoading}>
-                <SelectTrigger className="w-[140px] bg-white/5 border-white/10">
+                <SelectTrigger className="w-full sm:w-[140px] bg-white/5 border-white/10">
                   <SelectValue placeholder="Depth" />
                 </SelectTrigger>
                 <SelectContent>

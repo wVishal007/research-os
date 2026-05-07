@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
+import { getCollection } from "@/lib/db/mongodb";
+import { ObjectId } from "mongodb";
 
 /**
  * POST /api/user/upload-image - Upload profile image to Cloudinary
@@ -66,7 +68,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     const crypto = await import("crypto");
     const signature = crypto.createHash("sha1").update(signatureString).digest("hex");
 
-    // Upload to Cloudinary using unsigned upload
+    // Upload to Cloudinary
     const formDataUpload = new FormData();
     formDataUpload.append("file", new Blob([buffer], { type: file.type }), file.name);
     formDataUpload.append("timestamp", timestamp.toString());
@@ -87,10 +89,18 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     }
 
     const result = await cloudinaryResponse.json();
+    const imageUrl = result.secure_url;
+
+    // Update user document with new profile image
+    const usersCollection = await getCollection("users");
+    await usersCollection.updateOne(
+      { _id: new ObjectId(session.user.id) },
+      { $set: { image: imageUrl, updatedAt: new Date() } }
+    );
 
     return NextResponse.json({
       success: true,
-      url: result.secure_url,
+      url: imageUrl,
       publicId: result.public_id,
     });
   } catch (error) {

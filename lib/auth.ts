@@ -1,7 +1,7 @@
 import { NextAuthOptions } from "next-auth";
 import GoogleProvider from "next-auth/providers/google";
 import CredentialsProvider from "next-auth/providers/credentials";
-import { validatePassword } from "@/lib/db/mongodb";
+import { validatePassword, findUserByEmail } from "@/lib/db/mongodb";
 
 export const authOptions: NextAuthOptions = {
   providers: [
@@ -19,21 +19,22 @@ export const authOptions: NextAuthOptions = {
         if (!credentials?.email || !credentials?.password) {
           throw new Error("Please enter email and password");
         }
-        
+
         const user = await validatePassword(credentials.email, credentials.password);
-        
+
         if (!user) {
           throw new Error("Invalid email or password");
         }
-        
+
         if (!user.isVerified) {
           throw new Error("NOT_VERIFIED");
         }
-        
+
         return {
           id: user.id,
           name: user.name,
           email: user.email,
+          image: user.image,
         };
       },
     }),
@@ -48,7 +49,18 @@ export const authOptions: NextAuthOptions = {
         token.id = user.id;
         token.name = user.name;
         token.email = user.email;
+        if (user.image) token.image = user.image;
       }
+
+      // Fetch latest user data from DB to keep image in sync
+      if (token.email) {
+        const dbUser = await findUserByEmail(token.email as string);
+        if (dbUser) {
+          token.image = dbUser.image;
+          token.name = dbUser.name;
+        }
+      }
+
       return token;
     },
     async session({ session, token }) {
@@ -56,6 +68,7 @@ export const authOptions: NextAuthOptions = {
         session.user.id = token.id as string;
         session.user.name = token.name as string;
         session.user.email = token.email as string;
+        session.user.image = token.image as string | null | undefined;
       }
       return session;
     },

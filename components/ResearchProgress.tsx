@@ -102,7 +102,7 @@ export default function ResearchProgress({
           <span className="text-muted-foreground">Progress</span>
           <span className="font-medium text-violet-400">{Math.round(progress)}%</span>
         </div>
-        <div className="h-2 bg-slate-800 rounded-full overflow-hidden">
+        <div className="h-2 dark:bg-slate-800 bg-slate-200 rounded-full overflow-hidden">
           <motion.div
             className="h-full bg-gradient-to-r from-violet-600 to-purple-600"
             initial={{ width: 0 }}
@@ -160,25 +160,25 @@ export default function ResearchProgress({
                   : "bg-transparent border-l-2 border-transparent"
             }`}
           >
-            <div
-              className={`p-1.5 rounded-md transition-all ${
-                idx === stageIndex && status !== "complete"
-                  ? "bg-violet-500 text-white shadow-lg shadow-violet-500/30"
-                  : idx < stageIndex
-                    ? "bg-green-500 text-white"
-                    : "bg-slate-700 text-slate-500"
-              }`}
+             <div
+               className={`p-1.5 rounded-md transition-all ${
+                 idx === stageIndex && status !== "complete"
+                   ? "dark:bg-violet-500 bg-violet-400 text-white shadow-lg dark:shadow-violet-500/30 shadow-violet-400/30"
+                   : idx < stageIndex
+                     ? "dark:bg-green-500 bg-green-400 text-white"
+                     : "dark:bg-slate-700 bg-slate-300 dark:text-slate-500 text-slate-400"
+               }`}
             >
               {getStatusIcon(stage, idx)}
             </div>
             <span
-              className={`text-sm ${
-                idx === stageIndex && status !== "complete"
-                  ? "text-white font-medium"
-                  : idx < stageIndex
-                    ? "text-green-400"
-                    : "text-slate-500"
-              }`}
+               className={`text-sm ${
+                 idx === stageIndex && status !== "complete"
+                   ? "dark:text-white text-violet-600 font-medium"
+                   : idx < stageIndex
+                     ? "dark:text-green-400 text-green-600"
+                     : "dark:text-slate-500 text-slate-400"
+               }`}
             >
               {stage.emoji} {stage.label}
             </span>

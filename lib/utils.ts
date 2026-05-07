@@ -19,7 +19,7 @@ export function truncate(str: string, length: number): string {
 }
 
 export function generateId(): string {
-  return Math.random().toString(36).substring(2, 15);
+  return crypto.randomUUID();
 }
 
 export function validateAndCleanOutput(obj: Record<string, unknown>, preserveNulls = false): Record<string, unknown> {
