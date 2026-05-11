@@ -88,3 +88,29 @@ coverage/
 # =========================
 *.pem
 *.key
+
+# =========================
+# Project-specific ignore
+# =========================
+
+# Temporary files
+temp_*.txt
+*.tmp
+
+# Report outputs (can regenerate)
+report/*.pdf
+report/*.txt
+report/*.md
+
+# AI memory files (regenerated)
+ai/memory.md
+ai/graph.json
+ai/tasks/
+
+data/
+
+# Middleware artifacts
+.git/
+!.git/HEAD
+!.git/config
+!.git/description

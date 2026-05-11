@@ -1,274 +1,155 @@
-# ResearchOS - Autonomous AI Research & Dissertation Generator
+# ResearchOS — Autonomous Self-Correcting AI Research System
 
-A premium full-stack AI system that performs deep autonomous research using multi-agent architecture, validates and refines information, and generates structured reports with citations.
+[![ResearchOS](https://img.shields.io/badge/ResearchOS-AI%20Powered-violet)](https://github.com/wVishal007/research-os)
+[![Next.js](https://img.shields.io/badge/Next.js-14-black)](https://nextjs.org/)
+[![TypeScript](https://img.shields.io/badge/TypeScript-5.3-blue)](https://www.typescriptlang.org/)
+[![MongoDB](https://img.shields.io/badge/MongoDB-6-green)](https://www.mongodb.com/)
+[![Mistral AI](https://img.shields.io/badge/Mistral%20AI-LLM-orange)](https://mistral.ai/)
+[![React Flow](https://img.shields.io/badge/React%20Flow-Graph-blue)](https://reactflow.dev/)
 
-![ResearchOS](https://img.shields.io/badge/ResearchOS-AI%20Powered-violet)
-![Next.js](https://img.shields.io/badge/Next.js-14-black)
-![LangGraph](https://img.shields.io/badge/LangGraph-Multi--Agent-blue)
-![Mistral](https://img.shields.io/badge/Mistral%20AI-LLM-orange)
+A production-grade AI research platform with a **13-agent pipeline**, **real-time SSE streaming**, **auto-correction**, **multi-language translation**, **CSV data insights + ML code generation**, **community features**, and **academic paper discovery**.
+
+---
 
 ## Features
 
-### Multi-Agent AI System
+### 🔬 Core Research Pipeline
+- **13-step multi-agent pipeline** — Planner → Researcher → FactChecker → Contradiction → Reflection → Synthesis → Report → Validator → Plagiarism → Rewrite → Trust-Score → OutputFormatter → Debate
+- **Strict pipeline enforcement** via `PipelineGuard` — no AI calls outside pipeline
+- **Real-time SSE streaming** — stage updates, progress %, source count, graph node statuses
+- **Research depth levels** — Basic / Medium / Deep
+- **Trust scoring** — real calculation from source reliability, contradiction count, confidence
+- **Plagiarism detection** — similarity scoring with auto-rewrite on high scores
+- **Auto-correction** — automatic regeneration on low trust / high plagiarism / validation failure
+- **Debate mode** — Pro/Con/Judge analysis with streaming SSE endpoint
+- **Output formats** — Report, Dissertation, Synopsis, Progress Reports, Markdown export
 
-- **Planner Agent**: Breaks query into structured sub-questions
-- **Research Agent**: Multi-hop retrieval using RAG
-- **Fact-Check Agent**: Validates claims using sources
-- **Contradiction Agent**: Detects conflicting information
-- **Reflection Agent**: Improves weak/incomplete responses
-- **Synthesis Agent**: Combines all results
-- **Report Agent**: Generates structured output
+### 🤖 RAG Pipeline
+- **Vector embeddings** via `@langchain/mistralai` with MistralAI
+- **Cosine similarity search** over chunked documents
+- **Multi-hop retrieval** for deeper context gathering
+- **Context management** for enhanced research synthesis
 
-### Authentication & User Management
+### 📊 Data Insights & ML Module
+- **CSV upload & analysis** — column profiling, type inference, missing value detection
+- **Outlier detection** — IQR and Z-score methods
+- **Correlation analysis** — Pearson correlation matrix
+- **Pattern detection** — trends, anomalies, imbalanced categories, high cardinality
+- **AI-generated insights** — automated dataset summaries and recommendations
+- **Auto-generated charts** — histograms, bar charts, scatter plots, correlation heatmaps
+- **ML problem detection** — binary/multi-class classification, regression, clustering
+- **Model recommendations** — 15+ models with pros/cons/use-cases
+- **Python code generation** — complete scikit-learn pipelines with data loading → preprocessing → training → evaluation → prediction
+- **History** — all analyses persisted to MongoDB
 
-- **NextAuth.js** with Google OAuth
-- Protected dashboard route
-- Per-user saved queries and history
-- Secure session management
-- Theme toggle (light/dark)
+### 🌍 Translation
+- **Multi-language** — English, Hindi, Spanish, French
+- **LibreTranslate** (self-hosted Docker) as primary
+- **Google Translate** fallback (zero config)
+- **TranslationButton** component across report pages
 
-### Output Formats
+### 👥 Community System
+- **Posts CRUD** — Create, read, delete research posts
+- **Comments** — threaded discussions on posts
+- **Likes** — toggle likes with reactive UI
+- **Reposts** — share posts to your network
 
-- Structured Research Report
-- Academic Dissertation (6 chapters)
-- Research Synopsis
-- Progress Reports (4 phases)
+### 👤 User System
+- **Profile management** — name, bio, profile picture
+- **Cloudinary image upload** — 5MB limit, image-only validation
+- **User search** — find users by name or email
+- **Follow/Unfollow** — follow/unfollow other researchers
+- **User profiles** — view research history, followers, following
+- **Profile page** at `/dashboard/profile`, user pages at `/user/[id]`
 
-### Visual Analytics
+### 📰 Research Publishing
+- **Publish/unpublish** research results with one click
+- **Public research feed** at `/dashboard/published`
+- **Community discovery** — browse published work from other users
 
-- Real-time agent flow graph (React Flow)
-- Confidence score charts
-- Source distribution pie charts
-- Phase completion tracking
+### 📚 Academic Paper Finder
+- **Academic source filtering** — arXiv, IEEE, Springer, Nature, ScienceDirect, PubMed, etc.
+- **Low-quality source blocking** — blogs, social media, forums
+- **Relevance scoring** — title/keyword matching algorithm
+- **PaperFinder UI component** on the dashboard
 
-### Web Search Integration
+### 🔐 Authentication
+- **NextAuth.js** with JWT strategy (30-day expiry)
+- **Providers** — Credentials (email/password) + Google OAuth
+- **OTP verification** — 6-digit code via Nodemailer SMTP (10-min expiry)
+- **Password reset** — forgot/reset password flow
+- **Route protection** — middleware guards all `/dashboard/*` routes
+- **Session sync** — reactive UI via `useSession` + `router.refresh()`
 
-- Live web search using Tavily API
-- Current information fetched during research
-- Sources automatically included in reports
-- Fallback to mock results in test mode
+### 🧠 State Management (Zustand)
+- **researchStore** — query, depth, progress, results, graph data, abort controller (persisted)
+- **authStore** — user info, auth status, loading state
+- **insightsStore** — CSV data, ML results, AI insights, charts, correlations, history (persisted)
 
-### User Analytics Dashboard
+### 🛡️ Quality Systems
+- **PipelineGuard** — singleton enforcement preventing AI calls outside pipeline; call logging with stack traces
+- **Feedback Memory** — records every research outcome; tracks avg trust/plagiarism scores; identifies common failures
+- **Event Bus** — pub/sub system for decoupled component communication
 
-- Total research count
-- Average confidence scores
-- Average execution time
-- Depth distribution (Basic/Medium/Deep)
-- Activity by month (last 12 months)
-- Recent research list
-
-## Tech Stack
-
-**Frontend:**
-
-- Next.js 14+ (App Router)
-- TypeScript
-- Tailwind CSS
-- Shadcn UI
-- Framer Motion
-- React Flow
-- Recharts
-
-**Backend:**
-
-- Next.js Route Handlers
-- LangChain
-- LangGraph
-- Mistral AI API
-
-**Database:**
-
-- MongoDB (optional)
-- NextAuth.js
-
-**Authentication:**
-
-- NextAuth.js
-- Google OAuth Provider
+---
 
 ## Getting Started
 
-### Prerequisites
-
-- Node.js 18+
-- Mistral AI API Key ([Get one here](https://console.mistral.ai/))
-- Google OAuth Credentials (for authentication)
-
-### Installation
-
-1. Clone the repository:
-
-```bash
-git clone <repository-url>
-cd ros
-```
-
-2. Install dependencies:
-
+### 1. Install
 ```bash
 npm install
 ```
 
-3. Set up environment variables:
-
+### 2. Environment Variables
 ```bash
 cp .env.example .env.local
 ```
 
-4. Edit `.env.local` and add your credentials:
-
-```env
-# Mistral AI
-MISTRAL_API_KEY=your_api_key_here
-
-# Google OAuth (get from Google Cloud Console)
-GOOGLE_CLIENT_ID=your_client_id
-GOOGLE_CLIENT_SECRET=your_client_secret
-
-# NextAuth (generate a random secret)
-NEXTAUTH_SECRET=your_random_secret
-NEXTAUTH_URL=http://localhost:3000
-
-# MongoDB (optional)
-MONGODB_URI=mongodb://localhost:27017
-
-# Optional: Web Search (Tavily API)
-TAVILY_API_KEY=your_tavily_api_key_here
-
-# Optional
-TEST_MODE=false
-```
-
-5. Start the development server:
-
+### 3. Run
 ```bash
 npm run dev
 ```
 
-6. Open [http://localhost:3000](http://localhost:3000)
-
-## Project Structure
-
+### 4. Open
 ```
-ros/
-├── app/                          # Next.js App Router
-│   ├── page.tsx                  # Landing page (redirects auth)
-│   ├── layout.tsx                # Root layout with providers
-│   ├── about/page.tsx            # Developer about page
-│   ├── dashboard/page.tsx        # Protected research dashboard
-│   ├── auth/
-│   │   └── signin/page.tsx       # Sign in page
-│   └── api/
-│       ├── auth/[...nextauth]/   # NextAuth endpoints
-│       ├── research/
-│       │   ├── route.ts          # Research endpoint
-│       │   ├── stream/route.ts  # Streaming research
-│       │   ├── history/route.ts # User research history
-│       │   ├── analytics/route.ts # User analytics
-│       │   ├── queries/route.ts # Save/load queries
-│       │   └── queries/[id]/    # Delete queries
-│       ├── dissertation/route.ts
-│       └── report/route.ts      # HTML export
-│
-├── components/                   # React components
-│   ├── AgentGraph.tsx           # React Flow visualization
-│   ├── AnalyticsCharts.tsx      # Recharts analytics
-│   ├── ResearchProgress.tsx      # Progress tracking
-│   ├── ProtectedRoute.tsx       # Auth protection
-│   ├── SessionProvider.tsx      # NextAuth wrapper
-│   ├── ThemeProvider.tsx        # Theme wrapper
-│   ├── Toast.tsx                # Toast notifications
-│   └── ui/                      # Shadcn UI components
-│
-├── lib/                          # Core library
-│   ├── auth.ts                  # NextAuth configuration
-│   ├── config.ts                # Configuration
-│   ├── model.ts                 # LLM model factory (cached)
-│   ├── utils.ts                 # Utility functions
-│   ├── websearch.ts             # Tavily web search
-│   │
-│   ├── agents/                  # AI Agents
-│   │   ├── planner.ts
-│   │   ├── researcher.ts
-│   │   ├── factChecker.ts
-│   │   ├── contradiction.ts
-│   │   ├── reflection.ts
-│   │   ├── synthesis.ts
-│   │   └── report.ts
-│   │
-│   ├── generator/               # Content generators
-│   │   ├── dissertation.ts
-│   │   ├── synopsis.ts
-│   │   └── progress.ts
-│   │
-│   ├── langgraph/               # Agent orchestration
-│   │   └── flow.ts              # Sequential pipeline
-│   │
-│   ├── db/                      # Database
-│   │   └── mongodb.ts           # MongoDB with connection pool
-│   │
-│   └── rag/                     # RAG pipeline
-│       ├── embeddings.ts
-│       └── retriever.ts
-│
-└── types/                       # TypeScript types
-    └── next-auth.d.ts
+http://localhost:3000
 ```
-
-## Usage
-
-### Authentication Flow
-
-1. Visit the landing page `/`
-2. Click "Sign In" to authenticate with Google
-3. Redirected to `/dashboard` after sign in
-4. Access saved queries and research history
-
-### Research Flow
-
-1. Enter your research query in the input field
-2. Select research depth (Basic, Medium, Deep)
-3. Click "Start Research"
-4. Watch the multi-agent system work in real-time
-5. View generated reports, dissertations, and analytics
-
-## Optimizations
-
-- **LLM Model Caching**: Models are cached to avoid recreation
-- **Connection Pooling**: MongoDB uses connection pooling (maxPoolSize: 10)
-- **Component Memoization**: AgentGraph wrapped with `memo()`
-- **Node Status Caching**: Tracks node statuses across flows
-
-## API Reference
-
-### POST /api/research/stream
-
-Run autonomous research with streaming updates.
-
-**Request:**
-
-```json
-{
-  "query": "Impact of AI on healthcare",
-  "depth": "basic" | "medium" | "deep",
-  "useCache": true
-}
-```
-
-**Response:** Server-Sent Events (SSE) stream
-
-## Research Depth
-
-| Level  | Time     | Iterations | Thoroughness  |
-| ------ | -------- | ---------- | ------------- |
-| Basic  | ~1-2 min | 1          | Overview      |
-| Medium | ~2-3 min | 2          | Comprehensive |
-| Deep   | ~3-5 min | 3          | Exhaustive    |
-
-## License
-
-MIT License - See LICENSE file for details
 
 ---
 
-Built with modern AI frameworks and a passion for academic research automation.
+## Tech Stack
+
+| Layer | Technology |
+|-------|------------|
+| Framework | Next.js 14 (App Router) |
+| Language | TypeScript |
+| AI/LLM | Mistral AI via LangChain |
+| Database | MongoDB (connection pooling, indexes) |
+| Auth | NextAuth.js (Credentials + Google OAuth) |
+| UI | Tailwind CSS, shadcn/ui, Framer Motion |
+| Visualization | React Flow, Recharts, Lucide Icons |
+| State | Zustand (persisted) |
+| Translation | LibreTranslate / Google Translate |
+| File Upload | Cloudinary |
+| Streaming | Server-Sent Events (SSE) |
+
+---
+
+## Quick Reference
+
+| Topic | File |
+|-------|------|
+| Full architecture | [structure.md](./structure.md) |
+| Auth flow | [diagrams/authentication-flow.md](./diagrams/authentication-flow.md) |
+| Pipeline | [diagrams/research-pipeline.md](./diagrams/research-pipeline.md) |
+| Database | [diagrams/database-schema.md](./diagrams/database-schema.md) |
+| All docs | [REFERENCE.md](./REFERENCE.md) |
+| Debugging | [DEBUG_GUIDE.md](./DEBUG_GUIDE.md) |
+| Study guide | [STUDY_GUIDE.md](./STUDY_GUIDE.md) |
+| BCA Reports | [report/](./report/) |
+
+---
+
+## License
+
+MIT — Built by [Vishal Singh](https://github.com/wVishal007)

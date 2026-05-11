@@ -1,6 +1,8 @@
 import { MistralAIEmbeddings } from "@langchain/mistralai";
 import { getMistralApiKey } from "../config";
 
+const BATCH_SIZE = 10;
+
 const embeddings = new MistralAIEmbeddings({
   apiKey: getMistralApiKey(),
 });
@@ -29,13 +31,22 @@ export async function generateEmbeddings(text: string): Promise<number[]> {
 export async function generateEmbeddingsBatch(
   texts: string[],
 ): Promise<number[][]> {
-  try {
-    const embeddingsList = await embeddings.embedDocuments(texts);
-    return embeddingsList;
-  } catch (error) {
-    console.error("Batch embedding error:", error);
-    return texts.map(() => []);
+  if (texts.length === 0) return [];
+  
+  const results: number[][] = [];
+  
+  for (let i = 0; i < texts.length; i += BATCH_SIZE) {
+    const batch = texts.slice(i, i + BATCH_SIZE);
+    try {
+      const batchEmbeddings = await embeddings.embedDocuments(batch);
+      results.push(...batchEmbeddings);
+    } catch (error) {
+      console.error(`Batch embedding error (batch ${Math.floor(i / BATCH_SIZE) + 1}):`, error);
+      results.push(...batch.map(() => []));
+    }
   }
+  
+  return results;
 }
 
 export function chunkText(

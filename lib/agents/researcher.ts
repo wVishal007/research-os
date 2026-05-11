@@ -2,6 +2,8 @@ import { StringOutputParser } from "@langchain/core/output_parsers";
 import { ChatPromptTemplate } from "@langchain/core/prompts";
 import { createFastModel } from "../model";
 import { searchWeb, SearchResult } from "../websearch";
+import { ragContextManager } from "../rag";
+import { getPromptsAdjustment } from "../feedback-memory";
 
 let model: ReturnType<typeof createFastModel> | null = null;
 
@@ -13,19 +15,30 @@ function getModel() {
 }
 
 const researcherPrompt = ChatPromptTemplate.fromTemplate(
-  "You are a senior research analyst. Your task is to produce a DETAILED, COMPREHENSIVE research report. " +
-  "TOPIC: {query}. " +
-  "DEPTH: {depth}. " +
-  "Research Questions to Answer: {subQuestions}. " +
-  "WEB SEARCH RESULTS (use these for current information): {webResults}. " +
-  "INSTRUCTIONS: " +
-  "1. Write EXTENSIVE paragraphs (not bullet points) for EACH research question - minimum 500 words each. " +
-  "2. Include specific examples, statistics, case studies, and real-world applications from the web search results. " +
-  "3. Reference specific organizations, studies, and experts. " +
-  "4. Discuss both benefits AND concerns/risks. " +
-  "5. Include diverse perspectives (positive, negative, neutral). " +
-  "6. Mention specific data points, percentages, and years where possible. " +
-  "Make the report THOROUGH and SUBSTANTIVE - at least 3000 words total with detailed paragraphs."
+  `You are a senior research analyst. Your task is to produce a DETAILED, COMPREHENSIVE research report.
+
+CRITICAL ACADEMIC INTEGRITY RULES:
+- NEVER copy directly from web results - ALWAYS paraphrase in your own words
+- Synthesize information from MULTIPLE sources, never rely on single source
+- Change sentence structure, vocabulary, and organization
+- Add citations as [1], [2], etc. for each claim
+
+TOPIC: {query}.
+DEPTH: {depth}.
+Research Questions to Answer: {subQuestions}.
+WEB SEARCH RESULTS (use these for current information): {webResults}.
+RELATED CONTEXT (from previous research): {ragContext}
+
+INSTRUCTIONS:
+1. Write EXTENSIVE paragraphs (not bullet points) for EACH research question - minimum 500 words each.
+2. Include specific examples, statistics, case studies, and real-world applications from the web search results.
+3. Reference specific organizations, studies, and experts with citations [1], [2], etc.
+4. Discuss both benefits AND concerns/risks.
+5. Include diverse perspectives (positive, negative, neutral).
+6. Mention specific data points, percentages, and years where possible.
+7. DEEPLY PARAPHRASE all source content - change words, structure, and flow.
+
+Make the report THOROUGH and SUBSTANTIVE - at least 3000 words total with detailed paragraphs.`
 );
 export interface ResearchResult {
   findings: Array<{
@@ -47,7 +60,18 @@ export async function researcherAgent(
   context: string = "",
 ): Promise<ResearchResult> {
   try {
-    const searchResults = await searchWeb(query, 10);
+    const depthNum = depth === "deep" ? 10 : depth === "medium" ? 7 : 5;
+    const adjustments = getPromptsAdjustment();
+    const numResults = adjustments.extraSources ? depthNum + 5 : depthNum;
+    
+    const searchResults = await searchWeb(query, numResults);
+    
+    if (searchResults.results.length < 3) {
+      console.log("[Researcher] Low results, triggering fallback search");
+      const fallbackResults = await searchWeb(`${query} research analysis`, 5);
+      searchResults.results = [...searchResults.results, ...fallbackResults.results];
+    }
+    
     const webResultsText = searchResults.results
       .map(r => `Title: ${r.title}\nURL: ${r.url}\nContent: ${r.content.slice(0, 500)}`)
       .join("\n\n");
@@ -56,6 +80,12 @@ export async function researcherAgent(
       .filter(r => r.url)
       .map(r => r.url);
 
+    const ragContext = await ragContextManager.enhanceResearch(
+      query,
+      context,
+      webSources
+    );
+
     const chatModel = getModel();
     
     const formattedPrompt = await researcherPrompt.format({
@@ -63,6 +93,7 @@ export async function researcherAgent(
       subQuestions: subQuestions.join("\n- "),
       depth,
       webResults: webResultsText || "No web results available",
+      ragContext: ragContext.enhancedQuery !== query ? ragContext.context.join("\n\n") : "",
     });
 
     const chain = chatModel.pipe(new StringOutputParser());

@@ -4,6 +4,96 @@ import { saveResearchResult, saveCachedResearch, getCachedResearch } from '@/lib
 import { isTestMode } from '@/lib/config';
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth';
+import { normalizeResearch } from '@/lib/normalizer/normalizeResearch';
+
+const EMPTY_REPORT = {
+  title: '', executiveSummary: '', introduction: '', keyFindings: [] as string[],
+  detailedAnalysis: '', implications: '', limitations: '', conclusion: '',
+  references: [] as string[], markdown: '', sections: [] as { heading: string; content: string }[],
+};
+
+const EMPTY_DEBATE = {
+  pro: [] as { claim: string; evidence: string; source?: string }[],
+  con: [] as { claim: string; evidence: string; source?: string }[],
+  judge: { winner: 'neutral' as const, verdict: '', reasoning: '', confidence: 0, score: { pro: 0, con: 0 }, keyInsights: [] as string[] },
+  balancedConclusion: '',
+};
+
+// Detect whether data is already in normalized ResearchOutput format
+// (has report/debate/sources) vs raw agent output (has reportResult/debateResult)
+function isNormalized(data: unknown): data is Record<string, unknown> {
+  if (!data || typeof data !== 'object') return false;
+  const obj = data as Record<string, unknown>;
+  return 'report' in obj && 'debate' in obj && 'sources' in obj && !('reportResult' in obj);
+}
+
+// Guarantee stable output shape — never send undefined/null sections
+function ensureShape(data: Record<string, unknown>): void {
+  const d = data as any;
+  d.report = d.report ?? EMPTY_REPORT;
+  d.debate = d.debate ?? EMPTY_DEBATE;
+  d.sources = Array.isArray(d.sources) ? d.sources : [];
+  d.trustScore = typeof d.trustScore === 'number' ? d.trustScore : 0;
+  d.confidenceScore = typeof d.confidenceScore === 'number' ? d.confidenceScore : 0;
+  d.plagiarismScore = typeof d.plagiarismScore === 'number' ? d.plagiarismScore : 0;
+  d.sourceReliability = typeof d.sourceReliability === 'number' ? d.sourceReliability : 0;
+  d.contradictionCount = typeof d.contradictionCount === 'number' ? d.contradictionCount : 0;
+}
+
+function sanitizeValue(value: unknown): string {
+  if (value === null || value === undefined) return "";
+  if (typeof value === 'string') return value;
+  if (typeof value === 'number' || typeof value === 'boolean') return String(value);
+  if (Array.isArray(value)) {
+    return value.map(sanitizeValue).join(' ');
+  }
+  if (typeof value === 'object') {
+    const obj = value as Record<string, unknown>;
+    const text = obj.text || obj.content || obj.title || obj.summary || obj.description || obj.main || obj.body;
+    if (text) return String(text);
+    const keys = Object.keys(obj).slice(0, 5);
+    return keys.map(k => sanitizeValue(obj[k])).join(' | ');
+  }
+  return String(value);
+}
+
+function sanitizeTextField(value: unknown): string {
+  const result = sanitizeValue(value);
+  return typeof result === 'string' ? result : String(result);
+}
+
+function sanitizeNestedValues(obj: unknown): unknown {
+  if (obj === null || obj === undefined) return null;
+  if (typeof obj === 'string' || typeof obj === 'number' || typeof obj === 'boolean') return obj;
+  if (Array.isArray(obj)) {
+    return obj.map(item => sanitizeNestedValues(item));
+  }
+  if (typeof obj === 'object') {
+    const record = obj as Record<string, unknown>;
+    const sanitized: Record<string, unknown> = {};
+    for (const key of Object.keys(record)) {
+      const value = record[key];
+      if (typeof value === 'string') {
+        sanitized[key] = value;
+      } else if (typeof value === 'number' || typeof value === 'boolean') {
+        sanitized[key] = value;
+      } else if (Array.isArray(value)) {
+        sanitized[key] = value.map(item => sanitizeNestedValues(item));
+      } else if (typeof value === 'object' && value !== null) {
+        const nestedStr = sanitizeTextField(value);
+        if (typeof nestedStr === 'string' && nestedStr.length > 200) {
+          sanitized[key] = nestedStr;
+        } else {
+          sanitized[key] = sanitizeNestedValues(value);
+        }
+      } else {
+        sanitized[key] = String(value);
+      }
+    }
+    return sanitized;
+  }
+  return obj;
+}
 
 interface ResearchRequest {
   query: string;
@@ -18,45 +108,65 @@ export async function POST(
     const body: ResearchRequest = await request.json();
 
     if (!body.query || typeof body.query !== 'string') {
-      return NextResponse.json(
-        { error: 'Query is required' },
-        { status: 400 },
-      );
+      return NextResponse.json({ error: 'Query is required' }, { status: 400 });
     }
 
     const depth = body.depth || 'medium';
     if (!['basic', 'medium', 'deep'].includes(depth)) {
-      return NextResponse.json(
-        { error: 'Invalid depth. Must be basic, medium, or deep' },
-        { status: 400 },
-      );
+      return NextResponse.json({ error: 'Invalid depth. Must be basic, medium, or deep' }, { status: 400 });
     }
 
     const session = await getServerSession(authOptions) as { user?: { id?: string } } | null;
     const userId = session?.user?.id || 'guest';
     const useCache = body.useCache !== false && !isTestMode();
-    
+
     const normalizedQuery = body.query.toLowerCase().trim();
 
+    // ── Check cache ──────────────────────────────────────────
     if (useCache) {
       const cached = await getCachedResearch(normalizedQuery, depth);
       if (cached) {
-        console.log('Using cached research result for:', body.query);
+        console.log('[SSE] Cache hit for:', body.query);
+        // Cache already stores normalized ResearchOutput — use directly
+        const reNormalized = isNormalized(cached) ? cached : normalizeResearch(cached);
+        const cacheResultData = {
+          success: true,
+          query: body.query,
+          report: reNormalized.report,
+          dissertation: reNormalized.dissertation,
+          synopsis: reNormalized.synopsis,
+          progressReports: reNormalized.progressReports,
+          debate: reNormalized.debate,
+          confidenceScore: reNormalized.confidenceScore,
+          trustScore: reNormalized.trustScore,
+          plagiarismScore: reNormalized.plagiarismScore,
+          sourceReliability: reNormalized.sourceReliability,
+          contradictionCount: reNormalized.contradictionCount,
+          sources: reNormalized.sources,
+          graphData: reNormalized.graphData,
+          executionTime: reNormalized.executionTime,
+        };
+        ensureShape(cacheResultData);
+
+        console.log('[SSE] Cache hit — using cached ResearchOutput:', {
+          hasReport: !!reNormalized.report?.title,
+          sourcesCount: reNormalized.sources?.length,
+          trustScore: reNormalized.trustScore,
+        });
+
         const encoder = new TextEncoder();
         const stream = new ReadableStream({
           start(controller) {
-            controller.enqueue(encoder.encode('data: {\"type\":\"stage\",\"data\":{\"status\":\"complete\",\"message\":\"Using cached result\"}}\n\n'));
-            controller.enqueue(encoder.encode(`data: {\"type\":\"complete\",\"data\":${JSON.stringify({ ...cached, success: true })}}\n\n`));
+            controller.enqueue(encoder.encode('data: {"type":"stage","data":{"status":"complete","message":"Using cached result"}}\n\n'));
+            controller.enqueue(encoder.encode(`data: {"type":"complete","data":${JSON.stringify(cacheResultData)}}\n\n`));
             controller.close();
           },
         });
         return new NextResponse(stream, {
-          headers: {
-            'Content-Type': 'text/event-stream',
-            'Cache-Control': 'no-cache',
-          },
+          headers: { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache' },
         });
       }
+      console.log('[SSE] Cache miss for:', body.query);
     }
 
     const encoder = new TextEncoder();
@@ -69,119 +179,123 @@ export async function POST(
 
         const onProgress: ProgressCallback = (event) => {
           sendEvent(event);
+          // Trace non-complete events
+          if (event.type !== 'flow_complete' && event.type !== 'complete') {
+            console.log('[SSE] Event:', event.type, typeof event.data === 'object' ? JSON.stringify(event.data).slice(0, 100) : event.data);
+          }
         };
 
         try {
-          sendEvent({ type: 'stage', data: { status: 'planning', message: '🧠 Planning research strategy...' } });
+          sendEvent({ type: 'stage', data: { status: 'planning', message: 'Planning research strategy...' } });
 
           const researchResult = await runResearchFlow(body.query, depth, onProgress);
 
           if (!researchResult.success) {
-            sendEvent({ 
-              type: 'error', 
-              data: { message: researchResult.state.error || 'Research failed' } 
-            });
+            sendEvent({ type: 'error', data: { message: researchResult.state.error || 'Research failed' } });
             controller.close();
             return;
           }
 
-          const sources =
-            researchResult.state.researchResult?.findings
-              .flatMap((f) => f.sources)
-              .filter((s, i, arr) => arr.indexOf(s) === i)
-              .slice(0, 10) || [];
+          const rawData = {
+            query: body.query,
+            depth,
+            reportResult: researchResult.state.reportResult!,
+            dissertationResult: researchResult.state.dissertationResult,
+            synopsisResult: researchResult.state.synopsisResult,
+            progressReports: researchResult.state.progressReports,
+            debateResult: researchResult.state.debateResult,
+            researchResult: researchResult.state.researchResult,
+            factCheckResult: researchResult.state.factCheckResult,
+            contradictionResult: researchResult.state.contradictionResult,
+            confidenceScore: researchResult.state.confidenceScore,
+            executionTime: researchResult.executionTime,
+            graphData: researchResult.graphData,
+            trustScore: researchResult.state.trustScore,
+            sourceReliability: researchResult.state.sourceReliability,
+            plagiarismScore: researchResult.state.plagiarismScore,
+            contradictionCount: researchResult.state.contradictionCount,
+          };
 
+          const normalized = normalizeResearch(rawData as any);
+
+          console.log('[SSE] Normalized output:', {
+            reportTitle: normalized.report.title?.slice(0, 50),
+            debatePro: normalized.debate.pro.length,
+            debateCon: normalized.debate.con.length,
+            sourcesCount: normalized.sources.length,
+            trustScore: normalized.trustScore,
+            confidenceScore: normalized.confidenceScore,
+          });
+
+          // ── Save to MongoDB ────────────────────────────────
           try {
             await saveResearchResult({
               userId,
-              id: Math.random().toString(36).substring(2, 15),
+              id: crypto.randomUUID(),
               query: body.query,
               depth,
               status: 'completed',
-              plannerOutput: researchResult.state.plannerOutput!,
-              researchResult: researchResult.state.researchResult!,
-              factCheckResult: researchResult.state.factCheckResult!,
-              contradictionResult: researchResult.state.contradictionResult!,
-              synthesisResult: {
-                title: researchResult.state.synthesisResult?.title || '',
-                executiveSummary: researchResult.state.synthesisResult?.executiveSummary || '',
-                keyInsights: researchResult.state.synthesisResult?.keyInsights || [],
-                sections: researchResult.state.synthesisResult?.sections || [],
-                detailedAnalysis: researchResult.state.synthesisResult?.detailedAnalysis || '',
-                implications: researchResult.state.synthesisResult?.implications || '',
-                limitations: researchResult.state.synthesisResult?.limitations || '',
-                conclusion: researchResult.state.synthesisResult?.conclusion || '',
-                references: researchResult.state.synthesisResult?.references || [],
-                confidenceScore: researchResult.state.synthesisResult?.confidenceScore || 0,
-              },
-              reportResult: researchResult.state.reportResult!,
-              dissertationResult: researchResult.state.dissertationResult || undefined,
-              synopsisResult: researchResult.state.synopsisResult || undefined,
-              progressReports: researchResult.state.progressReports || undefined,
-              confidenceScore: researchResult.state.confidenceScore,
+              ...normalized,
+              plannerOutput: researchResult.state.plannerOutput,
               executionTime: researchResult.executionTime,
-              graphData: researchResult.graphData,
             });
+            console.log('[SSE] Saved to MongoDB');
           } catch (dbError) {
-            console.error('Failed to save to database:', dbError);
+            console.error('[SSE] Failed to save to database:', dbError);
           }
 
+          // ── Build debate data ──────────────────────────────
+          const debateData = normalized.debate ? {
+            pro: normalized.debate.pro.slice(0, 5),
+            con: normalized.debate.con.slice(0, 5),
+            judge: normalized.debate.judge,
+            balancedConclusion: researchResult.state.debateResult?.balancedConclusion || "",
+          } : null;
+
+          // ── Build complete result ─────────────────────────
           const resultData = {
             success: true,
-            report: researchResult.state.reportResult
-              ? {
-                  title: researchResult.state.reportResult.title,
-                  executiveSummary: researchResult.state.reportResult.executiveSummary,
-                  introduction: researchResult.state.reportResult.introduction,
-                  keyFindings: researchResult.state.reportResult.keyFindings,
-                  detailedAnalysis: researchResult.state.reportResult.detailedAnalysis,
-                  implications: researchResult.state.reportResult.implications,
-                  limitations: researchResult.state.reportResult.limitations,
-                  conclusion: researchResult.state.reportResult.conclusion,
-                  references: researchResult.state.reportResult.references,
-                  markdown: researchResult.state.reportResult.markdown,
-                }
-              : null,
-            dissertation: researchResult.state.dissertationResult || null,
-            synopsis: researchResult.state.synopsisResult || null,
-            progressReports: researchResult.state.progressReports || null,
-            confidenceScore: researchResult.state.confidenceScore,
-            sources,
-            graphData: researchResult.graphData,
-            executionTime: researchResult.executionTime,
+            query: body.query,
+            report: normalized.report,
+            dissertation: normalized.dissertation,
+            synopsis: normalized.synopsis,
+            progressReports: normalized.progressReports,
+            debate: debateData,
+            confidenceScore: normalized.confidenceScore,
+            trustScore: normalized.trustScore,
+            plagiarismScore: normalized.plagiarismScore,
+            sourceReliability: normalized.sourceReliability,
+            contradictionCount: normalized.contradictionCount,
+            sources: normalized.sources,
+            graphData: normalized.graphData,
+            executionTime: normalized.executionTime,
           };
 
+          // ── Cache the result ──────────────────────────────
           if (useCache) {
             try {
-              await saveCachedResearch(normalizedQuery, depth, {
-                report: resultData.report,
-                dissertation: resultData.dissertation,
-                synopsis: resultData.synopsis,
-                progressReports: resultData.progressReports,
-                confidenceScore: resultData.confidenceScore,
-                sources,
-                graphData: resultData.graphData,
-                executionTime: resultData.executionTime,
-              });
+              await saveCachedResearch(normalizedQuery, depth, resultData);
+              console.log('[SSE] Saved to cache');
             } catch (cacheError) {
-              console.error('Failed to save cache:', cacheError);
+              console.error('[SSE] Failed to save cache:', cacheError);
             }
           }
 
-          sendEvent({
-            type: 'complete',
-            data: resultData,
+          ensureShape(resultData);
+          sendEvent({ type: 'complete', data: resultData });
+
+          console.log('[SSE] Sent complete event:', {
+            hasReport: !!normalized.report.title,
+            hasDebate: !!normalized.debate.pro.length,
+            sourcesCount: normalized.sources.length,
           });
 
         } catch (error) {
-          console.error('Research flow error:', error);
+          console.error('[SSE] Research flow error:', error);
           try {
-            sendEvent({ 
-              type: 'error', 
-              data: { message: error instanceof Error ? error.message : 'Internal server error' } 
-            });
+            sendEvent({ type: 'error', data: { message: error instanceof Error ? error.message : 'Internal server error' } });
           } catch (sendError) {
-            console.error('Failed to send error event:', sendError);
+            console.error('[SSE] Failed to send error event:', sendError);
           }
         }
 
@@ -197,7 +311,7 @@ export async function POST(
       },
     });
   } catch (error) {
-    console.error('Research API error:', error);
+    console.error('[SSE] Research API error:', error);
     return NextResponse.json(
       { error: error instanceof Error ? error.message : 'Internal server error' },
       { status: 500 },
@@ -214,11 +328,7 @@ export async function GET(): Promise<NextResponse> {
       POST: {
         path: '/api/research/stream',
         description: 'Run autonomous research with streaming updates',
-        body: {
-          query: 'string (required)',
-          depth: 'basic | medium | deep',
-          useCache: 'boolean (optional, default true)',
-        },
+        body: { query: 'string (required)', depth: 'basic | medium | deep', useCache: 'boolean (optional, default true)' },
         response: 'Server-Sent Events (SSE) stream',
       },
     },

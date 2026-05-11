@@ -13,9 +13,11 @@ function getModel() {
 }
 
 const dissertationPrompt = ChatPromptTemplate.fromTemplate(
-  "Write a detailed academic dissertation about: {query}. " +
+  "Write a comprehensive academic dissertation about: {query}. " +
   "Use this research data: {synthesisData}. " +
-  "Return ONLY JSON format with title, chapters array with title and content, and references array."
+  "The dissertation MUST have at least 6 chapters, each with substantial content (500-1000 words per chapter). " +
+  "Include chapters such as: Introduction, Literature Review, Methodology, Analysis, Discussion, Conclusion. " +
+  "Return ONLY valid JSON format with title (string), chapters (array of objects with title and content as strings), and references (array of strings)."
 );
 
 export interface DissertationChapter {
@@ -41,7 +43,10 @@ export async function generateDissertation(
     const chain = dissertationPrompt.pipe(chatModel).pipe(new StringOutputParser());
     const result = await chain.invoke({ synthesisData, query });
 
-    return parseDissertation(result, query);
+    const dissResult = parseDissertation(result, query);
+    const dissWords = dissResult.chapters.reduce((s, ch) => s + ch.content.split(/\s+/).length, 0);
+    console.log(`[Dissertation] ${dissResult.chapters.length} chapters, ~${dissWords}w, ${dissResult.references.length} refs`);
+    return dissResult;
   } catch (error) {
     console.error("Dissertation generation error:", error);
     return {
@@ -66,17 +71,17 @@ function parseDissertation(text: string, fallbackTitle: string): Dissertation {
     const jsonMatch = text.match(/\{[\s\S]*\}/);
     if (jsonMatch) {
       const parsed = JSON.parse(jsonMatch[0]);
-      const cleaned = validateAndCleanOutput(parsed as Record<string, unknown>) as Record<string, unknown>;
-      const chapters = Array.isArray(cleaned.chapters) ? (cleaned.chapters as Array<{title: string; content: string}>).map((ch: any, idx: number) => ({
+      const cleaned = validateAndCleanOutput(parsed as Record<string, unknown>, true) as Record<string, unknown>;
+      const chapters = Array.isArray(cleaned.chapters) ? (cleaned.chapters as Array<{title?: string; content?: string}>).map((ch: any, idx: number) => ({
         number: idx + 1,
-        title: ch.title || `Chapter ${idx + 1}`,
-        content: ch.content || "",
+        title: ch?.title || `Chapter ${idx + 1}`,
+        content: ch?.content || "",
       })) : [];
       
       return {
         title: (cleaned.title as string) || fallbackTitle,
         chapters,
-        references: Array.isArray(cleaned.references) ? cleaned.references as string[] : [],
+        references: Array.isArray(cleaned.references) ? cleaned.references.filter(Boolean) as string[] : [],
         totalChapters: chapters.length,
         wordCount: text.split(/\s+/).length,
       };
@@ -99,11 +104,23 @@ function parseDissertation(text: string, fallbackTitle: string): Dissertation {
   }
 
   if (chapters.length === 0) {
-    chapters.push({
-      number: 1,
-      title: "Introduction",
-      content: text.slice(0, 3000),
+    const words = text.split(/\s+/);
+    const wordsPerChapter = Math.max(500, Math.floor(words.length / 6));
+    const sectionTitles = [
+      "Introduction", "Literature Review", "Methodology",
+      "Analysis and Findings", "Discussion", "Conclusion and Recommendations",
+    ];
+    sectionTitles.forEach((title, idx) => {
+      const start = idx * wordsPerChapter;
+      const end = Math.min(start + wordsPerChapter, words.length);
+      const content = words.slice(start, end).join(" ");
+      if (content.trim().length > 50) {
+        chapters.push({ number: idx + 1, title, content: content.trim() });
+      }
     });
+    if (chapters.length === 0) {
+      chapters.push({ number: 1, title: "Introduction", content: text.slice(0, 3000) });
+    }
   }
 
   const referencesMatch = text.match(/(?:REFERENCES|References)(?:\s+\([^)]+\))?\s*\n([\s\S]*?)$/i);

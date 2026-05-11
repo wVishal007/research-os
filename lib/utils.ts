@@ -19,15 +19,15 @@ export function truncate(str: string, length: number): string {
 }
 
 export function generateId(): string {
-  return Math.random().toString(36).substring(2, 15);
+  return crypto.randomUUID();
 }
 
-export function validateAndCleanOutput(obj: Record<string, unknown>): Record<string, unknown> {
+export function validateAndCleanOutput(obj: Record<string, unknown>, preserveNulls = false): Record<string, unknown> {
   const cleaned: Record<string, unknown> = {};
   
   for (const [key, value] of Object.entries(obj)) {
     if (value === null || value === undefined) {
-      cleaned[key] = "";
+      cleaned[key] = preserveNulls ? null : "";
       continue;
     }
     
@@ -50,14 +50,14 @@ export function validateAndCleanOutput(obj: Record<string, unknown>): Record<str
         cleaned[key] = value.map((v: string) => removeDuplicateSentences(v.trim())).filter(Boolean);
       } else {
         cleaned[key] = value.map((v: unknown) => 
-          typeof v === "object" && v !== null ? validateAndCleanOutput(v as Record<string, unknown>) : v
+          typeof v === "object" && v !== null ? validateAndCleanOutput(v as Record<string, unknown>, preserveNulls) : v
         );
       }
       continue;
     }
     
     if (typeof value === "object") {
-      cleaned[key] = validateAndCleanOutput(value as Record<string, unknown>);
+      cleaned[key] = validateAndCleanOutput(value as Record<string, unknown>, preserveNulls);
       continue;
     }
     

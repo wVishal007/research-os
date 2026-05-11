@@ -27,9 +27,50 @@ function createMistralModel(
     apiKey,
     modelName: model,
     temperature,
-    maxRetries: 2,
-    maxConcurrency: 5,
+    maxRetries: 3,
+    maxConcurrency: 3,
   });
+
+  // Circuit breaker: pause all calls for 60s after 5 consecutive 429s
+  let consecutive429s = 0;
+  let circuitOpenUntil = 0;
+
+  // Wrap invoke with exponential backoff for 429 rate limits
+  const originalInvoke = instance.invoke.bind(instance);
+  instance.invoke = async (input: any, options?: any) => {
+    if (Date.now() < circuitOpenUntil) {
+      const waitMs = circuitOpenUntil - Date.now();
+      console.log(`[Model] Circuit breaker: pausing ${waitMs}ms (burst of ${consecutive429s} 429s)`);
+      await new Promise(r => setTimeout(r, waitMs));
+    }
+
+    const delays = [1000, 2000, 4000, 8000, 15000];
+    let lastError: any;
+    for (let attempt = 0; attempt <= delays.length; attempt++) {
+      try {
+        const response = await originalInvoke(input, options);
+        const content = typeof response?.content === "string" ? response.content : "";
+        const wordCount = content ? content.split(/\s+/).length : 0;
+        console.log(`[LLM] ${model} → OK ${wordCount}w ${content.length}c`);
+        consecutive429s = 0;
+        return response;
+      } catch (err: any) {
+        lastError = err;
+        const isRateLimit = err?.status === 429 || err?.statusCode === 429 || (err?.message && err.message.includes('429'));
+        if (!isRateLimit || attempt >= delays.length) {
+          console.log(`[LLM] ${model} → FAIL (${err?.status || 'error'})`);
+          throw err;
+        }
+        consecutive429s++;
+        if (consecutive429s >= 5) {
+          circuitOpenUntil = Date.now() + 60000;
+          console.log(`[Model] Circuit breaker OPEN for 60s (${consecutive429s} consecutive 429s)`);
+        }
+        await new Promise(r => setTimeout(r, delays[attempt]));
+      }
+    }
+    throw lastError;
+  };
   
   modelCache.set(cacheKey, instance);
   return instance;

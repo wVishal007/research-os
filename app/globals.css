@@ -6,17 +6,17 @@
   :root {
     --background: 224 71.4% 4.1%;
     --foreground: 210 40% 98%;
-    --card: 224 71.4% 4.1%;
+    --card: 224 71.4% 6.5%;
     --card-foreground: 210 40% 98%;
-    --popover: 224 71.4% 4.1%;
+    --popover: 224 71.4% 6.5%;
     --popover-foreground: 210 40% 98%;
     --primary: 262.83 83.27% 57.8%;
     --primary-foreground: 210 40% 98%;
     --secondary: 223.47 47.4% 11.2%;
     --secondary-foreground: 210 40% 98%;
-    --muted: 223.47 47.4% 11.2%;
+    --muted: 223.47 47.4% 15.2%;
     --muted-foreground: 215 20.2% 65.1%;
-    --accent: 223.47 47.4% 11.2%;
+    --accent: 223.47 47.4% 15.2%;
     --accent-foreground: 210 40% 98%;
     --destructive: 0 62.8% 30.6%;
     --destructive-foreground: 210 40% 98%;
@@ -27,22 +27,22 @@
   }
 
   .light, [data-theme="light"] {
-    --background: 0 0% 100%;
+    --background: 0 0% 98%;
     --foreground: 222.2 84% 4.4%;
     --card: 0 0% 100%;
     --card-foreground: 222.2 84% 4.4%;
     --popover: 0 0% 100%;
     --popover-foreground: 222.2 84% 4.4%;
     --primary: 262.83 83.27% 57.8%;
-    --primary-foreground: 210 40% 98%;
+    --primary-foreground: 0 0% 100%;
     --secondary: 210 40% 96.1%;
     --secondary-foreground: 222.2 47.4% 11.2%;
-    --muted: 210 40% 96.1%;
+    --muted: 210 40% 90%;
     --muted-foreground: 215.4 16.3% 46.9%;
-    --accent: 210 40% 96.1%;
+    --accent: 210 40% 90%;
     --accent-foreground: 222.2 47.4% 11.2%;
     --destructive: 0 84.2% 60.2%;
-    --destructive-foreground: 210 40% 98%;
+    --destructive-foreground: 0 0% 100%;
     --border: 214.3 31.8% 91.4%;
     --input: 214.3 31.8% 91.4%;
     --ring: 262.83 83.27% 57.8%;
@@ -64,7 +64,7 @@
 .glass {
   background: rgba(255, 255, 255, 0.05);
   backdrop-filter: blur(10px);
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  border: 1px solid var(--border);
 }
 
 .glass-card {
@@ -74,23 +74,27 @@
     rgba(255, 255, 255, 0.02) 100%
   );
   backdrop-filter: blur(20px);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  border: 1px solid var(--border);
 }
 
 .light .glass-card,
-[data-theme="light"] .glass-card {
+[data-theme="light"] .glass-card,
+.light_mode .glass-card {
   background: linear-gradient(
     135deg,
-    rgba(255, 255, 255, 0.8) 0%,
-    rgba(255, 255, 255, 0.95) 100%
+    rgba(248, 250, 252, 0.95) 0%,
+    rgba(248, 250, 252, 0.85) 100%
   );
-  border: 1px solid rgba(0, 0, 0, 0.08);
+  border: 1px solid var(--border);
+  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
 }
 
 .light .glass,
-[data-theme="light"] .glass {
-  background: rgba(255, 255, 255, 0.8);
-  border: 1px solid rgba(0, 0, 0, 0.1);
+[data-theme="light"] .glass,
+.light_mode .glass {
+  background: rgba(255, 255, 255, 0.95);
+  border: 1px solid var(--border);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
 }
 
 .gradient-border {

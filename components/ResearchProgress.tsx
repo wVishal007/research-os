@@ -1,7 +1,7 @@
 "use client";
 
-import { motion } from "framer-motion";
-import { Loader2, CheckCircle2, Circle, AlertCircle } from "lucide-react";
+import { motion, AnimatePresence } from "framer-motion";
+import { Loader2, CheckCircle2, Circle, AlertCircle, Brain, Database, Shield, GitBranch, Lightbulb, Layers, FileText, BookOpen } from "lucide-react";
 
 export type ProgressStatus =
   | "idle"
@@ -20,18 +20,20 @@ interface StageInfo {
   key: ProgressStatus;
   label: string;
   emoji: string;
+  icon: React.ReactNode;
   range: [number, number];
+  description: string;
 }
 
 const STAGES: StageInfo[] = [
-  { key: "planning", label: "Planning research strategy", emoji: "🧠", range: [5, 15] },
-  { key: "researching", label: "Searching and gathering information", emoji: "🔍", range: [15, 50] },
-  { key: "fact_checking", label: "Validating facts and claims", emoji: "✅", range: [50, 60] },
-  { key: "analyzing_contradictions", label: "Analyzing contradictions", emoji: "🔀", range: [60, 70] },
-  { key: "reflecting", label: "Reflecting on findings", emoji: "💡", range: [70, 80] },
-  { key: "synthesizing", label: "Synthesizing insights", emoji: "✨", range: [80, 92] },
-  { key: "generating_report", label: "Writing comprehensive report", emoji: "✍️", range: [92, 98] },
-  { key: "generating_extras", label: "Generating additional content", emoji: "📝", range: [98, 100] },
+  { key: "planning", label: "Planning", emoji: "🧠", icon: <Brain className="w-4 h-4" />, range: [5, 15], description: "Analyzing query and creating research strategy" },
+  { key: "researching", label: "Researching", emoji: "🔍", icon: <Database className="w-4 h-4" />, range: [15, 50], description: "Gathering information from multiple sources" },
+  { key: "fact_checking", label: "Validating", emoji: "✅", icon: <Shield className="w-4 h-4" />, range: [50, 60], description: "Verifying facts and checking reliability" },
+  { key: "analyzing_contradictions", label: "Analyzing", emoji: "🔀", icon: <GitBranch className="w-4 h-4" />, range: [60, 70], description: "Detecting conflicts and inconsistencies" },
+  { key: "reflecting", label: "Reflecting", emoji: "💡", icon: <Lightbulb className="w-4 h-4" />, range: [70, 80], description: "Improving content and addressing weaknesses" },
+  { key: "synthesizing", label: "Synthesizing", emoji: "✨", icon: <Layers className="w-4 h-4" />, range: [80, 92], description: "Combining all findings into coherent insights" },
+  { key: "generating_report", label: "Writing", emoji: "✍️", icon: <FileText className="w-4 h-4" />, range: [92, 98], description: "Generating comprehensive report" },
+  { key: "generating_extras", label: "Creating", emoji: "📝", icon: <BookOpen className="w-4 h-4" />, range: [98, 100], description: "Creating dissertation and synopsis" },
 ];
 
 interface ResearchProgressProps {
@@ -39,6 +41,8 @@ interface ResearchProgressProps {
   progress: number;
   sourcesCount?: number;
   error?: string | null;
+  stageMessage?: string;
+  detail?: string;
 }
 
 export default function ResearchProgress({
@@ -46,6 +50,8 @@ export default function ResearchProgress({
   progress,
   sourcesCount = 0,
   error,
+  stageMessage,
+  detail,
 }: ResearchProgressProps) {
   const getCurrentStage = (): StageInfo | undefined => {
     if (status === "complete") return undefined;
@@ -61,7 +67,7 @@ export default function ResearchProgress({
   const currentStage = getCurrentStage();
   const stageIndex = getStageIndex();
 
-  const getStatusIcon = (stageKey: ProgressStatus, idx: number) => {
+  const getStatusIcon = (stage: StageInfo, idx: number) => {
     if (status === "error") {
       return <AlertCircle className="w-4 h-4 text-red-500" />;
     }
@@ -96,7 +102,7 @@ export default function ResearchProgress({
           <span className="text-muted-foreground">Progress</span>
           <span className="font-medium text-violet-400">{Math.round(progress)}%</span>
         </div>
-        <div className="h-2 bg-slate-800 rounded-full overflow-hidden">
+        <div className="h-2 dark:bg-slate-800 bg-slate-200 rounded-full overflow-hidden">
           <motion.div
             className="h-full bg-gradient-to-r from-violet-600 to-purple-600"
             initial={{ width: 0 }}
@@ -106,64 +112,92 @@ export default function ResearchProgress({
         </div>
       </div>
 
-      <div className="space-y-2">
-        {STAGES.slice(0, -1).map((stage, idx) => (
+      <AnimatePresence mode="wait">
+        {currentStage && status !== "complete" && status !== "error" && (
+          <motion.div
+            key={status}
+            initial={{ opacity: 0, y: -10 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 10 }}
+            className="flex items-center gap-3 p-3 bg-violet-500/10 border border-violet-500/30 rounded-lg"
+          >
+            <motion.div
+              animate={{ scale: [1, 1.1, 1] }}
+              transition={{ repeat: Infinity, duration: 1.5 }}
+              className="p-2 bg-violet-500 rounded-lg text-white"
+            >
+              {currentStage.icon}
+            </motion.div>
+            <div className="flex-1">
+              <p className="text-sm font-medium text-white">
+                {currentStage.emoji} {stageMessage || currentStage.label}
+              </p>
+              <p className="text-xs text-violet-300">{detail || currentStage.description}</p>
+            </div>
+            <motion.span
+              animate={{ opacity: [0.5, 1, 0.5] }}
+              transition={{ repeat: Infinity, duration: 1 }}
+              className="text-xs text-violet-400"
+            >
+              {Math.round(progress)}%
+            </motion.span>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      <div className="space-y-1">
+        {STAGES.map((stage, idx) => (
           <motion.div
             key={stage.key}
-            initial={{ opacity: 0, x: -20 }}
+            initial={{ opacity: 0, x: -10 }}
             animate={{ opacity: 1, x: 0 }}
-            transition={{ delay: idx * 0.05 }}
-            className={`flex items-center gap-3 p-2 rounded-lg transition-all ${
-              idx === stageIndex
-                ? "bg-violet-500/10 border border-violet-500/30"
+            transition={{ delay: idx * 0.03 }}
+            className={`flex items-center gap-3 py-2 px-3 rounded-lg transition-all ${
+              idx === stageIndex && status !== "complete"
+                ? "bg-violet-500/10 border-l-2 border-violet-500"
                 : idx < stageIndex
-                  ? "bg-green-500/5"
-                  : "bg-transparent"
+                  ? "bg-green-500/5 border-l-2 border-green-500/50"
+                  : "bg-transparent border-l-2 border-transparent"
             }`}
           >
-            <div
-              className={`p-1.5 rounded-md transition-all ${
-                idx === stageIndex
-                  ? "bg-violet-500 text-white shadow-lg shadow-violet-500/30"
-                  : idx < stageIndex
-                    ? "bg-green-500 text-white"
-                    : "bg-slate-700 text-slate-500"
-              }`}
+             <div
+               className={`p-1.5 rounded-md transition-all ${
+                 idx === stageIndex && status !== "complete"
+                   ? "dark:bg-violet-500 bg-violet-400 text-white shadow-lg dark:shadow-violet-500/30 shadow-violet-400/30"
+                   : idx < stageIndex
+                     ? "dark:bg-green-500 bg-green-400 text-white"
+                     : "dark:bg-slate-700 bg-slate-300 dark:text-slate-500 text-slate-400"
+               }`}
             >
-              {getStatusIcon(stage.key, idx)}
+              {getStatusIcon(stage, idx)}
             </div>
             <span
-              className={`text-sm ${
-                idx === stageIndex
-                  ? "text-white font-medium"
-                  : idx < stageIndex
-                    ? "text-green-400"
-                    : "text-slate-500"
-              }`}
+               className={`text-sm ${
+                 idx === stageIndex && status !== "complete"
+                   ? "dark:text-white text-violet-600 font-medium"
+                   : idx < stageIndex
+                     ? "dark:text-green-400 text-green-600"
+                     : "dark:text-slate-500 text-slate-400"
+               }`}
             >
               {stage.emoji} {stage.label}
             </span>
-            {idx === stageIndex && currentStage && (
-              <motion.span
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                className="ml-auto text-xs text-violet-400"
-              >
-                {Math.round(progress)}%
-              </motion.span>
-            )}
           </motion.div>
         ))}
       </div>
 
       {sourcesCount > 0 && (
         <motion.div
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="text-sm text-blue-400 flex items-center gap-2"
+          initial={{ opacity: 0, scale: 0.95 }}
+          animate={{ opacity: 1, scale: 1 }}
+          className="text-sm text-blue-400 flex items-center gap-2 p-2 bg-blue-500/10 rounded-lg"
         >
-          <span className="w-2 h-2 rounded-full bg-blue-500 animate-pulse" />
-          Found {sourcesCount} source{sourcesCount !== 1 ? "s" : ""}...
+          <motion.span
+            animate={{ scale: [1, 1.2, 1] }}
+            transition={{ repeat: Infinity, duration: 1 }}
+            className="w-2 h-2 rounded-full bg-blue-500"
+          />
+          Found {sourcesCount} unique source{sourcesCount !== 1 ? "s" : ""}
         </motion.div>
       )}
 
