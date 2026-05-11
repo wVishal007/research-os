@@ -148,10 +148,11 @@ export async function POST(
         };
         ensureShape(cacheResultData);
 
+        const cachedOut = reNormalized as any;
         console.log('[SSE] Cache hit — using cached ResearchOutput:', {
-          hasReport: !!reNormalized.report?.title,
-          sourcesCount: reNormalized.sources?.length,
-          trustScore: reNormalized.trustScore,
+          hasReport: !!cachedOut.report?.title,
+          sourcesCount: cachedOut.sources?.length,
+          trustScore: cachedOut.trustScore,
         });
 
         const encoder = new TextEncoder();

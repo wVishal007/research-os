@@ -19,26 +19,8 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Try to use existing LLM service if available
-    let insights: Array<{ title: string; description: string; type?: string }> = [];
-
-    try {
-      // Attempt to call existing research service or LLM
-      const { runResearch } = await import("@/lib/services/researchService");
-      // Use a lightweight prompt for insights
-      const prompt = `Analyze this dataset and provide 3-5 key insights:
-Dataset: ${summary.fileName}
-Rows: ${summary.rowCount}, Columns: ${summary.columnCount}
-Columns: ${summary.columns?.map((c: any) => `${c.name} (${c.type})`).join(", ")}
-
-Provide insights about patterns, data quality, and recommendations.`;
-
-      // Fallback: generate rule-based insights
-      insights = generateFallbackInsights(summary);
-    } catch {
-      // If LLM call fails, use fallback
-      insights = generateFallbackInsights(summary);
-    }
+    // Generate rule-based insights (LLM service unavailable in current build)
+    const insights = generateFallbackInsights(summary);
 
     return NextResponse.json({
       success: true,
