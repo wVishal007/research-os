@@ -6,6 +6,40 @@ import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth';
 import { normalizeResearch } from '@/lib/normalizer/normalizeResearch';
 
+const EMPTY_REPORT = {
+  title: '', executiveSummary: '', introduction: '', keyFindings: [] as string[],
+  detailedAnalysis: '', implications: '', limitations: '', conclusion: '',
+  references: [] as string[], markdown: '', sections: [] as { heading: string; content: string }[],
+};
+
+const EMPTY_DEBATE = {
+  pro: [] as { claim: string; evidence: string; source?: string }[],
+  con: [] as { claim: string; evidence: string; source?: string }[],
+  judge: { winner: 'neutral' as const, verdict: '', reasoning: '', confidence: 0, score: { pro: 0, con: 0 }, keyInsights: [] as string[] },
+  balancedConclusion: '',
+};
+
+// Detect whether data is already in normalized ResearchOutput format
+// (has report/debate/sources) vs raw agent output (has reportResult/debateResult)
+function isNormalized(data: unknown): data is Record<string, unknown> {
+  if (!data || typeof data !== 'object') return false;
+  const obj = data as Record<string, unknown>;
+  return 'report' in obj && 'debate' in obj && 'sources' in obj && !('reportResult' in obj);
+}
+
+// Guarantee stable output shape — never send undefined/null sections
+function ensureShape(data: Record<string, unknown>): void {
+  const d = data as any;
+  d.report = d.report ?? EMPTY_REPORT;
+  d.debate = d.debate ?? EMPTY_DEBATE;
+  d.sources = Array.isArray(d.sources) ? d.sources : [];
+  d.trustScore = typeof d.trustScore === 'number' ? d.trustScore : 0;
+  d.confidenceScore = typeof d.confidenceScore === 'number' ? d.confidenceScore : 0;
+  d.plagiarismScore = typeof d.plagiarismScore === 'number' ? d.plagiarismScore : 0;
+  d.sourceReliability = typeof d.sourceReliability === 'number' ? d.sourceReliability : 0;
+  d.contradictionCount = typeof d.contradictionCount === 'number' ? d.contradictionCount : 0;
+}
+
 function sanitizeValue(value: unknown): string {
   if (value === null || value === undefined) return "";
   if (typeof value === 'string') return value;
@@ -93,8 +127,8 @@ export async function POST(
       const cached = await getCachedResearch(normalizedQuery, depth);
       if (cached) {
         console.log('[SSE] Cache hit for:', body.query);
-        // Re-normalize cache data to ensure format consistency
-        const reNormalized = normalizeResearch(cached);
+        // Cache already stores normalized ResearchOutput — use directly
+        const reNormalized = isNormalized(cached) ? cached : normalizeResearch(cached);
         const cacheResultData = {
           success: true,
           query: body.query,
@@ -112,10 +146,11 @@ export async function POST(
           graphData: reNormalized.graphData,
           executionTime: reNormalized.executionTime,
         };
+        ensureShape(cacheResultData);
 
-        console.log('[SSE] Cache normalized:', {
-          hasReport: !!reNormalized.report.title,
-          sourcesCount: reNormalized.sources.length,
+        console.log('[SSE] Cache hit — using cached ResearchOutput:', {
+          hasReport: !!reNormalized.report?.title,
+          sourcesCount: reNormalized.sources?.length,
           trustScore: reNormalized.trustScore,
         });
 
@@ -246,6 +281,7 @@ export async function POST(
             }
           }
 
+          ensureShape(resultData);
           sendEvent({ type: 'complete', data: resultData });
 
           console.log('[SSE] Sent complete event:', {

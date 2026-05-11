@@ -107,11 +107,6 @@ ai/memory.md
 ai/graph.json
 ai/tasks/
 
-# .opencode - Plugin architecture (DEVELOPMENT ONLY)
-# Keep completely hidden - lib/plugins/ has standalone versions
-.opencode/
-
-# Runtime data (auto-created on each run)
 data/
 
 # Middleware artifacts
