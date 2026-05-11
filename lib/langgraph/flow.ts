@@ -84,21 +84,21 @@ interface AgentGraphData {
 
 const STATUS_MESSAGES: Record<AgentStatus, string> = {
   idle: "Initializing...",
-  planning: "🧠 Planning research strategy...",
-  researching: "🔍 Searching and gathering information...",
-  fact_checking: "✅ Validating facts and claims...",
-  analyzing_contradictions: "🔀 Analyzing potential contradictions...",
-  reflecting: "💡 Reflecting on findings...",
-  synthesizing: "✨ Synthesizing insights...",
-  generating_report: "✍️ Writing comprehensive report...",
-  validating: "🔎 Validating output structure...",
-  checking_plagiarism: "📝 Checking for originality...",
-  rewriting: "✏️ Rewriting for clarity...",
-  computing_trust_score: "📊 Computing trust score...",
-  formatting_output: "📦 Formatting final output...",
-  debate_mode: "⚖️ Running debate analysis...",
-  complete: "✅ Research complete!",
-  error: "❌ An error occurred",
+  planning: "Planning research strategy...",
+  researching: "Searching and gathering information...",
+  fact_checking: "Validating facts and claims...",
+  analyzing_contradictions: "Analyzing potential contradictions...",
+  reflecting: "Reflecting on findings...",
+  synthesizing: "Synthesizing insights...",
+  generating_report: "Writing comprehensive report...",
+  validating: "Validating output structure...",
+  checking_plagiarism: "Checking for originality...",
+  rewriting: "Rewriting for clarity...",
+  computing_trust_score: "Computing trust score...",
+  formatting_output: "Formatting final output...",
+  debate_mode: "Running debate analysis...",
+  complete: "Research complete!",
+  error: "An error occurred",
 };
 
 interface PlannerOutput {
@@ -218,12 +218,9 @@ function createGraphData(): AgentGraphData {
 
 function getIterations(depth: string): number {
   switch (depth) {
-    case "basic":
-      return 1;
-    case "deep":
-      return 3;
-    default:
-      return 2;
+    case "basic": return 1;
+    case "deep": return 3;
+    default: return 2;
   }
 }
 
@@ -247,6 +244,12 @@ function initPipelineSteps(state: ResearchState): void {
     success: false,
     retryCount: 0,
   }));
+}
+
+function safeNumber(val: unknown, fallback = 0): number {
+  if (typeof val === "number" && !isNaN(val)) return val;
+  const num = Number(val);
+  return isNaN(num) ? fallback : num;
 }
 
 function runPlannerStep(
@@ -319,7 +322,7 @@ async function runResearchIteration(
 
   emit("stage", {
     status: "researching",
-    message: `🔍 Researching (${iteration + 1}/${totalIterations}): ${subQuestions.length} questions in parallel...`,
+    message: `Researching (${iteration + 1}/${totalIterations}): ${subQuestions.length} questions in parallel...`,
     detail: `Processing sub-questions: ${subQuestions.slice(0, 2).join(", ")}...`
   });
 
@@ -435,7 +438,7 @@ function runSynthesisStep(
     "Synthesis agent"
   ).then(result => {
     state.synthesisResult = result;
-    state.confidenceScore = result.confidenceScore;
+    state.confidenceScore = safeNumber(result.confidenceScore);
     updateNodeStatus(graphData, "synthesis", "complete", 0);
     emit("graph", { ...graphData });
     return result;
@@ -467,33 +470,93 @@ async function runReportGeneration(
 
   emit("stage", { status: "generating_report", message: "Writing comprehensive report..." });
 
-  const [reportResult, dissertationResult, synopsisResult, progressResult] = await Promise.all([
-    withTimeout(
-      reportAgent(
-        state.query,
-        state.depth,
-        synthesisContent.slice(0, 4000),
-        factCheckResult,
-        state.contradictionResult!,
-      ),
-      LLM_TIMEOUT_MS,
-      "Report agent"
-    ),
-    withTimeout(generateDissertation(synthesisJson, state.query), LLM_TIMEOUT_MS, "Dissertation generator"),
-    withTimeout(generateSynopsis(synthesisJson, state.query), LLM_TIMEOUT_MS, "Synopsis generator"),
-    withTimeout(generateProgressReports(synthesisJson, state.query), LLM_TIMEOUT_MS, "Progress generator"),
+  const hasContent = synthesisContent.length > 200;
+
+  // Build degraded report from web results when LLM is unavailable
+  function buildDegradedReport(): ReportResult {
+    const webResults = (state.researchResult?.webResults || []) as any[];
+    const snippets = webResults.map((r: any) => r.snippet || r.content || r.title || "").filter(Boolean);
+    const urls = webResults.map((r: any) => r.url || "").filter(Boolean);
+    const body = snippets.slice(0, 10).join("\n\n");
+    const sources = urls.slice(0, 20);
+    return {
+      title: state.query,
+      executiveSummary: `Research summary for "${state.query}" based on ${sources.length} web sources. ${synthesisResult.executiveSummary || ""}`,
+      introduction: body.slice(0, 2000),
+      keyFindings: snippets.slice(0, 5),
+      detailedAnalysis: body.slice(0, 4000),
+      implications: "",
+      limitations: "Limited due to synthesis step failure",
+      conclusion: `This research explored "${state.query}" across ${sources.length} sources. Further investigation may provide deeper insights.`,
+      references: sources,
+      markdown: body,
+      originalityScore: 70,
+      citationMap: {},
+    };
+  }
+
+  const [reportResult, dissertationResult, synopsisResult, progressResult] = await Promise.allSettled([
+    hasContent
+      ? withTimeout(reportAgent(state.query, state.depth, synthesisContent.slice(0, 4000), factCheckResult, state.contradictionResult!), LLM_TIMEOUT_MS, "Report agent")
+      : Promise.resolve<ReportResult>(buildDegradedReport()),
+    hasContent
+      ? withTimeout(generateDissertation(synthesisJson, state.query), LLM_TIMEOUT_MS, "Dissertation generator")
+      : Promise.resolve<Dissertation>({
+          title: state.query,
+          chapters: webChapters(state.query, (state.researchResult?.webResults || []) as any[]),
+          references: ((state.researchResult?.webResults || []) as any[]).map((r: any) => r.url || "").filter(Boolean),
+          totalChapters: 3,
+          wordCount: 0,
+        }),
+    hasContent
+      ? withTimeout(generateSynopsis(synthesisJson, state.query), LLM_TIMEOUT_MS, "Synopsis generator")
+      : Promise.resolve<Synopsis>(buildDegradedSynopsis(state.query)),
+    hasContent
+      ? withTimeout(generateProgressReports(synthesisJson, state.query), LLM_TIMEOUT_MS, "Progress generator")
+      : Promise.resolve<ProgressReports>({
+          reports: [],
+          totalProgress: 0,
+          currentPhase: "",
+          estimatedCompletion: "",
+        }),
   ]);
 
-  state.reportResult = reportResult;
-  state.dissertationResult = dissertationResult;
-  state.synopsisResult = synopsisResult;
-  state.progressReports = progressResult;
+  state.reportResult = reportResult.status === "fulfilled" ? reportResult.value : null;
+  state.dissertationResult = dissertationResult.status === "fulfilled" ? dissertationResult.value : null;
+  state.synopsisResult = synopsisResult.status === "fulfilled" ? synopsisResult.value : null;
+  state.progressReports = progressResult.status === "fulfilled" ? progressResult.value : null;
 
-  updatePipelineStep(state, "report", true);
+  if (reportResult.status === "rejected") {
+    console.warn("[Pipeline] Report generation failed:", reportResult.reason);
+  }
+  if (dissertationResult.status === "rejected") {
+    console.warn("[Pipeline] Dissertation generation failed:", dissertationResult.reason);
+  }
+  if (synopsisResult.status === "rejected") {
+    console.warn("[Pipeline] Synopsis generation failed:", synopsisResult.reason);
+  }
+  if (progressResult.status === "rejected") {
+    console.warn("[Pipeline] Progress report generation failed:", progressResult.reason);
+  }
+
+  updatePipelineStep(state, "report", reportResult.status === "fulfilled");
   updateNodeStatus(graphData, "report", "complete", 0);
   emit("graph", { ...graphData });
 
-  return reportResult;
+  return state.reportResult || {
+    title: state.query,
+    executiveSummary: "",
+    introduction: "",
+    keyFindings: [],
+    detailedAnalysis: "",
+    implications: "",
+    limitations: "",
+    conclusion: "",
+    references: [],
+    markdown: "",
+    originalityScore: 0,
+    citationMap: {},
+  };
 }
 
 async function runValidationStep(
@@ -529,6 +592,8 @@ async function runValidationStep(
   updateNodeStatus(graphData, "validator", "complete", 0);
   emit("graph", { ...graphData });
 
+  console.log("[Pipeline] Validation result:", { passed: validatorResult.success, errors: validatorResult.error });
+
   return validatorResult.success;
 }
 
@@ -546,12 +611,14 @@ async function runPlagiarismCheck(
   });
 
   const plagiarismData = plagiarismResult.data as { plagiarismScore?: number; needsRewrite?: boolean } | undefined;
-  state.plagiarismScore = plagiarismData?.plagiarismScore || 0;
+  state.plagiarismScore = safeNumber(plagiarismData?.plagiarismScore, 0);
   state.needsRewrite = plagiarismData?.needsRewrite || false;
 
   updatePipelineStep(state, "plagiarism", true);
   updateNodeStatus(graphData, "plagiarism", "complete", 0);
   emit("graph", { ...graphData });
+
+  console.log("[Pipeline] Plagiarism score:", state.plagiarismScore);
 }
 
 async function runRewriteIfNeeded(
@@ -563,17 +630,14 @@ async function runRewriteIfNeeded(
 ): Promise<void> {
   if (state.plagiarismScore > 60 && state.rewriteAttempts < 2) {
     state.rewriteAttempts++;
-
     const rewriteResult = await rewritePlugin.execute({
       query,
       depth: state.depth,
       output: reportContent,
     });
-
     if (rewriteResult.success && rewriteResult.data) {
       Object.assign(reportContent, rewriteResult.data);
     }
-
     updatePipelineStep(state, "rewrite", true);
     updateNodeStatus(graphData, "rewrite", "complete", 0);
   } else {
@@ -606,35 +670,36 @@ async function runTrustScoreStep(
   );
 
   const trustData = trustResult.data as { trustScore?: number; sourceReliability?: number; contradictionCount?: number } | undefined;
-  state.trustScore = trustData?.trustScore || 0;
-  state.sourceReliability = trustData?.sourceReliability || 0;
-  state.contradictionCount = trustData?.contradictionCount || 0;
+  state.trustScore = safeNumber(trustData?.trustScore, 0);
+  state.sourceReliability = safeNumber(trustData?.sourceReliability, 0);
+  state.contradictionCount = safeNumber(trustData?.contradictionCount, 0);
 
   const consistencyScore = 100 - (state.contradictionCount * 10);
   const citationCoverage = Math.min(100, state.sourcesCount * 10);
-  
-  let confidenceScore = 
+
+  let confidenceScore =
     (state.trustScore * 0.3) +
     (state.sourceReliability * 0.2) +
     ((100 - state.plagiarismScore) * 0.2) +
     (consistencyScore * 0.2) +
     (citationCoverage * 0.1);
-  
-  if (state.sourcesCount < 3) {
-    confidenceScore = Math.min(confidenceScore, 60);
-  }
-  if (state.contradictionCount > 5) {
-    confidenceScore -= 20;
-  }
-  if (state.plagiarismScore > 70) {
-    confidenceScore = Math.min(confidenceScore, 50);
-  }
-  
+
+  if (state.sourcesCount < 3) confidenceScore = Math.min(confidenceScore, 60);
+  if (state.contradictionCount > 5) confidenceScore -= 20;
+  if (state.plagiarismScore > 70) confidenceScore = Math.min(confidenceScore, 50);
+
   state.confidenceScore = Math.max(0, Math.min(100, Math.round(confidenceScore)));
 
   updatePipelineStep(state, "trust-score", true);
   updateNodeStatus(graphData, "trust-score", "complete", 0);
   emit("graph", { ...graphData });
+
+  console.log("[Pipeline] Trust score computed:", {
+    trustScore: state.trustScore,
+    sourceReliability: state.sourceReliability,
+    contradictionCount: state.contradictionCount,
+    confidenceScore: state.confidenceScore,
+  });
 }
 
 async function runDebateStep(
@@ -653,6 +718,12 @@ async function runDebateStep(
   updatePipelineStep(state, "debate", true);
   updateNodeStatus(graphData, "debate", "complete", 0);
   emit("graph", { ...graphData });
+
+  console.log("[Pipeline] Debate result:", {
+    forArgs: debateResult.forPosition?.arguments?.length || 0,
+    againstArgs: debateResult.againstPosition?.arguments?.length || 0,
+    hasJudge: !!debateResult.judgeAnalysis,
+  });
 }
 
 function updateNodeStatus(
@@ -664,9 +735,7 @@ function updateNodeStatus(
   const node = graphData.nodes.find(n => n.id === nodeId);
   if (node) {
     node.status = status;
-    if (duration > 0) {
-      node.duration = duration;
-    }
+    if (duration > 0) node.duration = duration;
   }
 }
 
@@ -704,6 +773,32 @@ function emitProgress(
   status: AgentStatus,
 ): void {
   updateProgress(state, progress, status, emit);
+}
+
+function webChapters(query: string, webResults: any[]): Array<{ number: number; title: string; content: string }> {
+  const snippets = webResults.map((r: any) => r.snippet || r.content || "").filter(Boolean);
+  const sPerChapter = Math.max(1, Math.floor(snippets.length / 3));
+  return [
+    { number: 1, title: "Introduction", content: snippets.slice(0, sPerChapter).join("\n\n") || `Overview of ${query}` },
+    { number: 2, title: "Key Findings", content: snippets.slice(sPerChapter, sPerChapter * 2).join("\n\n") || `Analysis of ${query}` },
+    { number: 3, title: "Conclusion", content: snippets.slice(sPerChapter * 2).join("\n\n") || `Summary of findings on ${query}` },
+  ];
+}
+
+function buildDegradedSynopsis(query: string): Synopsis {
+  return {
+    title: query,
+    introduction: `Research overview for "${query}".`,
+    objectives: [`Analyze ${query}`, "Identify key findings", "Evaluate implications"],
+    methodology: "Web search and multi-source synthesis",
+    chapterPlan: [
+      { chapter: "1", title: "Introduction", description: `Background on ${query}` },
+      { chapter: "2", title: "Literature Review", description: "Review of available sources" },
+      { chapter: "3", title: "Analysis", description: "Synthesis of findings" },
+    ],
+    expectedOutcomes: ["Comprehensive understanding", "Actionable insights"],
+    references: [],
+  };
 }
 
 function recordFinalFeedback(
@@ -745,20 +840,16 @@ export async function runResearchFlow(
   state.queryTopic = extractTopic(query);
 
   const emit = (type: StreamEventType, data: unknown) => {
-    if (onProgress) {
-      onProgress({ type, data });
-    }
+    if (onProgress) onProgress({ type, data });
   };
 
   try {
     emitProgress(emit, state, 5, "planning");
     updateNodeStatus(graphData, "planner", "active", 0);
-
-    const plannerOutput = await runPlannerStep(state, graphData, emit);
+    await runPlannerStep(state, graphData, emit);
 
     emitProgress(emit, state, 15, "researching");
     updateNodeStatus(graphData, "researcher", "active", 0);
-
     const researchResult = await runResearchStep(state, graphData, emit);
 
     const researchContent = researchResult.findings
@@ -772,45 +863,29 @@ export async function runResearchFlow(
 
     emitProgress(emit, state, 50, "fact_checking");
     const [factCheckResult, contradictionResult] = await runFactCheckAndContradiction(
-      state,
-      graphData,
-      researchContent,
-      emit,
+      state, graphData, researchContent, emit,
     );
 
     emitProgress(emit, state, 60, "analyzing_contradictions");
 
     const reflectionResult = await runReflectionStep(
-      state,
-      factCheckResult,
-      researchContent,
-      graphData,
-      emit,
+      state, factCheckResult, researchContent, graphData, emit,
     );
     state.reflectionResult = reflectionResult;
 
     emitProgress(emit, state, 70, "reflecting");
-
     emitProgress(emit, state, 80, "synthesizing");
     updateNodeStatus(graphData, "synthesis", "active", 0);
 
     const synthesisResult = await runSynthesisStep(
-      state,
-      researchContent,
-      factCheckResult,
-      graphData,
-      emit,
+      state, researchContent, factCheckResult, graphData, emit,
     );
 
     emitProgress(emit, state, 92, "generating_report");
     updateNodeStatus(graphData, "report", "active", 0);
 
     const reportResult = await runReportGeneration(
-      state,
-      synthesisResult,
-      factCheckResult,
-      graphData,
-      emit,
+      state, synthesisResult, factCheckResult, graphData, emit,
     );
 
     const reportContent = {
@@ -831,12 +906,7 @@ export async function runResearchFlow(
     updateNodeStatus(graphData, "validator", "active", 0);
 
     const validationPassed = await runValidationStep(
-      state,
-      reportResult,
-      query,
-      sources,
-      graphData,
-      emit,
+      state, reportResult, query, sources, graphData, emit,
     );
 
     if (!validationPassed && state.correctionAttempts < 2) {
@@ -844,50 +914,25 @@ export async function runResearchFlow(
       state.currentStep = `Regenerating after validation failure (attempt ${state.correctionAttempts})`;
       emitProgress(emit, state, 50, "synthesizing");
       updateNodeStatus(graphData, "synthesis", "active", 0);
-
-      const retryResult = await runSynthesisStep(
-        state,
-        researchContent,
-        factCheckResult,
-        graphData,
-        emit,
-      );
-      state.synthesisResult = retryResult;
+      await runSynthesisStep(state, researchContent, factCheckResult, graphData, emit);
     }
 
     emitProgress(emit, state, 94, "checking_plagiarism");
     updateNodeStatus(graphData, "plagiarism", "active", 0);
-
     await runPlagiarismCheck(state, reportContent, query, graphData, emit);
 
     await runRewriteIfNeeded(state, reportContent, query, graphData, emit);
 
     emitProgress(emit, state, 96, "computing_trust_score");
     updateNodeStatus(graphData, "trust-score", "active", 0);
-
-    await runTrustScoreStep(
-      state,
-      reportContent,
-      factCheckResult,
-      query,
-      graphData,
-      emit,
-    );
+    await runTrustScoreStep(state, reportContent, factCheckResult, query, graphData, emit);
 
     if (state.trustScore < 60 && state.correctionAttempts < 2) {
       state.correctionAttempts++;
       state.currentStep = `Regenerating after low trust score (attempt ${state.correctionAttempts})`;
       emitProgress(emit, state, 50, "synthesizing");
       updateNodeStatus(graphData, "synthesis", "active", 0);
-
-      const retryResult = await runSynthesisStep(
-        state,
-        researchContent,
-        factCheckResult,
-        graphData,
-        emit,
-      );
-      state.synthesisResult = retryResult;
+      await runSynthesisStep(state, researchContent, factCheckResult, graphData, emit);
     }
 
     emitProgress(emit, state, 97, "formatting_output");
@@ -896,11 +941,7 @@ export async function runResearchFlow(
     await outputFormatter.execute({
       query,
       depth,
-      output: {
-        ...reportContent,
-        trustScore: state.trustScore,
-        plagiarismScore: state.plagiarismScore,
-      },
+      output: { ...reportContent, trustScore: state.trustScore, plagiarismScore: state.plagiarismScore },
     });
 
     updateNodeStatus(graphData, "output-formatter", "complete", 0);
@@ -920,7 +961,32 @@ export async function runResearchFlow(
     state.progress = 100;
     state.status = "complete";
     state.currentStep = "Research complete!";
-    emit("flow_complete", { state, graphData, debateResult: state.debateResult });
+
+    // Send flow_complete with normalized-compatible state data
+    emit("flow_complete", {
+      state: {
+        query: state.query,
+        depth: state.depth,
+        reportResult: state.reportResult,
+        dissertationResult: state.dissertationResult,
+        synopsisResult: state.synopsisResult,
+        progressReports: state.progressReports,
+        debateResult: state.debateResult,
+        researchResult: state.researchResult,
+        factCheckResult: state.factCheckResult,
+        contradictionResult: state.contradictionResult,
+        confidenceScore: safeNumber(state.confidenceScore, 0),
+        trustScore: safeNumber(state.trustScore, 0),
+        plagiarismScore: safeNumber(state.plagiarismScore, 0),
+        sourceReliability: safeNumber(state.sourceReliability, 0),
+        contradictionCount: safeNumber(state.contradictionCount, 0),
+        executionTime: Date.now() - startTime,
+        graphData: { ...graphData },
+        plannerOutput: state.plannerOutput,
+      },
+      graphData,
+      debateResult: state.debateResult,
+    });
 
     console.log("[Pipeline] Execution complete:", {
       stepsExecuted: state.pipelineSteps.filter(s => s.executed).length,
@@ -940,12 +1006,7 @@ export async function runResearchFlow(
 
     const executionTime = Date.now() - startTime;
 
-    return {
-      success: true,
-      state,
-      graphData,
-      executionTime,
-    };
+    return { success: true, state, graphData, executionTime };
   } catch (error) {
     console.error("Research flow error:", error);
     state.status = "error";
@@ -959,19 +1020,12 @@ export async function runResearchFlow(
     }
 
     const failedNode = graphData.nodes.find(n => n.status === "active");
-    if (failedNode) {
-      failedNode.status = "error";
-    }
+    if (failedNode) failedNode.status = "error";
 
     const failures: string[] = [state.error || "unknown_error"];
     recordFinalFeedback(state, query, state.queryTopic, failures);
 
-    return {
-      success: false,
-      state,
-      graphData,
-      executionTime: Date.now() - startTime,
-    };
+    return { success: false, state, graphData, executionTime: Date.now() - startTime };
   }
 }
 

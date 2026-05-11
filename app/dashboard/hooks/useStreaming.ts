@@ -37,8 +37,10 @@ export function useStreaming(options: UseStreamingOptions): UseStreamingReturn {
         options.onGraph?.(event.data);
         break;
       case 'complete':
-      case 'flow_complete':
         options.onComplete?.(event.data);
+        break;
+      case 'flow_complete':
+        // Intermediary event — use complete event for final data
         break;
       case 'error':
         options.onError?.(event.data);
@@ -85,7 +87,7 @@ export class SSEReader {
         const event = parseSSELine(line);
         if (event) {
           onEvent(event);
-          if (event.type === 'complete' || event.type === 'flow_complete') {
+          if (event.type === 'complete') {
             onDone?.();
             return;
           }

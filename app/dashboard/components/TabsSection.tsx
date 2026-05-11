@@ -72,9 +72,9 @@ export function TabsSection({
               <p className="text-3xl font-bold text-blue-500">
                 {result.sources?.length ?? 0}
               </p>
-              {result.sourceCredibility !== undefined && (
-                <Badge className={`text-xs ${getCredibilityBadge(result.sourceCredibility).color}`}>
-                  {getCredibilityBadge(result.sourceCredibility).label} CREDIBILITY
+              {result.sourceReliability !== undefined && (
+                <Badge className={`text-xs ${getCredibilityBadge(result.sourceReliability).color}`}>
+                  {getCredibilityBadge(result.sourceReliability).label} CREDIBILITY
                 </Badge>
               )}
             </div>
@@ -127,10 +127,10 @@ export function TabsSection({
       </div>
 
       <TrustBreakdown
-        trustScore={Math.round((result.confidenceScore || 0) * 0.6 + (result.sourceCredibility || 0) * 0.4)}
+        trustScore={Math.round((result.confidenceScore || 0) * 0.6 + (result.sourceReliability || 0) * 0.4)}
         factors={[
           { name: "Confidence Score", score: Math.round(result.confidenceScore || 0), weight: 0.4, description: "Overall research confidence" },
-          { name: "Source Reliability", score: Math.round(result.sourceCredibility || 0), weight: 0.35, description: "Fact-checker reliability rating" },
+          { name: "Source Reliability", score: Math.round(result.sourceReliability || 0), weight: 0.35, description: "Fact-checker reliability rating" },
           { name: "Source Count", score: Math.min(100, ((result.sources?.length || 0) / 20) * 100), weight: 0.25, description: `${result.sources?.length || 0} unique sources analyzed` },
         ]}
         reliability={(result.confidenceScore || 0) >= 75 ? "high" : (result.confidenceScore || 0) >= 50 ? "medium" : "low"}

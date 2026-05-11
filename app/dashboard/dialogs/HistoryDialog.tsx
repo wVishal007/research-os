@@ -19,6 +19,56 @@ interface HistoryDialogProps {
   onLoadResearch: (item: HistoryItem) => void;
 }
 
+function extractReport(r: any) {
+  const src = r.report || r.reportResult;
+  if (!src) return null;
+  return {
+    title: src.title || "",
+    executiveSummary: src.executiveSummary || "",
+    introduction: src.introduction || "",
+    keyFindings: Array.isArray(src.keyFindings) ? src.keyFindings : [],
+    detailedAnalysis: src.detailedAnalysis || "",
+    implications: src.implications || "",
+    limitations: src.limitations || "",
+    conclusion: src.conclusion || "",
+    references: Array.isArray(src.references) ? src.references : [],
+    markdown: src.markdown || "",
+  };
+}
+
+function extractDebate(r: any) {
+  const src = r.debate || r.debateResult;
+  if (!src) return null;
+  if (src.pro && src.con && src.judge) {
+    return {
+      pro: src.pro.slice(0, 5),
+      con: src.con.slice(0, 5),
+      judge: {
+        verdict: src.judge.reasoning || src.judge.verdict || "",
+        reasoning: src.judge.reasoning || "",
+        winner: src.judge.winner === "tie" ? "neutral" : src.judge.winner || "neutral",
+        score: src.judge.score || { pro: 50, con: 50 },
+        keyInsights: src.judge.keyInsights || [],
+        confidence: src.judge.confidence ?? Math.round(((src.judge.score?.pro || 0) + (src.judge.score?.con || 0)) / 2),
+      },
+      balancedConclusion: src.balancedConclusion || "",
+    };
+  }
+  return {
+    pro: src.forPosition?.arguments?.slice(0, 5) || [],
+    con: src.againstPosition?.arguments?.slice(0, 5) || [],
+    judge: {
+      verdict: src.judgeAnalysis?.reasoning || "",
+      reasoning: src.judgeAnalysis?.reasoning || "",
+      winner: src.judgeAnalysis?.winner === "tie" ? "neutral" : src.judgeAnalysis?.winner || "neutral",
+      score: src.judgeAnalysis?.score || { pro: 50, con: 50 },
+      keyInsights: src.judgeAnalysis?.keyInsights || [],
+      confidence: src.judgeAnalysis?.confidence ?? Math.round(((src.judgeAnalysis?.score?.pro || 0) + (src.judgeAnalysis?.score?.con || 0)) / 2),
+    },
+    balancedConclusion: src.balancedConclusion || "",
+  };
+}
+
 export function HistoryDialog({ open, onOpenChange, history, onLoadResearch }: HistoryDialogProps) {
   const handleItemClick = async (item: HistoryItem) => {
     try {
@@ -27,39 +77,17 @@ export function HistoryDialog({ open, onOpenChange, history, onLoadResearch }: H
       if (data.success && data.research) {
         const r = data.research;
         const researchData: ResearchResult = {
-          report: r.reportResult ? {
-            title: r.reportResult.title,
-            executiveSummary: r.reportResult.executiveSummary,
-            introduction: r.reportResult.introduction,
-            keyFindings: r.reportResult.keyFindings,
-            detailedAnalysis: r.reportResult.detailedAnalysis,
-            implications: r.reportResult.implications,
-            limitations: r.reportResult.limitations,
-            conclusion: r.reportResult.conclusion,
-            references: r.reportResult.references,
-            markdown: r.reportResult.markdown,
-          } : null,
-          dissertation: r.dissertationResult || null,
-          synopsis: r.synopsisResult || null,
+          report: extractReport(r),
+          dissertation: r.dissertation || r.dissertationResult || null,
+          synopsis: r.synopsis || r.synopsisResult || null,
           progressReports: r.progressReports || null,
-          debate: r.debateResult ? {
-            pro: r.debateResult.forPosition?.arguments?.slice(0, 5) || [],
-            con: r.debateResult.againstPosition?.arguments?.slice(0, 5) || [],
-            judge: {
-              verdict: r.debateResult.judgeAnalysis?.reasoning || "",
-              reasoning: r.debateResult.judgeAnalysis?.reasoning || "",
-              winner: r.debateResult.judgeAnalysis?.winner === "tie" ? "neutral" : r.debateResult.judgeAnalysis?.winner || "neutral",
-              score: r.debateResult.judgeAnalysis?.score || { pro: 50, con: 50 },
-              keyInsights: r.debateResult.judgeAnalysis?.keyInsights || [],
-            },
-            balancedConclusion: r.debateResult.balancedConclusion || "",
-          } : null,
+          debate: extractDebate(r),
           confidenceScore: r.confidenceScore || 0,
           trustScore: r.trustScore || 0,
           plagiarismScore: r.plagiarismScore || 0,
           sourceReliability: r.sourceReliability || 0,
           contradictionCount: r.contradictionCount || 0,
-          sources: [],
+          sources: Array.isArray(r.sources) ? r.sources : [],
           graphData: r.graphData || { nodes: [], edges: [] },
           executionTime: r.executionTime || 0,
         };

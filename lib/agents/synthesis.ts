@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { StringOutputParser } from "@langchain/core/output_parsers";
 import { ChatPromptTemplate } from "@langchain/core/prompts";
 import type { FactCheckResult } from "./factChecker";
@@ -5,6 +6,18 @@ import type { ContradictionResult } from "./contradiction";
 import type { ReflectionResult } from "./reflection";
 import { createFastModel } from "../model";
 import { validateAndCleanOutput } from "../utils";
+
+const SynthesisResultSchema = z.object({
+  title: z.string().default("Research Report"),
+  executiveSummary: z.string().default(""),
+  keyInsights: z.array(z.string()).default([]),
+  sections: z.array(z.object({ heading: z.string(), content: z.string() })).default([]),
+  detailedAnalysis: z.string().default(""),
+  implications: z.string().default(""),
+  limitations: z.string().default(""),
+  conclusion: z.string().default(""),
+  references: z.array(z.string()).default([]),
+});
 
 let model: ReturnType<typeof createFastModel> | null = null;
 
@@ -68,6 +81,10 @@ export async function synthesisAgent(
       reflectionResults.reflectionScore,
     );
 
+    const wc = (s: string) => s ? s.split(/\s+/).length : 0;
+    const words = wc(parsed.executiveSummary) + parsed.sections.reduce((s: number, sec: any) => s + wc(sec.content || ""), 0);
+    console.log(`[Synthesis] ${parsed.sections.length} sections, ~${words}w, ${parsed.keyInsights.length} insights`);
+
     return {
       ...parsed,
       confidenceScore,
@@ -97,12 +114,17 @@ function parseSynthesisResult(
     if (jsonMatch) {
       const parsed = JSON.parse(jsonMatch[0]);
       const cleaned = validateAndCleanOutput(parsed as Record<string, unknown>) as Record<string, unknown>;
+      const zodResult = SynthesisResultSchema.safeParse(cleaned);
+      if (zodResult.success) {
+        return zodResult.data;
+      }
+      console.warn("[Agent] Synthesis Zod validation failed, falling back:", zodResult.error.issues.slice(0, 3).map(i => i.path.join(".")).join(", "));
       return {
         title: (cleaned.title as string) || "Research Report",
-        executiveSummary: (cleaned.executiveSummary as string) || "",
+        executiveSummary: (cleaned.executiveSummary as string) || (cleaned.executive_summary as string) || "",
         keyInsights: Array.isArray(cleaned.keyInsights) ? cleaned.keyInsights as string[] : [],
         sections: Array.isArray(cleaned.sections) ? cleaned.sections as Array<{heading: string; content: string}> : [],
-        detailedAnalysis: (cleaned.detailedAnalysis as string) || (cleaned.conclusion as string) || "",
+        detailedAnalysis: (cleaned.detailedAnalysis as string) || (cleaned.detailed_analysis as string) || (cleaned.conclusion as string) || "",
         implications: (cleaned.implications as string) || "",
         limitations: (cleaned.limitations as string) || "",
         conclusion: (cleaned.conclusion as string) || "",
@@ -163,6 +185,22 @@ function parseSynthesisResult(
         .filter((line) => line.trim())
         .map((s) => s.replace(/^\d+\.\s*/, "").trim())
     : [];
+
+  // Catch-all: if both parses failed and we have raw text, use it directly
+  if (!executiveSummary && sections.length === 0 && text.trim().length > 10) {
+    const lines = text.split("\n").filter(Boolean);
+    return {
+      title: lines[0]?.replace(/^["#\s]+/, "").slice(0, 100) || "Research Report",
+      executiveSummary: text.slice(0, 800),
+      keyInsights: [],
+      sections: [{ heading: "Content", content: text.slice(0, 4000) }],
+      detailedAnalysis: text.slice(0, 2000),
+      implications: "",
+      limitations: "",
+      conclusion: text.slice(-500),
+      references: [],
+    };
+  }
 
   return {
     title,

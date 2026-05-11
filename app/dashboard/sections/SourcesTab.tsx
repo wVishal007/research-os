@@ -96,7 +96,7 @@ export function SourcesTab({ result }: SourcesTabProps) {
                       )}
                     </div>
                     <Badge variant="outline" className="text-xs shrink-0">
-                      {getCredibilityBadge(result.sourceCredibility || 50).label}
+                      {getCredibilityBadge(result.sourceReliability ?? 50).label}
                     </Badge>
                   </div>
                 </div>

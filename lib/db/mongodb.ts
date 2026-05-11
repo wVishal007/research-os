@@ -38,8 +38,11 @@ export async function connectToDatabase(): Promise<Db> {
   if (db) return db;
 
   try {
-    client = new MongoClient(MONGODB_URI, connectionOptions);
-    await client.connect();
+    // Reuse client if getClient already created one
+    if (!client) {
+      client = new MongoClient(MONGODB_URI, connectionOptions);
+      await client.connect();
+    }
     db = client.db(DB_NAME);
     console.log('✓ Connected to MongoDB');
     
@@ -102,6 +105,10 @@ async function getClient(): Promise<MongoClient> {
 const clientPromise = getClient();
 export default clientPromise;
 
+// Eager init for NextAuth — call connectToDatabase on first import so
+// both getClient and connectToDatabase share the same client instance
+connectToDatabase().catch(() => {});
+
 /**
  * Base interface for all documents
  * Every document in our DB has these fields
@@ -114,7 +121,8 @@ interface BaseDocument {
 
 /**
  * Research Result - simplified structure
- * This stores the complete research output
+ * This stores the complete research output in normalized canonical format
+ * plus optional raw agent state for backward compatibility
  */
 interface ResearchDocument extends BaseDocument {
   userId?: string;
@@ -122,50 +130,9 @@ interface ResearchDocument extends BaseDocument {
   query: string;
   depth: string;
   status: string;
-  
-  // Planner output - the questions we planned to research
-  plannerOutput: {
-    subQuestions: string[];
-    searchTerms: string[];
-  };
-  
-  // Research findings from web search
-  researchResult: {
-    findings: any[];
-    connections: string[];
-    knowledgeGaps: string[];
-    overallSummary: string;
-  };
-  
-  // Fact checking results
-  factCheckResult: {
-    validatedClaims: any[];
-    overallReliability: number;
-    verificationNotes: string;
-  };
-  
-  // Contradiction analysis
-  contradictionResult: {
-    contradictions: any[];
-    overallConsistency: number;
-  };
-  
-  // Synthesis results (combined findings)
-  synthesisResult: {
-    title: string;
-    executiveSummary: string;
-    keyInsights: string[];
-    sections: any[];
-    detailedAnalysis: string;
-    implications: string;
-    limitations: string;
-    conclusion: string;
-    references: string[];
-    confidenceScore: number;
-  };
-  
-  // Final report
-  reportResult: {
+
+  // ── Canonical normalized fields ──────────────────────────
+  report: {
     title: string;
     executiveSummary: string;
     introduction: string;
@@ -176,28 +143,45 @@ interface ResearchDocument extends BaseDocument {
     conclusion: string;
     references: string[];
     markdown: string;
+    sections: { heading: string; content: string }[];
   };
-  
-  // Optional: full dissertation
-  dissertationResult?: any;
-  
-  // Optional: synopsis
-  synopsisResult?: any;
-  
-  // Optional: progress reports
-  progressReports?: any;
-  
-  // Confidence score (0-100)
+  debate: {
+    pro: { claim: string; evidence: string; source?: string }[];
+    con: { claim: string; evidence: string; source?: string }[];
+    judge: {
+      winner: string;
+      verdict: string;
+      reasoning: string;
+      confidence: number;
+      score: { pro: number; con: number };
+      keyInsights: string[];
+    };
+    balancedConclusion: string;
+  };
+  sources: { title: string; url: string; snippet?: string }[];
+  trustScore: number;
   confidenceScore: number;
-  
-  // Debate analysis
-  debateResult?: any;
-  
-  // How long it took to generate (ms)
+  plagiarismScore: number;
+  sourceReliability: number;
+  contradictionCount: number;
   executionTime: number;
-  
-  // Graph data for visualization
   graphData: any;
+
+  // Optional: dissertation, synopsis, progress
+  dissertation?: any;
+  synopsis?: any;
+  progressReports?: any;
+
+  // ── Legacy raw agent state (optional) ────────────────────
+  plannerOutput?: any;
+  researchResult?: any;
+  factCheckResult?: any;
+  contradictionResult?: any;
+  synthesisResult?: any;
+  reportResult?: any;
+  dissertationResult?: any;
+  synopsisResult?: any;
+  debateResult?: any;
 }
 
 /**
@@ -227,14 +211,25 @@ interface CachedResearch extends BaseDocument {
 
 /**
  * Save a research result to database
+ * Always normalizes the input to ensure canonical format
  * Returns the ID of the inserted document
  */
 export async function saveResearchResult(result: any): Promise<string> {
   const collection = await getCollection('research_results');
-  
-  // Add timestamps
+
+  // Ensure normalized fields exist
   const document = {
     ...result,
+    report: result.report || null,
+    debate: result.debate || null,
+    sources: Array.isArray(result.sources) ? result.sources : [],
+    trustScore: typeof result.trustScore === 'number' ? result.trustScore : 0,
+    confidenceScore: typeof result.confidenceScore === 'number' ? result.confidenceScore : 0,
+    plagiarismScore: typeof result.plagiarismScore === 'number' ? result.plagiarismScore : 0,
+    sourceReliability: typeof result.sourceReliability === 'number' ? result.sourceReliability : 0,
+    contradictionCount: typeof result.contradictionCount === 'number' ? result.contradictionCount : 0,
+    executionTime: typeof result.executionTime === 'number' ? result.executionTime : 0,
+    graphData: result.graphData || { nodes: [], edges: [] },
     createdAt: new Date(),
     updatedAt: new Date(),
   };
@@ -245,15 +240,58 @@ export async function saveResearchResult(result: any): Promise<string> {
 
 /**
  * Get a research result by ID
+ * Returns document in normalized format (migrates legacy on read)
  */
 export async function getResearchResult(id: string): Promise<any | null> {
   try {
     const collection = await getCollection('research_results');
     const { ObjectId } = await import('mongodb');
-    return await collection.findOne({ _id: new ObjectId(id) });
+    const doc = await collection.findOne({ _id: new ObjectId(id) });
+    if (!doc) return null;
+    // Ensure normalized format — if legacy, normalize fixes it
+    return ensureNormalized(doc);
   } catch (error) {
     console.error('Error fetching research result:', error);
     return null;
+  }
+}
+
+/**
+ * Ensure document has normalized ResearchOutput fields.
+ * If legacy format (has reportResult but no report), convert in-memory.
+ */
+function ensureNormalized(doc: any): any {
+  if (!doc) return doc;
+  if (doc.report || doc.report === null) return doc; // already canonical
+
+  // Legacy format detected — convert to canonical via normalizeResearch
+  console.log('[MongoDB] Converting legacy document format');
+  const { normalizeResearch } = require('@/lib/normalizer/normalizeResearch');
+  const rawData: any = {
+    query: doc.query,
+    depth: doc.depth,
+    reportResult: doc.reportResult,
+    debateResult: doc.debateResult,
+    dissertationResult: doc.dissertationResult,
+    synopsisResult: doc.synopsisResult,
+    progressReports: doc.progressReports,
+    researchResult: doc.researchResult,
+    factCheckResult: doc.factCheckResult,
+    contradictionResult: doc.contradictionResult,
+    executionTime: doc.executionTime,
+    graphData: doc.graphData,
+    trustScore: doc.trustScore,
+    sourceReliability: doc.sourceReliability,
+    plagiarismScore: doc.plagiarismScore,
+    contradictionCount: doc.contradictionCount,
+  };
+
+  try {
+    const normalized = normalizeResearch(rawData);
+    return { ...doc, ...normalized, __legacy: true, __migrated: true };
+  } catch (e) {
+    console.warn('[MongoDB] Legacy normalization failed, returning raw doc:', e);
+    return { ...doc, __legacy: true };
   }
 }
 
@@ -264,7 +302,8 @@ export async function getResearchResult(id: string): Promise<any | null> {
 export async function getRecentResearch(userId?: string, limit: number = 10): Promise<any[]> {
   const collection = await getCollection('research_results');
   const filter = userId ? { userId } : {};
-  return collection.find(filter).sort({ createdAt: -1 }).limit(limit).toArray();
+  const docs = await collection.find(filter).sort({ createdAt: -1 }).limit(limit).toArray();
+  return docs.map(ensureNormalized);
 }
 
 /**

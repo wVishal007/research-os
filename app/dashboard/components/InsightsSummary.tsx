@@ -1,22 +1,20 @@
 "use client";
 
-import { useMemo } from "react";
-import { motion } from "framer-motion";
+import { useMemo, useState, memo, useEffect, useRef } from "react";
 import {
-  BarChart3, Table, Hash, Tags, AlertTriangle, TrendingUp, Lightbulb,
-  Activity, ArrowUp, ArrowDown, Minus,
+  BarChart3, Table, Hash, Tags, AlertTriangle, Lightbulb, Activity,
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { Badge } from "@/components/ui/badge";
 import {
-  BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
-  ScatterChart, Scatter, Cell, PieChart as RechartsPieChart, Pie, Legend,
+  BarChart, Bar, XAxis, YAxis, CartesianGrid, ResponsiveContainer,
+  PieChart as RechartsPieChart, Pie,
 } from "recharts";
 import { useInsightsStore, ChartConfig } from "@/lib/stores/insightsStore";
-import { CorrelationResult, DataSummary, AIInsight } from "@/types/insights";
+import { CorrelationResult, AIInsight } from "@/types/insights";
+import { getCorrelationColor } from "@/lib/insights/correlations";
 
-const HEATMAP_COLORS = ["#1a0533", "#2d1b69", "#5b2e9e", "#8b5cf6", "#a78bfa", "#c4b5fd", "#ddd6fe"];
 const COLORS = ["#8b5cf6", "#3b82f6", "#10b981", "#f59e0b", "#ef4444", "#ec4899", "#14b8a6", "#f97316"];
 
 export function InsightsSummary() {
@@ -26,11 +24,13 @@ export function InsightsSummary() {
 
   const analysis = parsedData?.analysis;
 
-  const topInsights = useMemo(() => (aiInsights || []).slice(0, 5), [aiInsights]);
-  const topCharts = useMemo(() => (charts || []).slice(0, 4), [charts]);
+  const topInsights = (aiInsights || []).slice(0, 5);
+  const topCharts = (charts || []).slice(0, 4);
 
   const hasCorrelations = (correlations?.length || 0) > 0;
   const hasCharts = topCharts.length > 0;
+
+  const [selectedColumn, setSelectedColumn] = useState<string | null>(null);
 
   return (
     <div className="space-y-4 sm:space-y-6">
@@ -38,19 +38,19 @@ export function InsightsSummary() {
       <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         <MetricCard
           icon={Table} label="Total Rows" value={dataSummary?.rowCount?.toLocaleString() || csvData?.rowCount?.toLocaleString() || "—"}
-          color="from-blue-500/20 to-blue-500/5" textColor="text-blue-400" iconColor="text-blue-500" delay={0}
+          color="from-blue-500/20 to-blue-500/5" textColor="text-blue-400" iconColor="text-blue-500"
         />
         <MetricCard
           icon={Hash} label="Total Columns" value={dataSummary?.columnCount || csvData?.columnCount || "—"}
-          color="from-purple-500/20 to-purple-500/5" textColor="text-purple-400" iconColor="text-purple-500" delay={0.05}
+          color="from-purple-500/20 to-purple-500/5" textColor="text-purple-400" iconColor="text-purple-500"
         />
         <MetricCard
           icon={BarChart3} label="Numeric" value={dataSummary?.numericCount ?? analysis?.numericColumns?.length ?? 0}
-          color="from-green-500/20 to-green-500/5" textColor="text-green-400" iconColor="text-green-500" delay={0.1}
+          color="from-green-500/20 to-green-500/5" textColor="text-green-400" iconColor="text-green-500"
         />
         <MetricCard
           icon={Tags} label="Categorical" value={dataSummary?.categoricalCount ?? analysis?.categoricalColumns?.length ?? 0}
-          color="from-orange-500/20 to-orange-500/5" textColor="text-orange-400" iconColor="text-orange-500" delay={0.15}
+          color="from-orange-500/20 to-orange-500/5" textColor="text-orange-400" iconColor="text-orange-500"
         />
       </div>
 
@@ -71,7 +71,7 @@ export function InsightsSummary() {
           </CardHeader>
           <CardContent>
             {hasCorrelations ? (
-              <CorrelationHeatmapHeatmap correlations={correlations} />
+              <CorrelationHeatmap correlations={correlations} selectedColumn={selectedColumn} onSelectColumn={setSelectedColumn} />
             ) : (
               <div className="py-8 text-center text-muted-foreground text-sm">
                 <BarChart3 className="w-8 h-8 mx-auto mb-2 opacity-50" />
@@ -105,7 +105,7 @@ export function InsightsSummary() {
                   </defs>
                 </svg>
                 <div className="absolute inset-0 flex items-center justify-center">
-                  <span className="text-2xl sm:text-3xl font-bold text-white">{dataSummary?.qualityScore ?? 100}%</span>
+                  <AnimatedNumber value={dataSummary?.qualityScore ?? 100} suffix="%" className="text-2xl sm:text-3xl font-bold text-white" />
                 </div>
               </div>
             </div>
@@ -206,12 +206,13 @@ export function InsightsSummary() {
         <CardContent>
           {parsedData?.analysis?.columns && parsedData.analysis.columns.length > 0 ? (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              {parsedData.analysis.columns.map((col: any, idx: number) => (
-                <motion.div
-                  key={col.name} initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }}
-                  transition={{ delay: idx * 0.03 }}
-                  className="flex items-center justify-between p-2 bg-white/5 rounded-lg"
-                >
+              {parsedData.analysis.columns.map((col: any) => (
+                <div key={col.name}
+                  className={`flex items-center justify-between p-2 bg-white/5 rounded-lg hover:bg-white/10 transition-colors ${
+                    selectedColumn === col.name ? "ring-1 ring-violet-500/50 bg-violet-500/10" : ""
+                  }`}
+                  onMouseEnter={() => setSelectedColumn(col.name)}
+                  onMouseLeave={() => setSelectedColumn(null)}>
                   <div className="flex items-center gap-2 min-w-0">
                     <span className={`w-2 h-2 rounded-full shrink-0 ${
                       col.type === "numeric" ? "bg-blue-500" :
@@ -219,13 +220,16 @@ export function InsightsSummary() {
                       col.type === "date" ? "bg-green-500" : "bg-gray-500"
                     }`} />
                     <span className="text-sm truncate">{col.name}</span>
+                    {col.type === "numeric" && col.numericStats && (
+                      <SparklineBar data={col.numericStats} />
+                    )}
                   </div>
                   <Badge variant="outline" className={`text-[10px] ${
                     col.type === "numeric" ? "border-blue-500/50 text-blue-400" :
                     col.type === "categorical" ? "border-orange-500/50 text-orange-400" :
                     "border-gray-500/50 text-gray-400"
                   }`}>{col.type}</Badge>
-                </motion.div>
+                </div>
               ))}
             </div>
           ) : (
@@ -240,19 +244,175 @@ export function InsightsSummary() {
   );
 }
 
-function MetricCard({ icon: Icon, label, value, color, textColor, iconColor, delay }: any) {
+function AnimatedNumber({ value, suffix = "", className = "" }: { value: number; suffix?: string; className?: string }) {
+  const [displayed, setDisplayed] = useState(0);
+  const frameRef = useRef<number>();
+
+  useEffect(() => {
+    const start = performance.now();
+    const duration = 600;
+    const from = 0;
+
+    function animate(now: number) {
+      const elapsed = now - start;
+      const progress = Math.min(elapsed / duration, 1);
+      const eased = 1 - Math.pow(1 - progress, 3);
+      setDisplayed(Math.round(from + (value - from) * eased));
+      if (progress < 1) frameRef.current = requestAnimationFrame(animate);
+    }
+
+    frameRef.current = requestAnimationFrame(animate);
+    return () => { if (frameRef.current) cancelAnimationFrame(frameRef.current); };
+  }, [value]);
+
+  return <span className={className}>{displayed}{suffix}</span>;
+}
+
+function SparklineBar({ data }: { data: { min?: number; max?: number; mean?: number } }) {
+  if (!data.min || !data.max) return null;
+  const range = data.max - data.min || 1;
+  const pct = ((data.mean! - data.min) / range) * 100;
   return (
-    <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay }}>
+    <div className="w-12 h-1.5 bg-white/10 rounded-full overflow-hidden ml-2">
+      <div className="h-full bg-blue-400/60 rounded-full" style={{ width: `${Math.max(5, pct)}%` }} />
+    </div>
+  );
+}
+
+function MetricCard({ icon: Icon, label, value, color, textColor, iconColor }: any) {
+  const numericValue = typeof value === "number" ? value : parseInt(String(value).replace(/,/g, "")) || 0;
+
+  return (
+    <div>
       <Card className={`glass-card border-white/5 bg-gradient-to-br ${color}`}>
         <CardContent className="pt-4 sm:pt-6">
           <div className="flex items-center gap-2 mb-1">
             <Icon className={`w-4 h-4 ${iconColor}`} />
             <span className="text-xs text-muted-foreground">{label}</span>
           </div>
-          <div className={`text-xl sm:text-2xl font-bold ${textColor}`}>{value}</div>
+          <div className={`text-xl sm:text-2xl font-bold ${textColor}`}>
+            {typeof value === "string" && isNaN(numericValue) ? value : <AnimatedNumber value={numericValue} />}
+          </div>
         </CardContent>
       </Card>
-    </motion.div>
+    </div>
+  );
+}
+
+const HeatmapCell = memo(function HeatmapCell({
+  colA, colB, score, isSelected, onClick,
+}: {
+  colA: string; colB: string; score: number; isSelected: boolean; onClick: () => void;
+}) {
+  return (
+    <div
+      onClick={onClick}
+      className={`flex-1 aspect-square rounded cursor-pointer transition-all duration-150 hover:scale-110 hover:z-10 ${
+        isSelected ? "ring-2 ring-white/60 scale-110 z-10" : ""
+      }`}
+      style={{ backgroundColor: getCorrelationColor(score) }}
+      title={`${colA} vs ${colB}: ${score.toFixed(2)}`}
+    >
+      <div className="w-full h-full flex items-center justify-center">
+        <span className="text-[9px] font-mono font-bold leading-none select-none"
+          style={{ color: Math.abs(score) > 0.5 ? "#fff" : "rgba(255,255,255,0.6)" }}>
+          {score.toFixed(1)}
+        </span>
+      </div>
+    </div>
+  );
+});
+
+function CorrelationHeatmap({ correlations, selectedColumn, onSelectColumn }: {
+  correlations: CorrelationResult[]; selectedColumn: string | null; onSelectColumn: (col: string | null) => void;
+}) {
+  const cols = useMemo(() => {
+    const names = new Set<string>();
+    correlations.forEach(c => { names.add(c.columnA); names.add(c.columnB); });
+    return Array.from(names);
+  }, [correlations]);
+
+  const corrMap = useMemo(() => {
+    const map: Record<string, Record<string, number>> = {};
+    correlations.forEach(c => {
+      if (!map[c.columnA]) map[c.columnA] = {};
+      if (!map[c.columnB]) map[c.columnB] = {};
+      map[c.columnA][c.columnB] = c.score;
+      map[c.columnB][c.columnA] = c.score;
+    });
+    return map;
+  }, [correlations]);
+
+  const sortedCols = useMemo(() => {
+    if (cols.length === 0) return [];
+    const scores = cols.map(col => {
+      let sum = 0;
+      let count = 0;
+      correlations.forEach(c => {
+        if (c.columnA === col || c.columnB === col) { sum += Math.abs(c.score); count++; }
+      });
+      return { col, avgStrength: count > 0 ? sum / count : 0 };
+    });
+    return scores.sort((a, b) => b.avgStrength - a.avgStrength).map(s => s.col);
+  }, [cols, correlations]);
+
+  if (sortedCols.length === 0) {
+    return <div className="py-8 text-center text-muted-foreground text-sm">No correlation data</div>;
+  }
+
+  return (
+    <div className="overflow-x-auto">
+      <div className="min-w-[300px]">
+        <div className="flex items-center gap-1 mb-2">
+          <span className="w-20 sm:w-24 text-[10px] text-muted-foreground shrink-0" />
+          {sortedCols.map(col => (
+            <button key={col} onClick={() => onSelectColumn(selectedColumn === col ? null : col)}
+              className={`flex-1 text-[10px] text-center truncate transition-colors rounded px-0.5 ${
+                selectedColumn === col ? "text-violet-300 bg-violet-500/20" : "text-muted-foreground hover:text-white"
+              }`}
+              title={col}>
+              {col.length > 8 ? col.slice(0, 6) + "…" : col}
+            </button>
+          ))}
+        </div>
+        {sortedCols.map(colA => (
+          <div key={colA} className="flex items-center gap-1 mb-1">
+            <button onClick={() => onSelectColumn(selectedColumn === colA ? null : colA)}
+              className={`w-20 sm:w-24 text-[10px] truncate shrink-0 text-left transition-colors rounded px-0.5 ${
+                selectedColumn === colA ? "text-violet-300 bg-violet-500/20" : "text-muted-foreground hover:text-white"
+              }`}
+              title={colA}>
+              {colA.length > 10 ? colA.slice(0, 8) + "…" : colA}
+            </button>
+            {sortedCols.map(colB => {
+              const score = colA === colB ? 1 : (corrMap[colA]?.[colB] ?? 0);
+              const isSelected = selectedColumn !== null && (selectedColumn === colA || selectedColumn === colB);
+              return (
+                <HeatmapCell
+                  key={colB}
+                  colA={colA} colB={colB} score={score}
+                  isSelected={isSelected}
+                  onClick={() => onSelectColumn(selectedColumn === colA ? null : colA)}
+                />
+              );
+            })}
+          </div>
+        ))}
+      </div>
+      <div className="flex items-center justify-center gap-3 mt-3 text-[10px] text-muted-foreground">
+        <span className="flex items-center gap-1"><span className="w-3 h-3 rounded bg-[rgba(239,68,68,0.7)]" /> Negative</span>
+        <span className="flex items-center gap-1"><span className="w-3 h-3 rounded bg-[rgba(255,255,255,0.1)]" /> Neutral</span>
+        <span className="flex items-center gap-1"><span className="w-3 h-3 rounded bg-[rgba(59,130,246,0.7)]" /> Positive</span>
+      </div>
+      {/* Gradient color legend */}
+      <div className="mt-2 flex items-center gap-2 text-[10px] text-muted-foreground">
+        <span>-1.0</span>
+        <div className="flex-1 h-2 rounded-full" style={{
+          background: "linear-gradient(to right, rgba(239,68,68,0.9), rgba(239,68,68,0.3), rgba(255,255,255,0.1), rgba(59,130,246,0.3), rgba(59,130,246,0.9))"
+        }} />
+        <span>+1.0</span>
+      </div>
+    </div>
   );
 }
 
@@ -316,11 +476,7 @@ function InsightCard({ insight, index }: { insight: AIInsight; index: number }) 
   };
 
   return (
-    <motion.div
-      initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }}
-      transition={{ delay: index * 0.05 }}
-      className="p-3 bg-white/5 rounded-lg hover:bg-white/10 transition-colors"
-    >
+    <div className="p-3 bg-white/5 rounded-lg hover:bg-white/10 transition-colors">
       <div className="flex items-start gap-2">
         <Badge variant="outline" className={`text-xs px-1.5 py-0 mt-0.5 ${typeColors[insight.type] || "bg-gray-500/20 text-gray-400"}`}>
           {insight.type}
@@ -337,83 +493,6 @@ function InsightCard({ insight, index }: { insight: AIInsight; index: number }) 
             </div>
           )}
         </div>
-      </div>
-    </motion.div>
-  );
-}
-
-function CorrelationHeatmapHeatmap({ correlations }: { correlations: CorrelationResult[] }) {
-  const cols = useMemo(() => {
-    const names = new Set<string>();
-    correlations.forEach(c => { names.add(c.columnA); names.add(c.columnB); });
-    return Array.from(names);
-  }, [correlations]);
-
-  const corrMap = useMemo(() => {
-    const map: Record<string, Record<string, number>> = {};
-    correlations.forEach(c => {
-      if (!map[c.columnA]) map[c.columnA] = {};
-      if (!map[c.columnB]) map[c.columnB] = {};
-      map[c.columnA][c.columnB] = c.score;
-      map[c.columnB][c.columnA] = c.score;
-    });
-    return map;
-  }, [correlations]);
-
-  const getColor = (score: number) => {
-    const abs = Math.abs(score);
-    if (abs < 0.2) return "rgba(255,255,255,0.1)";
-    if (abs < 0.4) return score > 0 ? "rgba(59,130,246,0.3)" : "rgba(239,68,68,0.3)";
-    if (abs < 0.6) return score > 0 ? "rgba(59,130,246,0.5)" : "rgba(239,68,68,0.5)";
-    if (abs < 0.8) return score > 0 ? "rgba(59,130,246,0.7)" : "rgba(239,68,68,0.7)";
-    return score > 0 ? "rgba(59,130,246,0.9)" : "rgba(239,68,68,0.9)";
-  };
-
-  if (cols.length === 0) {
-    return <div className="py-8 text-center text-muted-foreground text-sm">No correlation data</div>;
-  }
-
-  return (
-    <div className="overflow-x-auto">
-      <div className="min-w-[300px]">
-        <div className="flex items-center gap-1 mb-2">
-          <span className="w-20 sm:w-24 text-[10px] text-muted-foreground shrink-0" />
-          {cols.map(col => (
-            <div key={col} className="flex-1 text-[10px] text-muted-foreground text-center truncate" title={col}>
-              {col.length > 8 ? col.slice(0, 6) + "…" : col}
-            </div>
-          ))}
-        </div>
-        {cols.map(colA => (
-          <div key={colA} className="flex items-center gap-1 mb-1">
-            <span className="w-20 sm:w-24 text-[10px] text-muted-foreground truncate shrink-0" title={colA}>
-              {colA.length > 10 ? colA.slice(0, 8) + "…" : colA}
-            </span>
-            {cols.map(colB => {
-              const score = colA === colB ? 1 : (corrMap[colA]?.[colB] ?? 0);
-              return (
-                <div
-                  key={colB}
-                  className="flex-1 aspect-square rounded"
-                  style={{ backgroundColor: getColor(score) }}
-                  title={`${colA} vs ${colB}: ${score.toFixed(2)}`}
-                >
-                  <div className="w-full h-full flex items-center justify-center">
-                    <span className="text-[9px] font-mono font-bold leading-none"
-                      style={{ color: Math.abs(score) > 0.5 ? "#fff" : "rgba(255,255,255,0.6)" }}>
-                      {score.toFixed(1)}
-                    </span>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        ))}
-      </div>
-      <div className="flex items-center justify-center gap-3 mt-3 text-[10px] text-muted-foreground">
-        <span className="flex items-center gap-1"><span className="w-3 h-3 rounded bg-[rgba(239,68,68,0.7)]" /> Negative</span>
-        <span className="flex items-center gap-1"><span className="w-3 h-3 rounded bg-[rgba(255,255,255,0.1)]" /> Neutral</span>
-        <span className="flex items-center gap-1"><span className="w-3 h-3 rounded bg-[rgba(59,130,246,0.7)]" /> Positive</span>
       </div>
     </div>
   );

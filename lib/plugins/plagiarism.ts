@@ -1,4 +1,17 @@
+import { z } from "zod";
 import type { Plugin, PluginContext, PluginResult, PlagiarismResult, FlaggedSection } from "../types/schema";
+
+const PlagiarismResultSchema = z.object({
+  plagiarismScore: z.number().min(0).max(100).default(0),
+  flaggedSections: z.array(z.object({
+    text: z.string(),
+    startIndex: z.number(),
+    endIndex: z.number(),
+    similarity: z.number(),
+    matchedSource: z.string().optional(),
+  })).default([]),
+  needsRewrite: z.boolean().default(false),
+});
 
 function calculateSimilarity(text1: string, text2: string): number {
   const words1 = text1.toLowerCase().split(/\s+/);
@@ -78,11 +91,7 @@ export async function plagiarismPlugin(context: PluginContext): Promise<PluginRe
     if (fullText.length < 50) {
       return {
         success: true,
-        data: {
-          plagiarismScore: 0,
-          flaggedSections: [],
-          needsRewrite: false,
-        },
+        data: { plagiarismScore: 0, flaggedSections: [], needsRewrite: false },
       };
     }
 
@@ -104,14 +113,13 @@ export async function plagiarismPlugin(context: PluginContext): Promise<PluginRe
     const plagiarismScore = Math.min(100, Math.round(similarityScore * 0.5 + repetitionPenalty + flaggedPenalty));
     const needsRewrite = plagiarismScore > 60;
 
-    return {
-      success: true,
-      data: {
-        plagiarismScore,
-        flaggedSections,
-        needsRewrite,
-      },
-    };
+    const pluginOutput = { plagiarismScore, flaggedSections, needsRewrite };
+    const zodCheck = PlagiarismResultSchema.safeParse(pluginOutput);
+    if (!zodCheck.success) {
+      console.warn("[PlagiarismPlugin] Zod validation failed:", zodCheck.error.issues.slice(0, 2).map(i => i.message).join(", "));
+    }
+
+    return { success: true, data: pluginOutput };
   } catch (error) {
     return { success: false, error: error instanceof Error ? error.message : "Plagiarism check failed" };
   }

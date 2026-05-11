@@ -1,7 +1,28 @@
+import { z } from "zod";
 import { StringOutputParser } from "@langchain/core/output_parsers";
 import { ChatPromptTemplate } from "@langchain/core/prompts";
 import { createFastModel } from "../model";
 import { validateAndCleanOutput } from "../utils";
+
+const ReportResultSchema = z.object({
+  title: z.string().default(""),
+  executiveSummary: z.string().default(""),
+  executive_summary: z.string().optional(),
+  introduction: z.string().default(""),
+  keyFindings: z.array(z.string().catch("")).default([]),
+  key_findings: z.array(z.string().catch("")).optional(),
+  detailedAnalysis: z.string().catch("").default(""),
+  detailed_analysis: z.string().catch("").optional(),
+  implications: z.string().default(""),
+  limitations: z.string().default(""),
+  conclusion: z.string().default(""),
+  references: z.array(z.string()).default([]),
+  markdown: z.string().optional(),
+  originalityScore: z.number().catch(75).optional(),
+  originality_score: z.number().catch(75).optional(),
+  citationMap: z.record(z.string()).catch({}).optional(),
+  citation_map: z.record(z.string()).catch({}).optional(),
+});
 
 let model: ReturnType<typeof createFastModel> | null = null;
 
@@ -61,7 +82,11 @@ export async function reportAgent(
       contradictionSummary: `Consistency: ${contradictionSummary.overallConsistency}%`,
     });
 
-    return parseReportResult(result, query);
+    const reportParsed = parseReportResult(result, query);
+    const reportWords = [reportParsed.executiveSummary, reportParsed.introduction, reportParsed.detailedAnalysis, reportParsed.conclusion].join(" ").split(/\s+/).length;
+    console.log(`[Report] ${reportParsed.keyFindings.length} findings, ~${reportWords}w, ${reportParsed.references.length} refs`);
+
+    return reportParsed;
   } catch (error) {
     console.error("Report agent error:", error);
     return {
@@ -90,6 +115,28 @@ function parseReportResult(text: string, fallbackQuery: string): ReportResult {
     if (jsonMatch) {
       const parsed = JSON.parse(jsonMatch[0]);
       const cleaned = validateAndCleanOutput(parsed as Record<string, unknown>) as Record<string, unknown>;
+      
+      const zodResult = ReportResultSchema.safeParse(cleaned);
+      if (zodResult.success) {
+        const d = zodResult.data;
+        originalityScore = d.originalityScore ?? d.originality_score ?? 75;
+        citationMap = d.citationMap ?? d.citation_map ?? {};
+        return {
+          title: d.title || fallbackQuery,
+          executiveSummary: d.executiveSummary || d.executive_summary || "",
+          introduction: d.introduction || "",
+          keyFindings: d.keyFindings.length > 0 ? d.keyFindings : (d.key_findings || []),
+          detailedAnalysis: d.detailedAnalysis || d.detailed_analysis || "",
+          implications: d.implications || "",
+          limitations: d.limitations || "",
+          conclusion: d.conclusion || "",
+          references: d.references || [],
+          markdown: text,
+          originalityScore,
+          citationMap,
+        };
+      }
+      console.warn("[Agent] Report Zod validation failed, falling back:", zodResult.error.issues.slice(0, 3).map(i => i.path.join(".")).join(", "));
       
       if (cleaned.originality_score !== undefined) {
         originalityScore = typeof cleaned.originality_score === 'number' ? cleaned.originality_score : 75;

@@ -7,6 +7,7 @@ import {
   GraphEdge,
   ResearchResult,
 } from '@/lib/types/dashboard';
+import { toResearchResult } from '@/lib/types/dashboard';
 
 export interface UseResearchOptions {
   query: string;
@@ -94,9 +95,7 @@ export function useResearch(): UseResearchReturn {
       }
 
       const reader = response.body?.getReader();
-      if (!reader) {
-        throw new Error('No response body');
-      }
+      if (!reader) throw new Error('No response body');
       readerRef.current = reader;
 
       const decoder = new TextDecoder();
@@ -138,13 +137,15 @@ export function useResearch(): UseResearchReturn {
                   setLiveGraphData(event.data as { nodes: GraphNode[]; edges: GraphEdge[] });
                   break;
                 }
-                case 'complete':
-                case 'flow_complete': {
+                case 'flow_complete':
+                  // Intermediary event — wait for complete
+                  break;
+                case 'complete': {
                   const completeData = event.data as any;
-
-                  if (completeData && (completeData.success === true || completeData.reportResult)) {
-                    setResult(completeData);
-                    setDisplayedResult(completeData);
+                  if (completeData && (completeData.success === true || completeData.report)) {
+                    const converted = toResearchResult(completeData);
+                    setResult(converted);
+                    setDisplayedResult(converted);
                     setCurrentStatus('complete');
                     setProgress(100);
                     setError(null);

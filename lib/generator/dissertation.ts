@@ -17,7 +17,7 @@ const dissertationPrompt = ChatPromptTemplate.fromTemplate(
   "Use this research data: {synthesisData}. " +
   "The dissertation MUST have at least 6 chapters, each with substantial content (500-1000 words per chapter). " +
   "Include chapters such as: Introduction, Literature Review, Methodology, Analysis, Discussion, Conclusion. " +
-  "Return ONLY valid JSON format with title (string), chapters (array of {title: string, content: string}), and references (array of strings)."
+  "Return ONLY valid JSON format with title (string), chapters (array of objects with title and content as strings), and references (array of strings)."
 );
 
 export interface DissertationChapter {
@@ -43,7 +43,10 @@ export async function generateDissertation(
     const chain = dissertationPrompt.pipe(chatModel).pipe(new StringOutputParser());
     const result = await chain.invoke({ synthesisData, query });
 
-    return parseDissertation(result, query);
+    const dissResult = parseDissertation(result, query);
+    const dissWords = dissResult.chapters.reduce((s, ch) => s + ch.content.split(/\s+/).length, 0);
+    console.log(`[Dissertation] ${dissResult.chapters.length} chapters, ~${dissWords}w, ${dissResult.references.length} refs`);
+    return dissResult;
   } catch (error) {
     console.error("Dissertation generation error:", error);
     return {

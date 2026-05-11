@@ -1,8 +1,9 @@
 "use client";
 
 import { useState, useCallback, useEffect, useRef } from "react";
-import { ResearchDepth, AgentStatus, GraphNode, GraphEdge, ResearchResult, DebateData } from "@/lib/types/dashboard";
+import { ResearchDepth, AgentStatus, GraphNode, GraphEdge, ResearchResult, toResearchResult } from "@/lib/types/dashboard";
 import { normalizeResearch } from "@/lib/normalizer/normalizeResearch";
+import type { ResearchOutput } from "@/lib/types/schema";
 
 export interface UseDashboardState {
   query: string;
@@ -92,21 +93,50 @@ export function useDashboardState(): UseDashboardState {
           if (line.startsWith("data: ")) {
             try {
               const event = JSON.parse(line.slice(6));
+
               switch (event.type) {
                 case "stage":
                   setCurrentStatus(event.data.status);
                   setStageMessage(event.data.message || "");
                   setStageDetail(event.data.detail || "");
                   break;
-                case "progress": setProgress(event.data.progress); break;
-                case "sources": setSourcesCount(event.data.count); break;
-                case "graph": setLiveGraphData(event.data); break;
-                case "complete":
+                case "progress":
+                  setProgress(event.data.progress);
+                  break;
+                case "sources":
+                  setSourcesCount(event.data.count);
+                  break;
+                case "graph":
+                  setLiveGraphData(event.data);
+                  break;
                 case "flow_complete":
-                  const resultData = event.data?.state || event.data;
-                  if (event.data?.success || resultData?.reportResult || resultData?.query) {
-                    setResult(resultData);
-                    setDisplayedResult(resultData);
+                  // flow_complete is intermediary; we wait for the complete event
+                  // which contains the normalized output.
+                  // Do NOT set result from raw flow_complete data.
+                  break;
+                case "complete": {
+                  const resultData = event.data;
+                  if (resultData?.success || resultData?.report) {
+                    // Convert the normalized output to ResearchResult for frontend
+                    const converted: ResearchResult = {
+                      report: resultData.report || null,
+                      dissertation: resultData.dissertation || null,
+                      synopsis: resultData.synopsis || null,
+                      progressReports: resultData.progressReports || null,
+                      debate: resultData.debate || null,
+                      confidenceScore: resultData.confidenceScore || 0,
+                      trustScore: resultData.trustScore || 0,
+                      plagiarismScore: resultData.plagiarismScore || 0,
+                      sourceReliability: resultData.sourceReliability || 0,
+                      contradictionCount: resultData.contradictionCount || 0,
+                      sources: Array.isArray(resultData.sources) ? resultData.sources.map((s: any) =>
+                        typeof s === "string" ? { title: s, url: s } : s
+                      ) : [],
+                      graphData: resultData.graphData || { nodes: [], edges: [] },
+                      executionTime: resultData.executionTime || 0,
+                    };
+                    setResult(converted);
+                    setDisplayedResult(converted);
                     setCurrentStatus("complete");
                     setProgress(100);
                   } else {
@@ -115,6 +145,7 @@ export function useDashboardState(): UseDashboardState {
                   }
                   setIsLoading(false);
                   break;
+                }
                 case "error":
                   setError(event.data.message);
                   setCurrentStatus("error");
@@ -133,59 +164,95 @@ export function useDashboardState(): UseDashboardState {
     }
   }, [query, depth, testMode]);
 
-const handleLoadHistory = useCallback(async (id: string) => {
+  const handleLoadHistory = useCallback(async (id: string) => {
     try {
       const response = await fetch(`/api/research/history?id=${id}`);
       const data = await response.json();
-      console.log("History API response:", data);
+      console.log("[Dashboard] History API response:", data);
+
       if (data.success && data.research) {
         const raw = data.research;
-        
-        let normalized: any;
-        
-        if (raw.report && raw.debate && raw.sources && raw.trustScore !== undefined) {
-          normalized = raw;
-        } else {
-          console.log("Legacy format detected, applying backward compatibility with normalizer...");
-          const rawData = {
-            reportResult: raw.reportResult,
-            dissertationResult: raw.dissertationResult,
-            synopsisResult: raw.synopsisResult,
-            progressReports: raw.progressReports,
-            debateResult: raw.debateResult,
-            researchResult: { webResults: raw.researchResult?.webResults },
-            factCheckResult: raw.factCheckResult,
-            contradictionResult: raw.contradictionResult,
-            executionTime: raw.executionTime,
-            graphData: raw.graphData,
+
+        // Check if already in canonical format
+        if (raw.report && raw.sources) {
+          // Build result data from canonical format
+          const resultData: ResearchResult = {
+            report: raw.report || null,
+            dissertation: raw.dissertation || null,
+            synopsis: raw.synopsis || null,
+            progressReports: raw.progressReports || null,
+            debate: raw.debate || null,
+            confidenceScore: raw.confidenceScore ?? 0,
+            trustScore: raw.trustScore ?? 0,
+            plagiarismScore: raw.plagiarismScore ?? 0,
+            sourceReliability: raw.sourceReliability ?? 0,
+            contradictionCount: raw.contradictionCount ?? 0,
+            sources: Array.isArray(raw.sources) ? raw.sources.map((s: any) =>
+              typeof s === "string" ? { title: s, url: s } : s
+            ) : [],
+            graphData: raw.graphData || { nodes: [], edges: [] },
+            executionTime: raw.executionTime || 0,
           };
-          normalized = normalizeResearch(rawData);
-          normalized.query = raw.query;
+          setResult(resultData);
+          setDisplayedResult(resultData);
+          setQuery(raw.query || "");
+          setCurrentStatus("complete");
+          setProgress(100);
+          return;
         }
-        
-        const resultData = {
-          report: normalized.report || { title: "", executiveSummary: "", introduction: "", keyFindings: [], detailedAnalysis: "", implications: "", limitations: "", conclusion: "", references: [], markdown: "", sections: [] },
-          dissertation: normalized.dissertation || null,
-          synopsis: normalized.synopsis || null,
-          progressReports: normalized.progressReports || null,
-          debate: normalized.debate || null,
-          confidenceScore: normalized.confidenceScore || 0,
-          trustScore: normalized.trustScore || 0,
-          plagiarismScore: normalized.plagiarismScore || 0,
-          sourceReliability: normalized.sourceReliability || 0,
-          contradictionCount: normalized.contradictionCount || 0,
-          sources: Array.isArray(normalized.sources) ? normalized.sources : [],
-          graphData: normalized.graphData || { nodes: [], edges: [] },
-          executionTime: normalized.executionTime || 0,
+
+        // Legacy format — normalize it
+        console.log("[Dashboard] Legacy format detected, normalizing...");
+        const rawData = {
+          query: raw.query,
+          depth: raw.depth,
+          reportResult: raw.reportResult,
+          dissertationResult: raw.dissertationResult,
+          synopsisResult: raw.synopsisResult,
+          progressReports: raw.progressReports,
+          debateResult: raw.debateResult,
+          researchResult: raw.researchResult,
+          factCheckResult: raw.factCheckResult,
+          contradictionResult: raw.contradictionResult,
+          executionTime: raw.executionTime,
+          graphData: raw.graphData,
+          trustScore: raw.trustScore,
+          sourceReliability: raw.sourceReliability,
+          plagiarismScore: raw.plagiarismScore,
+          contradictionCount: raw.contradictionCount,
         };
-        
+
+        const normalized = normalizeResearch(rawData);
+        const resultData: ResearchResult = {
+          report: normalized.report,
+          dissertation: normalized.dissertation as ResearchResult["dissertation"],
+          synopsis: normalized.synopsis as ResearchResult["synopsis"],
+          progressReports: normalized.progressReports as ResearchResult["progressReports"],
+          debate: normalized.debate ? {
+            pro: normalized.debate.pro,
+            con: normalized.debate.con,
+            judge: normalized.debate.judge,
+            balancedConclusion: normalized.debate.balancedConclusion || "",
+          } : null,
+          confidenceScore: normalized.confidenceScore,
+          trustScore: normalized.trustScore,
+          plagiarismScore: normalized.plagiarismScore,
+          sourceReliability: normalized.sourceReliability,
+          contradictionCount: normalized.contradictionCount,
+          sources: normalized.sources,
+          graphData: normalized.graphData,
+          executionTime: normalized.executionTime,
+        };
+
         setResult(resultData);
         setDisplayedResult(resultData);
-        setQuery(normalized.query || "");
+        setQuery(normalized.query || raw.query || "");
         setCurrentStatus("complete");
         setProgress(100);
       }
-    } catch (err) { console.error("Load history error:", err); }
+    } catch (err) {
+      console.error("[Dashboard] Load history error:", err);
+    }
   }, []);
 
   const loadHistory = useCallback(async () => {

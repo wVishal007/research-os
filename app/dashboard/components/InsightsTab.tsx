@@ -2,7 +2,7 @@
 
 import { useState, useCallback, useEffect, useRef } from "react";
 import {
-  Upload, FileText, Trash2, Loader2, BarChart3, TrendingUp, Lightbulb, AlertTriangle,
+  Upload, FileText, Trash2, Loader2, BarChart3, Lightbulb, AlertTriangle,
   Copy, Check, ChevronDown, ChevronUp, Database, Brain, Code, X, FileSpreadsheet,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -11,7 +11,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { useInsightsStore, ChartConfig } from "@/lib/stores/insightsStore";
-import { CSVData, AIInsight, ProblemAnalysis, GeneratedCode, ExplanationStep } from "@/types/insights";
+import { CSVData } from "@/types/insights";
 import { InsightsSummary } from "./InsightsSummary";
 import { motion, AnimatePresence } from "framer-motion";
 
@@ -31,7 +31,7 @@ export function InsightsTab() {
     history, isLoading, error, activeTab,
     setCSVData, setParsedData, setMLResults, setProblemAnalysis, setGeneratedCode,
     setAIInsights, setCharts, setCorrelations, setDataSummary, setHistory, addToHistory,
-    setActiveTab, setIsLoading, setError, clearResults, resetInsights,
+    setActiveTab, setIsLoading, setError, clearResults, resetInsights, setAllResults,
   } = useInsightsStore();
 
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
@@ -40,6 +40,8 @@ export function InsightsTab() {
   const [targetColumn, setTargetColumn] = useState("");
   const [isDragging, setIsDragging] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const copyTimeoutRef = useRef<ReturnType<typeof setTimeout>>();
+  const isAnalyzingRef = useRef(false);
 
   useEffect(() => { loadHistory(); }, []);
 
@@ -84,7 +86,8 @@ export function InsightsTab() {
   const handleDragLeave = () => setIsDragging(false);
 
   const handleAnalyze = useCallback(async () => {
-    if (!selectedFile) return;
+    if (!selectedFile || isAnalyzingRef.current) return;
+    isAnalyzingRef.current = true;
     setIsLoading(true);
     setError(null);
     clearResults();
@@ -99,7 +102,6 @@ export function InsightsTab() {
 
       if (!data.success) throw new Error(data.error || "Analysis failed");
 
-      const text = await selectedFile.text();
       const csvDataObj: CSVData = {
         fileName: selectedFile.name,
         fileSize: selectedFile.size,
@@ -107,33 +109,34 @@ export function InsightsTab() {
         columnCount: data.data.columnCount,
         headers: data.data.analysis?.columns?.map((c: any) => c.name) || [],
         rows: [],
-        rawText: text,
+        rawText: "",
       };
       setCSVData(csvDataObj);
       setParsedData({ analysis: data.data.analysis, targetColumn: data.data.analysis?.targetColumn || null });
 
-      if (data.data.analysis) {
-        setMLResults({
-          id: data.data.id, fileName: selectedFile.name, analysis: data.data.analysis,
-          problemType: data.data.problemAnalysis?.type || (data.data.analysis.targetColumn ? "classification" : "regression"),
-          subType: data.data.problemAnalysis?.subType || "",
-          reasoning: data.data.problemAnalysis?.reasoning || [],
-          models: data.data.problemAnalysis?.recommendedModels || [],
-          preprocessingNotes: data.data.problemAnalysis?.preprocessingNotes || [],
-          evaluationMetrics: data.data.problemAnalysis?.evaluationMetrics || [],
-          code: data.data.generatedCode?.code || "",
-          explanation: data.data.generatedCode?.explanation || [],
-          requirements: data.data.generatedCode?.requirements || [],
-          createdAt: new Date().toISOString(),
-        });
-        setProblemAnalysis(data.data.problemAnalysis || null);
-        setGeneratedCode(data.data.generatedCode || null);
-      }
+      const mlResult = data.data.analysis ? {
+        id: data.data.id, fileName: selectedFile.name, analysis: data.data.analysis,
+        problemType: data.data.problemAnalysis?.type || (data.data.analysis.targetColumn ? "classification" : "regression"),
+        subType: data.data.problemAnalysis?.subType || "",
+        reasoning: data.data.problemAnalysis?.reasoning || [],
+        models: data.data.problemAnalysis?.recommendedModels || [],
+        preprocessingNotes: data.data.problemAnalysis?.preprocessingNotes || [],
+        evaluationMetrics: data.data.problemAnalysis?.evaluationMetrics || [],
+        code: data.data.generatedCode?.code || "",
+        explanation: data.data.generatedCode?.explanation || [],
+        requirements: data.data.generatedCode?.requirements || [],
+        createdAt: new Date().toISOString(),
+      } : null;
 
-      setAIInsights(data.data.aiInsights || []);
-      setCharts(data.data.charts || []);
-      setCorrelations(data.data.correlations || []);
-      setDataSummary(data.data.dataSummary || null);
+      setAllResults({
+        mlResults: mlResult,
+        problemAnalysis: data.data.problemAnalysis || null,
+        generatedCode: data.data.generatedCode || null,
+        aiInsights: data.data.aiInsights || [],
+        charts: data.data.charts || [],
+        correlations: data.data.correlations || [],
+        dataSummary: data.data.dataSummary || null,
+      });
 
       addToHistory({
         _id: data.data.id, id: data.data.id, fileName: selectedFile.name,
@@ -145,9 +148,9 @@ export function InsightsTab() {
       setError(err instanceof Error ? err.message : "Analysis failed");
     } finally {
       setIsLoading(false);
+      isAnalyzingRef.current = false;
     }
-  }, [selectedFile, targetColumn, setCSVData, setParsedData, setMLResults,
-      setProblemAnalysis, setGeneratedCode, setAIInsights, setCharts,
+  }, [selectedFile, targetColumn, setCSVData, setParsedData, setAllResults,
       addToHistory, setIsLoading, setError, clearResults]);
 
   const copyCode = useCallback(() => {
@@ -155,9 +158,14 @@ export function InsightsTab() {
     if (code) {
       navigator.clipboard.writeText(code);
       setCopiedCode(true);
-      setTimeout(() => setCopiedCode(false), 2000);
+      if (copyTimeoutRef.current) clearTimeout(copyTimeoutRef.current);
+      copyTimeoutRef.current = setTimeout(() => setCopiedCode(false), 2000);
     }
   }, [generatedCode?.code, mlResults?.code]);
+
+  useEffect(() => {
+    return () => { if (copyTimeoutRef.current) clearTimeout(copyTimeoutRef.current); };
+  }, []);
 
   const deleteHistoryItem = useCallback(async (id: string) => {
     try {
@@ -218,7 +226,7 @@ export function InsightsTab() {
                 ) : (
                   <div className="space-y-2 max-h-60 overflow-y-auto pr-2">
                     {history.map((item) => (
-                      <motion.div key={item.id || item._id} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}
+                      <div key={item.id || item._id}
                         className="flex items-center justify-between p-3 bg-white/5 rounded-lg hover:bg-white/10 transition-colors group">
                         <div className="flex items-center gap-3 min-w-0">
                           <Database className="w-4 h-4 text-muted-foreground shrink-0" />
@@ -233,7 +241,7 @@ export function InsightsTab() {
                           className="opacity-0 group-hover:opacity-100 transition-opacity">
                           <Trash2 className="w-4 h-4 text-red-400" />
                         </Button>
-                      </motion.div>
+                      </div>
                     ))}
                   </div>
                 )}
@@ -329,6 +337,39 @@ export function InsightsTab() {
         </motion.div>
       )}
 
+      {/* Loading Skeleton */}
+      {isLoading && !csvData && (
+        <div className="space-y-4 sm:space-y-6 animate-pulse">
+          <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+            {[...Array(4)].map((_, i) => (
+              <div key={i} className="rounded-xl bg-white/5 p-4 sm:p-6">
+                <div className="h-3 w-16 bg-white/10 rounded mb-2" />
+                <div className="h-7 w-20 bg-white/10 rounded" />
+              </div>
+            ))}
+          </div>
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <div className="rounded-xl bg-white/5 p-4">
+              <div className="h-4 w-32 bg-white/10 rounded mb-4" />
+              <div className="grid grid-cols-4 gap-2">
+                {[...Array(16)].map((_, i) => (
+                  <div key={i} className="aspect-square rounded bg-white/10" />
+                ))}
+              </div>
+            </div>
+            <div className="rounded-xl bg-white/5 p-4">
+              <div className="h-4 w-24 bg-white/10 rounded mb-4" />
+              <div className="w-32 h-32 mx-auto rounded-full bg-white/10 mb-4" />
+              <div className="space-y-2">
+                {[...Array(4)].map((_, i) => (
+                  <div key={i} className="h-3 bg-white/10 rounded" />
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Results Section */}
       {csvData && parsedData.analysis && (
         <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }}>
@@ -356,15 +397,15 @@ export function InsightsTab() {
                   { label: "Columns", value: parsedData.analysis.columnCount, color: "from-purple-500/20 to-purple-500/5", textColor: "text-purple-400" },
                   { label: "Numeric", value: parsedData.analysis.numericColumns?.length || 0, color: "from-green-500/20 to-green-500/5", textColor: "text-green-400" },
                   { label: "Categorical", value: parsedData.analysis.categoricalColumns?.length || 0, color: "from-orange-500/20 to-orange-500/5", textColor: "text-orange-400" },
-                ].map((stat, i) => (
-                  <motion.div key={stat.label} initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.1 }}>
+                ].map((stat) => (
+                  <div key={stat.label}>
                     <Card className={`glass-card border-white/5 bg-gradient-to-br ${stat.color}`}>
                       <CardContent className="pt-4 sm:pt-6">
                         <div className={`text-2xl sm:text-3xl font-bold ${stat.textColor}`}>{stat.value}</div>
                         <p className="text-xs text-muted-foreground mt-1">{stat.label}</p>
                       </CardContent>
                     </Card>
-                  </motion.div>
+                  </div>
                 ))}
               </div>
 
@@ -373,8 +414,8 @@ export function InsightsTab() {
                 <CardHeader><CardTitle className="text-base sm:text-lg">Columns</CardTitle></CardHeader>
                 <CardContent>
                   <div className="space-y-2 max-h-60 overflow-y-auto pr-2">
-                    {parsedData.analysis.columns?.map((col: any, i: number) => (
-                      <motion.div key={col.name} initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: i * 0.05 }}
+                    {parsedData.analysis.columns?.map((col: any) => (
+                      <div key={col.name}
                         className="flex items-center justify-between p-3 bg-white/5 rounded-lg hover:bg-white/10 transition-colors">
                         <div className="flex items-center gap-3 min-w-0">
                           <Badge variant="outline" className={
@@ -388,7 +429,7 @@ export function InsightsTab() {
                           {col.missingPercent > 0 && <span className="text-red-400">{col.missingPercent}%</span>}
                           {col.uniqueValues !== undefined && <span className="hidden sm:inline">{col.uniqueValues} unique</span>}
                         </div>
-                      </motion.div>
+                      </div>
                     ))}
                   </div>
                 </CardContent>
@@ -406,8 +447,8 @@ export function InsightsTab() {
                 </Card>
               ) : (
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                  {charts.map((chart, i: number) => (
-                    <motion.div key={chart.id} initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: i * 0.1 }}>
+                  {charts.map((chart) => (
+                    <div key={chart.id}>
                       <Card className="glass-card border-white/5">
                         <CardHeader>
                           <CardTitle className="text-base">{chart.title}</CardTitle>
@@ -415,7 +456,7 @@ export function InsightsTab() {
                         </CardHeader>
                         <CardContent className="overflow-x-auto">{renderChart(chart)}</CardContent>
                       </Card>
-                    </motion.div>
+                    </div>
                   ))}
                 </div>
               )}
@@ -448,8 +489,8 @@ export function InsightsTab() {
                     <CardContent>
                       <div className="space-y-2">
                         {problemAnalysis.reasoning?.map((reason: string, idx: number) => (
-                          <motion.p key={idx} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: idx * 0.1 }}
-                            className="text-sm text-muted-foreground">• {reason}</motion.p>
+                          <p key={idx}
+                            className="text-sm text-muted-foreground">• {reason}</p>
                         ))}
                       </div>
                     </CardContent>
@@ -458,8 +499,8 @@ export function InsightsTab() {
                   <div className="space-y-3">
                     <h3 className="text-lg font-medium">Recommended Models</h3>
                     <div className="grid grid-cols-1 gap-4">
-                      {problemAnalysis.recommendedModels?.map((model: any, idx: number) => (
-                        <motion.div key={idx} initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: idx * 0.1 }}>
+                      {problemAnalysis.recommendedModels?.map((model: any) => (
+                        <div key={model.name}>
                           <Card className="glass-card border-white/5 hover:border-violet-500/30 transition-colors">
                             <CardHeader>
                               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
@@ -503,7 +544,7 @@ export function InsightsTab() {
                               )}
                             </CardContent>
                           </Card>
-                        </motion.div>
+                        </div>
                       ))}
                     </div>
                   </div>
@@ -547,24 +588,24 @@ export function InsightsTab() {
                       <CardHeader><CardTitle className="text-base">Step-by-Step Explanation</CardTitle></CardHeader>
                       <CardContent>
                         <div className="space-y-3">
-                           {(generatedCode?.explanation ?? mlResults?.explanation ?? []).map((step: any, idx: number) => (
-                            <motion.div key={idx} initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: idx * 0.1 }}
-                              className="p-3 bg-white/5 rounded-lg">
-                              <div className="flex items-center gap-2 mb-2">
-                                <Badge variant="outline" className={
-                                  step.importance === "required" ? "border-red-500/50 text-red-400" :
-                                  step.importance === "recommended" ? "border-yellow-500/50 text-yellow-400" :
-                                  "border-gray-500/50 text-gray-400"
-                                }>{step.step}</Badge>
-                              </div>
-                              <p className="text-sm text-muted-foreground">{step.description}</p>
-                              {step.codeSnippet && (
-                                <pre className="mt-2 bg-black/30 p-3 rounded text-xs overflow-x-auto">
-                                  <code className="text-gray-400">{step.codeSnippet}</code>
-                                </pre>
-                              )}
-                            </motion.div>
-                          ))}
+                            {(generatedCode?.explanation ?? mlResults?.explanation ?? []).map((step: any) => (
+                             <div key={step.step}
+                               className="p-3 bg-white/5 rounded-lg">
+                               <div className="flex items-center gap-2 mb-2">
+                                 <Badge variant="outline" className={
+                                   step.importance === "required" ? "border-red-500/50 text-red-400" :
+                                   step.importance === "recommended" ? "border-yellow-500/50 text-yellow-400" :
+                                   "border-gray-500/50 text-gray-400"
+                                 }>{step.step}</Badge>
+                               </div>
+                               <p className="text-sm text-muted-foreground">{step.description}</p>
+                               {step.codeSnippet && (
+                                 <pre className="mt-2 bg-black/30 p-3 rounded text-xs overflow-x-auto">
+                                   <code className="text-gray-400">{step.codeSnippet}</code>
+                                 </pre>
+                               )}
+                             </div>
+                           ))}
                         </div>
                       </CardContent>
                     </Card>
@@ -584,8 +625,8 @@ export function InsightsTab() {
                 </Card>
               ) : (
                 <div className="space-y-3">
-                  {aiInsights.map((insight: any, idx: number) => (
-                    <motion.div key={insight.id || idx} initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: idx * 0.1 }}>
+                  {aiInsights.map((insight: any) => (
+                    <div key={insight.id || insight.title}>
                       <Card className="glass-card border-white/5 hover:border-violet-500/30 transition-colors">
                         <CardContent className="py-4">
                           <div className="flex items-start gap-3">
@@ -617,7 +658,7 @@ export function InsightsTab() {
                           </div>
                         </CardContent>
                       </Card>
-                    </motion.div>
+                    </div>
                   ))}
                 </div>
               )}
@@ -656,7 +697,7 @@ export function InsightsTab() {
                       const col = parsedData.analysis!.columns?.find((c: any) => c.name === colName);
                       if (!col?.numericStats) return null;
                       return (
-                        <motion.div key={colName} initial={{ opacity: 0 }} animate={{ opacity: 1 }}
+                        <div key={colName}
                           className="p-3 bg-white/5 rounded-lg">
                           <p className="font-medium text-sm mb-2">{colName}</p>
                           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
@@ -665,7 +706,7 @@ export function InsightsTab() {
                             <div><span className="text-muted-foreground">Mean:</span> <span className="text-green-400">{col.numericStats.mean}</span></div>
                             <div><span className="text-muted-foreground">Std:</span> <span className="text-yellow-400">{col.numericStats.std}</span></div>
                           </div>
-                        </motion.div>
+                        </div>
                       );
                     })}
                   </div>

@@ -1,21 +1,28 @@
+import type {
+  ResearchOutput,
+  ReportOutput,
+  DebateSectionOutput,
+  Source,
+} from "./schema";
+
 export type ResearchDepth = "basic" | "medium" | "deep";
 
-export type AgentStatus = 
-  | "idle" 
-  | "planning" 
-  | "researching" 
-  | "fact_checking" 
-  | "analyzing_contradictions" 
-  | "reflecting" 
-  | "synthesizing" 
-  | "generating_report" 
-  | "complete" 
+export type AgentStatus =
+  | "idle"
+  | "planning"
+  | "researching"
+  | "fact_checking"
+  | "analyzing_contradictions"
+  | "reflecting"
+  | "synthesizing"
+  | "generating_report"
+  | "complete"
   | "error";
 
 export interface GraphNode {
   id: string;
   label: string;
-  status: "pending" | "active" | "complete" | "error";
+  status: "pending" | "active" | "complete" | "error" | "skipped";
   duration?: number;
 }
 
@@ -33,6 +40,7 @@ export interface DebateData {
     winner: "pro" | "con" | "neutral";
     score: { pro: number; con: number };
     keyInsights: string[];
+    confidence: number;
   };
   balancedConclusion: string;
 }
@@ -101,10 +109,7 @@ export interface ResearchResult {
   plagiarismScore: number;
   sourceReliability: number;
   contradictionCount: number;
-  originalityScore?: number;
-  citationMap?: Record<string, string>;
-  sourceCredibility?: number;
-  sources: (string | SourceItem)[];
+  sources: SourceItem[];
   graphData: {
     nodes: GraphNode[];
     edges: GraphEdge[];
@@ -115,4 +120,28 @@ export interface ResearchResult {
 export interface StatusStep {
   key: AgentStatus;
   label: string;
+}
+
+/** Convert canonical ResearchOutput to frontend-facing ResearchResult */
+export function toResearchResult(output: ResearchOutput): ResearchResult {
+  return {
+    report: output.report,
+    dissertation: output.dissertation as ResearchResult["dissertation"],
+    synopsis: output.synopsis as ResearchResult["synopsis"],
+    progressReports: output.progressReports as ResearchResult["progressReports"],
+    debate: output.debate ? {
+      pro: output.debate.pro,
+      con: output.debate.con,
+      judge: output.debate.judge,
+      balancedConclusion: output.debate.balancedConclusion || "",
+    } : null,
+    confidenceScore: output.confidenceScore,
+    trustScore: output.trustScore,
+    plagiarismScore: output.plagiarismScore,
+    sourceReliability: output.sourceReliability,
+    contradictionCount: output.contradictionCount,
+    sources: output.sources,
+    graphData: output.graphData,
+    executionTime: output.executionTime,
+  };
 }

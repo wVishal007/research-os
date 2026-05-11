@@ -149,6 +149,17 @@ interface InsightsState {
   setDataSummary: (summary: DataSummary | null) => void;
   resetInsights: () => void;
   clearResults: () => void;
+
+  /** Batch-set all analysis results in a single state update to avoid cascading re-renders */
+  setAllResults: (results: {
+    mlResults?: MLResult | null;
+    problemAnalysis?: ProblemAnalysis | null;
+    generatedCode?: GeneratedCode | null;
+    aiInsights?: AIInsight[];
+    charts?: ChartConfig[];
+    correlations?: CorrelationResult[];
+    dataSummary?: DataSummary | null;
+  }) => void;
 }
 
 const initialParsedData: ParsedData = {
@@ -224,6 +235,17 @@ export const useInsightsStore = create<InsightsState>()(
           correlations: [],
           dataSummary: null,
           error: null,
+        }),
+
+      setAllResults: (results) =>
+        set({
+          ...(results.mlResults !== undefined && { mlResults: results.mlResults }),
+          ...(results.problemAnalysis !== undefined && { problemAnalysis: results.problemAnalysis }),
+          ...(results.generatedCode !== undefined && { generatedCode: results.generatedCode }),
+          ...(results.aiInsights !== undefined && { aiInsights: results.aiInsights }),
+          ...(results.charts !== undefined && { charts: results.charts }),
+          ...(results.correlations !== undefined && { correlations: results.correlations }),
+          ...(results.dataSummary !== undefined && { dataSummary: results.dataSummary }),
         }),
     }),
     {

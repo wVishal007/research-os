@@ -1,4 +1,21 @@
+import { z } from "zod";
 import type { Plugin, PluginContext, PluginResult, TrustScoreResult, TrustFactor, ReliabilityLevel } from "../types/schema";
+
+const TrustFactorSchema = z.object({
+  name: z.string(),
+  score: z.number(),
+  weight: z.number(),
+  description: z.string(),
+});
+
+const TrustScoreResultSchema = z.object({
+  trustScore: z.number().default(0),
+  sourceReliability: z.number().default(0),
+  sourceCount: z.number().default(0),
+  contradictionCount: z.number().default(0),
+  factors: z.array(TrustFactorSchema).default([]),
+  reliability: z.enum(["low", "medium", "high"]).default("low"),
+});
 
 function calculateSourceCountScore(sources: unknown[]): TrustFactor {
   const count = sources.length;
@@ -163,17 +180,20 @@ export async function trustScorePlugin(context: PluginContext): Promise<PluginRe
       }
     }
 
-    return {
-      success: true,
-      data: {
-        trustScore: roundedScore,
-        sourceReliability: sourceReliabilityFactor.score,
-        sourceCount: sources.length,
-        contradictionCount,
-        factors,
-        reliability: determineReliabilityLevel(roundedScore),
-      },
+    const pluginOutput = {
+      trustScore: roundedScore,
+      sourceReliability: sourceReliabilityFactor.score,
+      sourceCount: sources.length,
+      contradictionCount,
+      factors,
+      reliability: determineReliabilityLevel(roundedScore),
     };
+    const zodCheck = TrustScoreResultSchema.safeParse(pluginOutput);
+    if (!zodCheck.success) {
+      console.warn("[TrustScorePlugin] Zod validation failed:", zodCheck.error.issues.slice(0, 2).map(i => i.message).join(", "));
+    }
+
+    return { success: true, data: pluginOutput };
   } catch (error) {
     return { success: false, error: error instanceof Error ? error.message : "Trust score calculation failed" };
   }

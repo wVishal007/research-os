@@ -122,6 +122,7 @@ export interface DebateAnalysisResult {
     score: { pro: number; con: number };
     reasoning: string;
     keyInsights: string[];
+    confidence: number;
   };
 }
 
@@ -199,6 +200,7 @@ async function runJudgeAgent(
       score: { pro: 50, con: 50 },
       reasoning: "Unable to determine winner",
       keyInsights: [],
+      confidence: 50,
     };
   }
 }
@@ -235,24 +237,41 @@ function parsePositionResult(text: string): AgentPosition {
   };
 }
 
+function repairJSON(text: string): string {
+  let fixed = text;
+  fixed = fixed.replace(/,\s*([}\]])/g, '$1');
+  fixed = fixed.replace(/([{,]\s*)(\w[\w]*)(\s*:\s*)/g, '$1"$2"$3');
+  fixed = fixed.replace(/\\'/g, "'");
+  let depth = 0;
+  for (let i = 0; i < fixed.length; i++) {
+    const ch = fixed[i];
+    if (ch === '{' || ch === '[') depth++;
+    else if (ch === '}' || ch === ']') depth--;
+  }
+  while (depth > 0) { fixed += '}'; depth--; }
+  while (depth < 0) { fixed = fixed.replace(/^[^{[]+/, ''); depth = 0; }
+  return fixed;
+}
+
 function parseJudgeResult(text: string): DebateAnalysisResult["judgeAnalysis"] {
   try {
     const jsonMatch = text.match(/\{[\s\S]*\}/);
     if (jsonMatch) {
-      const parsed = JSON.parse(jsonMatch[0]);
+      const repaired = repairJSON(jsonMatch[0]);
+      const parsed = JSON.parse(repaired);
       const cleaned = validateAndCleanOutput(parsed as Record<string, unknown>) as Record<string, unknown>;
       
       const score = cleaned.score as Record<string, number> | undefined;
       const insights = cleaned.keyInsights as Array<unknown> | undefined;
+      const pro = typeof score?.pro === "number" ? score.pro : 50;
+      const con = typeof score?.con === "number" ? score.con : 50;
       
       return {
         winner: (cleaned.winner as "pro" | "con" | "tie") || "tie",
-        score: {
-          pro: typeof score?.pro === "number" ? score.pro : 50,
-          con: typeof score?.con === "number" ? score.con : 50,
-        },
+        score: { pro, con },
         reasoning: String(cleaned.reasoning || ""),
         keyInsights: Array.isArray(insights) ? insights.map(String).slice(0, 5) : [],
+        confidence: Math.round((pro + con) / 2),
       };
     }
   } catch (e) {
@@ -264,6 +283,7 @@ function parseJudgeResult(text: string): DebateAnalysisResult["judgeAnalysis"] {
     score: { pro: 50, con: 50 },
     reasoning: "Unable to parse judge response",
     keyInsights: [],
+    confidence: 50,
   };
 }
 
@@ -296,10 +316,17 @@ export async function runParallelDebate(
   forLabel: string = "Benefits",
   againstLabel: string = "Concerns",
 ): Promise<DebateAnalysisResult> {
-  const [proResult, conResult] = await Promise.all([
-    runProAgent(query, researchContent),
-    runConAgent(query, researchContent),
-  ]);
+  let proResult = await runProAgent(query, researchContent);
+  if (proResult.arguments.length === 0) {
+    console.log("[Debate] Pro returned 0 args, retrying once");
+    proResult = await runProAgent(query, researchContent);
+  }
+
+  let conResult = await runConAgent(query, researchContent);
+  if (conResult.arguments.length === 0) {
+    console.log("[Debate] Con returned 0 args, retrying once");
+    conResult = await runConAgent(query, researchContent);
+  }
 
   const proArgsText = JSON.stringify(proResult.arguments);
   const conArgsText = JSON.stringify(conResult.arguments);
@@ -312,6 +339,8 @@ export async function runParallelDebate(
     conResult,
     judgeResult,
   );
+
+  console.log(`[Debate] Pro: ${proResult.arguments.length} args, Con: ${conResult.arguments.length} args, Winner: ${judgeResult.winner}`);
 
   return {
     forPosition: proResult,

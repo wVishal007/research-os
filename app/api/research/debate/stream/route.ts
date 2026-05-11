@@ -65,6 +65,7 @@ const MOCK_DEBATE_RESULT: DebateAnalysisResult = {
       "Hybrid AI-human models show most promise",
       "Privacy frameworks are evolving rapidly",
     ],
+    confidence: 65,
   },
 };
 

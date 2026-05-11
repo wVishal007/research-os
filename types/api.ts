@@ -1,13 +1,7 @@
 /**
  * Unified API Types for ResearchOS
- * Single source of truth for API request/response types
+ * References canonical types from @/lib/types/schema
  */
-
-import { Section, Source, DebateOutput, ResearchOutput } from "./output";
-
-// =====================
-// Research API
-// =====================
 
 export type ResearchDepth = "basic" | "medium" | "deep";
 
@@ -53,7 +47,6 @@ export interface GraphData {
   edges: GraphEdge[];
 }
 
-// Stream event types
 export type StreamEventType =
   | "stage"
   | "progress"
@@ -68,10 +61,17 @@ export interface StreamEvent {
   data: unknown;
 }
 
-// Full research response (matches /api/research/route.ts output)
+import type {
+  ResearchOutput,
+  ReportOutput,
+  DebateSectionOutput,
+  Source,
+} from "@/lib/types/schema";
+
 export interface ResearchResponse {
   success: boolean;
-  report: ResearchOutput | null;
+  query?: string;
+  report: ReportOutput | null;
   dissertation: {
     title: string;
     chapters: Array<{ number: number; title: string; content: string }>;
@@ -103,21 +103,17 @@ export interface ResearchResponse {
     currentPhase: string;
     estimatedCompletion: string;
   } | null;
-  debate: DebateOutput | null;
+  debate: DebateSectionOutput | null;
   confidenceScore: number;
-  trustScore?: number;
-  plagiarismScore?: number;
-  sourceReliability?: number;
-  contradictionCount?: number;
-  sources: string[];
+  trustScore: number;
+  plagiarismScore: number;
+  sourceReliability: number;
+  contradictionCount: number;
+  sources: Source[];
   graphData: GraphData;
   executionTime: number;
   error?: string;
 }
-
-// =====================
-// Insights API
-// =====================
 
 export type InsightType = "pattern" | "trend" | "anomaly" | "summary" | "recommendation";
 export type ChartType = "bar" | "line" | "scatter" | "area" | "pie" | "histogram";
@@ -139,10 +135,6 @@ export interface ChartConfig {
   data: unknown[];
   config: Record<string, unknown>;
 }
-
-// =====================
-// Common API Response
-// =====================
 
 export interface APIResponse<T = unknown> {
   success: boolean;
