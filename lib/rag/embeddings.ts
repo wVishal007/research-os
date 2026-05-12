@@ -3,9 +3,23 @@ import { getMistralApiKey } from "../config";
 
 const BATCH_SIZE = 10;
 
-const embeddings = new MistralAIEmbeddings({
-  apiKey: getMistralApiKey(),
-});
+let embeddings: MistralAIEmbeddings | null = null;
+
+function getEmbeddings(): MistralAIEmbeddings | null {
+  if (embeddings) return embeddings;
+  const apiKey = getMistralApiKey();
+  if (!apiKey) {
+    console.warn("MISTRAL_API_KEY not set — embeddings disabled");
+    return null;
+  }
+  try {
+    embeddings = new MistralAIEmbeddings({ apiKey });
+    return embeddings;
+  } catch (error) {
+    console.error("Failed to initialize MistralAIEmbeddings:", error);
+    return null;
+  }
+}
 
 export interface Chunk {
   id: string;
@@ -19,8 +33,11 @@ export interface Chunk {
 }
 
 export async function generateEmbeddings(text: string): Promise<number[]> {
+  const emb = getEmbeddings();
+  if (!emb) return [];
+
   try {
-    const embedding = await embeddings.embedQuery(text);
+    const embedding = await emb.embedQuery(text);
     return embedding;
   } catch (error) {
     console.error("Embedding generation error:", error);
@@ -32,20 +49,23 @@ export async function generateEmbeddingsBatch(
   texts: string[],
 ): Promise<number[][]> {
   if (texts.length === 0) return [];
-  
+
+  const emb = getEmbeddings();
+  if (!emb) return texts.map(() => []);
+
   const results: number[][] = [];
-  
+
   for (let i = 0; i < texts.length; i += BATCH_SIZE) {
     const batch = texts.slice(i, i + BATCH_SIZE);
     try {
-      const batchEmbeddings = await embeddings.embedDocuments(batch);
+      const batchEmbeddings = await emb.embedDocuments(batch);
       results.push(...batchEmbeddings);
     } catch (error) {
       console.error(`Batch embedding error (batch ${Math.floor(i / BATCH_SIZE) + 1}):`, error);
       results.push(...batch.map(() => []));
     }
   }
-  
+
   return results;
 }
 

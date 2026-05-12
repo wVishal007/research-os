@@ -2,7 +2,6 @@ import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { getCollection } from "@/lib/db/mongodb";
-import { ObjectId } from "mongodb";
 
 /**
  * POST /api/user/upload-image - Upload profile image to Cloudinary
@@ -94,7 +93,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     // Update user document with new profile image
     const usersCollection = await getCollection("users");
     await usersCollection.updateOne(
-      { _id: new ObjectId(session.user.id) },
+      { id: session.user.id },
       { $set: { image: imageUrl, updatedAt: new Date() } }
     );
 

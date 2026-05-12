@@ -9,13 +9,14 @@ import { useSession, signOut } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { motion } from "framer-motion";
-import { Brain, Loader2, AlertCircle, Zap, History, TrendingUp, LogOut, User, FileSearch, BookOpen, BarChart3, Database, Users, Globe, UserPlus } from "lucide-react";
+import { Brain, Loader2, AlertCircle, Zap, History, TrendingUp, LogOut, User, FileSearch, BookOpen, BarChart3, Database, Users, Globe, UserPlus, MessageSquare } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ToastContainer, toast } from "@/components/Toast";
+import { FollowButton } from "@/components/FollowButton";
 import { ResearchDepth } from "@/lib/types/dashboard";
 
 import { useDashboardState } from "./hooks/useDashboardState";
@@ -34,6 +35,8 @@ import { SynopsisTab } from "./sections/SynopsisTab";
 import { ProgressTab } from "./sections/ProgressTab";
 import { InsightsTab } from "./components/InsightsTab";
 import { CommunitySection } from "./components/CommunitySection";
+import { PdfChatSection } from "@/components/PdfChatSection";
+import { WebScraper } from "@/components/WebScraper";
 
 const SIDEBAR_TABS = [
   { id: "research", icon: FileSearch, label: "Research" },
@@ -43,6 +46,8 @@ const SIDEBAR_TABS = [
   { id: "papers", icon: BookOpen, label: "Papers" },
   { id: "history", icon: History, label: "History" },
   { id: "published", icon: Globe, label: "Published" },
+  { id: "pdf-chat", icon: MessageSquare, label: "PDF Chat" },
+  { id: "scraper", icon: Globe, label: "Web Scraper" },
 ];
 
 export default function Dashboard() {
@@ -226,7 +231,7 @@ export default function Dashboard() {
                   <CommunitySection />
                   ) : activeSideTab === "discover" ? (
                   <DiscoverSection />
-                  ) : activeSideTab === "papers" ? <PaperFinder /> : activeSideTab === "published" ? (
+                  ) : activeSideTab === "scraper" ? <WebScraper /> : activeSideTab === "pdf-chat" ? <PdfChatSection /> : activeSideTab === "papers" ? <PaperFinder /> : activeSideTab === "published" ? (
                     <PublishedContent />
                   ) :
                   result ? (
@@ -287,9 +292,15 @@ function PublishButton({ result }: { result: any }) {
       const data = await res.json();
       if (data.success) {
         setIsPublished(data.published);
+        toast({
+          title: data.published ? "Research published!" : "Research unpublished",
+          variant: data.published ? "success" : "warning",
+        });
+      } else {
+        toast({ title: data.error || "Failed to toggle publish", variant: "error" });
       }
-    } catch (error) {
-      console.error("Error toggling publish:", error);
+    } catch {
+      toast({ title: "Failed to toggle publish", variant: "error" });
     } finally {
       setIsLoading(false);
     }
@@ -303,6 +314,7 @@ function PublishButton({ result }: { result: any }) {
       disabled={isLoading}
       variant={isPublished ? "outline" : "default"}
       size="sm"
+      className={isPublished ? "" : "bg-violet-600 hover:bg-violet-500"}
     >
       {isLoading ? (
         <Loader2 className="w-4 h-4 animate-spin mr-2" />
@@ -329,82 +341,78 @@ function DiscoverSection() {
       const res = await fetch(`/api/user/search?username=${encodeURIComponent(searchTerm)}`);
       const data = await res.json();
       if (data.success) {
-        setResults([data.user]);
+        setResults(data.users || []);
       } else {
         setResults([]);
       }
-    } catch (error) {
-      console.error("Search error:", error);
+    } catch {
       setResults([]);
     } finally {
       setIsSearching(false);
     }
   };
 
-  const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === "Enter") handleSearch();
-  };
-
   return (
     <div className="space-y-6">
       <Card className="glass-card border-white/5">
         <CardContent className="pt-6">
-          <h2 className="text-2xl font-bold mb-4">Discover Users</h2>
+          <h2 className="text-xl font-bold mb-4">Find People</h2>
           <div className="flex gap-2">
             <Input
               placeholder="Search by name or email..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              onKeyDown={handleKeyDown}
+              onKeyDown={(e) => e.key === "Enter" && handleSearch()}
               className="bg-white/5"
             />
             <Button onClick={handleSearch} disabled={isSearching || searchTerm.length < 2}>
               {isSearching ? <Loader2 className="w-4 h-4 animate-spin" /> : "Search"}
             </Button>
           </div>
-          {searchTerm.length > 0 && searchTerm.length < 2 && (
-            <p className="text-xs text-muted-foreground mt-2">Enter at least 2 characters</p>
+          {hasSearched && !isSearching && results.length === 0 && (
+            <p className="text-center text-muted-foreground py-4">No users found.</p>
           )}
         </CardContent>
       </Card>
 
-      {hasSearched && !isSearching && results.length === 0 && (
-        <p className="text-center text-muted-foreground py-8">No users found.</p>
-      )}
-
-      {results.map((user) => (
-        <Card key={user.id} className="glass-card border-white/5">
-          <CardContent className="pt-6">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-4">
-                {user.image ? (
-                  <img src={user.image} className="w-12 h-12 rounded-full" alt="" />
-                ) : (
-                  <div className="w-12 h-12 rounded-full bg-violet-600 flex items-center justify-center">
-                    <User className="w-6 h-6 text-white" />
+      {results.length > 0 && (
+        <div className="grid gap-3">
+          {results.map((user) => (
+            <Card key={user.id} className="glass-card border-white/5">
+              <CardContent className="p-4">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-3 min-w-0">
+                    {user.image ? (
+                      <img src={user.image} className="w-10 h-10 rounded-full object-cover" alt="" />
+                    ) : (
+                      <div className="w-10 h-10 rounded-full bg-violet-600 flex items-center justify-center flex-shrink-0">
+                        <User className="w-5 h-5 text-white" />
+                      </div>
+                    )}
+                    <div className="min-w-0">
+                      <Link href={`/user/${user.id}`} className="font-semibold text-sm hover:text-violet-500 transition-colors">
+                        {user.name}
+                      </Link>
+                      <p className="text-xs text-muted-foreground truncate">{user.email}</p>
+                    </div>
                   </div>
-                )}
-                <div>
-                  <Link href={`/user/${user.id}`} className="font-semibold hover:text-violet-500 transition-colors">
-                    {user.name}
-                  </Link>
-                  <p className="text-sm text-muted-foreground">{user.email}</p>
+                  <div className="flex items-center gap-2 flex-shrink-0">
+                    <FollowButton targetUserId={user.id} initialFollowing={false} size="sm" />
+                    <Link href={`/user/${user.id}`}>
+                      <Button variant="ghost" size="sm">Profile</Button>
+                    </Link>
+                  </div>
                 </div>
-              </div>
-              <Link href={`/user/${user.id}`}>
-                <Button variant="outline" size="sm">View Profile</Button>
-              </Link>
-            </div>
-          </CardContent>
-        </Card>
-      ))}
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
 
 function PublishedContent() {
-  const { data: session } = useSession();
-  const router = useRouter();
   const [published, setPublished] = useState<any[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
@@ -419,8 +427,8 @@ function PublishedContent() {
       if (data.success) {
         setPublished(data.research);
       }
-    } catch (error) {
-      console.error("Error fetching published research:", error);
+    } catch {
+      // ignore
     } finally {
       setIsLoading(false);
     }
@@ -437,21 +445,34 @@ function PublishedContent() {
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
-        <h2 className="text-2xl font-bold">Published Research Feed</h2>
+        <h2 className="text-xl font-bold">Published Research Feed</h2>
         <Link href="/dashboard/published">
-          <Button variant="outline" size="sm">
-            View All
-          </Button>
+          <Button variant="outline" size="sm">View All</Button>
         </Link>
       </div>
 
       {published.length > 0 ? (
         published.slice(0, 10).map((item) => (
           <Card key={item.id} className="glass-card border-white/5">
-            <CardContent className="pt-6">
+            <CardContent className="p-5">
               <h3 className="font-semibold mb-2">{item.title || item.query}</h3>
               {item.summary && (
                 <p className="text-sm text-muted-foreground mb-3 line-clamp-2">{item.summary}</p>
+              )}
+              {item.author && (
+                <div className="flex items-center gap-2 mb-3">
+                  {item.author.image ? (
+                    <img src={item.author.image} className="w-6 h-6 rounded-full object-cover" alt="" />
+                  ) : (
+                    <div className="w-6 h-6 rounded-full bg-violet-600 flex items-center justify-center text-[10px] text-white font-medium">
+                      {item.author.name?.[0] || "?"}
+                    </div>
+                  )}
+                  <Link href={`/user/${item.authorId || item.author.id}`} className="text-sm text-muted-foreground hover:text-violet-400 transition-colors">
+                    {item.author.name}
+                  </Link>
+                  {item.authorId && <FollowButton targetUserId={item.authorId} initialFollowing={false} size="sm" />}
+                </div>
               )}
               <div className="flex items-center gap-4 text-sm text-muted-foreground">
                 <span className="flex items-center gap-1">

@@ -3,6 +3,7 @@ import { Inter } from "next/font/google";
 import "./globals.css";
 import { ThemeProvider } from "@/components/ThemeProvider";
 import { SessionProvider } from "@/components/SessionProvider";
+import { ToastContainer } from "@/components/Toast";
 
 const inter = Inter({ subsets: ["latin"] });
 
@@ -31,6 +32,7 @@ export default function RootLayout({
             disableTransitionOnChange
           >
             <div className="min-h-screen bg-background">{children}</div>
+            <ToastContainer />
           </ThemeProvider>
         </SessionProvider>
       </body>

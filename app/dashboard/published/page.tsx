@@ -11,6 +11,7 @@ import { BookOpen, Loader2, ArrowLeft, Globe, TrendingUp, User, Eye } from "luci
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ToastContainer } from "@/components/Toast";
+import { FollowButton } from "@/components/FollowButton";
 
 export default function PublishedResearchPage() {
   const { data: session, status } = useSession();
@@ -99,7 +100,7 @@ export default function PublishedResearchPage() {
                             <img
                               src={item.author.image}
                               alt={item.author.name}
-                              className="w-6 h-6 rounded-full"
+                              className="w-6 h-6 rounded-full object-cover"
                             />
                           ) : (
                             <div className="w-6 h-6 rounded-full bg-violet-600 flex items-center justify-center">
@@ -112,6 +113,9 @@ export default function PublishedResearchPage() {
                           >
                             {item.author?.name || "Anonymous"}
                           </Link>
+                          {item.authorId && item.authorId !== item.currentUserId && (
+                            <FollowButton targetUserId={item.authorId} initialFollowing={false} size="sm" />
+                          )}
                         </div>
 
                         <span className="flex items-center gap-1">

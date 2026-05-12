@@ -1,7 +1,7 @@
 import { NextAuthOptions } from "next-auth";
 import GoogleProvider from "next-auth/providers/google";
 import CredentialsProvider from "next-auth/providers/credentials";
-import { validatePassword, findUserByEmail } from "@/lib/db/mongodb";
+import { validatePassword, findUserByEmail, createUser } from "@/lib/db/mongodb";
 
 export const authOptions: NextAuthOptions = {
   providers: [
@@ -44,6 +44,28 @@ export const authOptions: NextAuthOptions = {
     maxAge: 30 * 24 * 60 * 60,
   },
   callbacks: {
+    async signIn({ user, account }) {
+      if (account?.provider === "google") {
+        const existingUser = await findUserByEmail(user.email as string);
+        if (!existingUser) {
+          try {
+            await createUser({
+              id: Math.random().toString(36).substring(2, 15),
+              name: user.name || "User",
+              email: (user.email as string).toLowerCase(),
+              image: user.image || undefined,
+              isVerified: true,
+              provider: "google",
+            });
+          } catch (error) {
+            console.error("[Auth] Failed to create Google user:", error);
+            return false;
+          }
+        }
+        return true;
+      }
+      return true;
+    },
     async jwt({ token, user }) {
       if (user) {
         token.id = user.id;
@@ -52,7 +74,6 @@ export const authOptions: NextAuthOptions = {
         if (user.image) token.image = user.image;
       }
 
-      // Fetch latest user data from DB to keep image in sync
       if (token.email) {
         const dbUser = await findUserByEmail(token.email as string);
         if (dbUser) {

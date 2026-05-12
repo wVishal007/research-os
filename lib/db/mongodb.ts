@@ -843,8 +843,7 @@ export async function findUserByEmail(email: string): Promise<AuthUser | null> {
 export async function findUserById(id: string): Promise<AuthUser | null> {
   try {
     const collection = await getCollection('users');
-    const { ObjectId } = await import('mongodb');
-    const doc = await collection.findOne({ _id: new ObjectId(id) });
+    const doc = await collection.findOne({ id });
     if (!doc) return null;
     return {
       _id: doc._id?.toString(),
@@ -890,7 +889,7 @@ export async function verifyUserEmail(email: string): Promise<boolean> {
 }
 
 export async function setUserPassword(email: string, password: string): Promise<boolean> {
-  const bcrypt = await import('bcrypt');
+  const bcrypt = await import('bcryptjs');
   const hashedPassword = await bcrypt.hash(password, 12);
   const collection = await getCollection('users');
   const result = await collection.updateOne(
@@ -910,7 +909,7 @@ export async function createPasswordResetToken(email: string, token: string, exp
 }
 
 export async function resetPasswordWithToken(token: string, newPassword: string): Promise<boolean> {
-  const bcrypt = await import('bcrypt');
+  const bcrypt = await import('bcryptjs');
   const hashedPassword = await bcrypt.hash(newPassword, 12);
   const collection = await getCollection('users');
   const result = await collection.findOneAndUpdate(
@@ -925,7 +924,7 @@ export async function validatePassword(email: string, password: string): Promise
   const user = await findUserByEmail(email);
   if (!user || !user.password) return null;
   
-  const bcrypt = await import('bcrypt');
+  const bcrypt = await import('bcryptjs');
   const isValid = await bcrypt.compare(password, user.password);
   if (!isValid) return null;
   
@@ -943,20 +942,18 @@ export async function userExists(email: string): Promise<boolean> {
 // ============================================
 
 export async function followUser(userId: string, targetUserId: string): Promise<boolean> {
-  if (userId === targetUserId) return false; // Can't follow yourself
+  if (userId === targetUserId) return false;
 
   const collection = await getCollection('users');
-  const { ObjectId } = await import('mongodb');
 
   try {
-    // Add to follower's following list and following's followers list
     const result1 = await collection.updateOne(
-      { _id: new ObjectId(userId) },
+      { id: userId },
       { $addToSet: { following: targetUserId }, $set: { updatedAt: new Date() } }
     );
 
     const result2 = await collection.updateOne(
-      { _id: new ObjectId(targetUserId) },
+      { id: targetUserId },
       { $addToSet: { followers: userId }, $set: { updatedAt: new Date() } }
     );
 
@@ -971,16 +968,15 @@ export async function unfollowUser(userId: string, targetUserId: string): Promis
   if (userId === targetUserId) return false;
 
   const collection = await getCollection('users');
-  const { ObjectId } = await import('mongodb');
 
   try {
     const result1 = await collection.updateOne(
-      { _id: new ObjectId(userId) },
+      { id: userId },
       { $pull: { following: targetUserId }, $set: { updatedAt: new Date() } } as any
     );
 
     const result2 = await collection.updateOne(
-      { _id: new ObjectId(targetUserId) },
+      { id: targetUserId },
       { $pull: { followers: userId }, $set: { updatedAt: new Date() } } as any
     );
 
@@ -994,18 +990,17 @@ export async function unfollowUser(userId: string, targetUserId: string): Promis
 export async function getFollowers(userId: string, limit: number = 50, offset: number = 0): Promise<any[]> {
   try {
     const collection = await getCollection('users');
-    const { ObjectId } = await import('mongodb');
 
-    const user = await collection.findOne({ _id: new ObjectId(userId) });
+    const user = await collection.findOne({ id: userId });
     if (!user || !user.followers || user.followers.length === 0) return [];
 
     const followerIds = user.followers.slice(offset, offset + limit);
     const followers = await collection.find(
-      { _id: { $in: followerIds.map((id: string) => new ObjectId(id)) } }
+      { id: { $in: followerIds } }
     ).toArray();
 
     return followers.map((u: any) => ({
-      id: u._id.toString(),
+      id: u.id,
       name: u.name,
       email: u.email,
       image: u.image,
@@ -1020,18 +1015,17 @@ export async function getFollowers(userId: string, limit: number = 50, offset: n
 export async function getFollowing(userId: string, limit: number = 50, offset: number = 0): Promise<any[]> {
   try {
     const collection = await getCollection('users');
-    const { ObjectId } = await import('mongodb');
 
-    const user = await collection.findOne({ _id: new ObjectId(userId) });
+    const user = await collection.findOne({ id: userId });
     if (!user || !user.following || user.following.length === 0) return [];
 
     const followingIds = user.following.slice(offset, offset + limit);
     const following = await collection.find(
-      { _id: { $in: followingIds.map((id: string) => new ObjectId(id)) } }
+      { id: { $in: followingIds } }
     ).toArray();
 
     return following.map((u: any) => ({
-      id: u._id.toString(),
+      id: u.id,
       name: u.name,
       email: u.email,
       image: u.image,
@@ -1046,14 +1040,102 @@ export async function getFollowing(userId: string, limit: number = 50, offset: n
 export async function isFollowing(userId: string, targetUserId: string): Promise<boolean> {
   try {
     const collection = await getCollection('users');
-    const { ObjectId } = await import('mongodb');
 
     const user = await collection.findOne(
-      { _id: new ObjectId(userId), following: targetUserId }
+      { id: userId, following: targetUserId }
     );
     return !!user;
   } catch (error) {
     console.error('Error checking follow status:', error);
     return false;
   }
+}
+
+// ============================================
+// Document Upload & RAG Functions
+// ============================================
+
+export interface DocumentRecord {
+  _id?: string;
+  id: string;
+  userId: string;
+  name: string;
+  size: number;
+  pageCount: number;
+  status: "processing" | "ready" | "error";
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export interface DocumentChunk {
+  _id?: string;
+  documentId: string;
+  userId: string;
+  index: number;
+  text: string;
+  pageNumber: number;
+  embedding: number[];
+  createdAt: Date;
+}
+
+export async function saveDocument(doc: Omit<DocumentRecord, "_id" | "createdAt" | "updatedAt">): Promise<string> {
+  const collection = await getCollection("documents");
+  const result = await collection.insertOne({
+    ...doc,
+    createdAt: new Date(),
+    updatedAt: new Date(),
+  });
+  return result.insertedId.toString();
+}
+
+export async function updateDocumentStatus(id: string, status: DocumentRecord["status"]): Promise<void> {
+  const collection = await getCollection("documents");
+  await collection.updateOne(
+    { id },
+    { $set: { status, updatedAt: new Date() } }
+  );
+}
+
+export async function getUserDocuments(userId: string): Promise<DocumentRecord[]> {
+  const collection = await getCollection("documents");
+  const docs = await collection
+    .find({ userId })
+    .sort({ createdAt: -1 })
+    .toArray();
+  return docs as unknown as DocumentRecord[];
+}
+
+export async function getDocument(id: string, userId: string): Promise<DocumentRecord | null> {
+  const collection = await getCollection("documents");
+  const doc = await collection.findOne({ id, userId });
+  return doc as unknown as DocumentRecord | null;
+}
+
+export async function deleteDocument(id: string, userId: string): Promise<void> {
+  const collection = await getCollection("documents");
+  const chunksCollection = await getCollection("document_chunks");
+  await chunksCollection.deleteMany({ documentId: id, userId });
+  await collection.deleteOne({ id, userId });
+}
+
+export async function saveDocumentChunks(chunks: Omit<DocumentChunk, "_id" | "createdAt">[]): Promise<void> {
+  const collection = await getCollection("document_chunks");
+  if (chunks.length === 0) return;
+  await collection.insertMany(
+    chunks.map((c) => ({ ...c, createdAt: new Date() }))
+  );
+}
+
+export async function getDocumentChunks(documentId: string, userId: string): Promise<DocumentChunk[]> {
+  const collection = await getCollection("document_chunks");
+  const docs = await collection
+    .find({ documentId, userId })
+    .sort({ index: 1 })
+    .toArray();
+  return docs as unknown as DocumentChunk[];
+}
+
+export async function deleteDocumentChunks(documentId: string, userId: string): Promise<void> {
+  const collection = await getCollection("document_chunks");
+  await collection.deleteMany({ documentId, userId });
 }

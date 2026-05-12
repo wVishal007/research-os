@@ -2,7 +2,6 @@ import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { getCollection } from "@/lib/db/mongodb";
-import { ObjectId } from "mongodb";
 
 /**
  * PUT /api/user/profile - Update user profile (name, bio, image)
@@ -50,7 +49,7 @@ export async function PUT(request: NextRequest): Promise<NextResponse> {
 
     const usersCollection = await getCollection("users");
     const result = await usersCollection.updateOne(
-      { _id: new ObjectId(session.user.id) },
+      { id: session.user.id },
       { $set: updateData }
     );
 
@@ -61,9 +60,8 @@ export async function PUT(request: NextRequest): Promise<NextResponse> {
       );
     }
 
-    // Fetch updated user
     const updatedUser = await usersCollection.findOne(
-      { _id: new ObjectId(session.user.id) }
+      { id: session.user.id }
     );
 
     return NextResponse.json({
@@ -100,7 +98,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
 
     const usersCollection = await getCollection("users");
     const user = await usersCollection.findOne(
-      { _id: new ObjectId(session.user.id) }
+      { id: session.user.id }
     );
 
     if (!user) {

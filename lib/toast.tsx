@@ -9,28 +9,50 @@ export interface Toast {
   variant?: "default" | "success" | "error" | "warning";
 }
 
-let toastCallbacks: ((toast: Toast) => void)[] = [];
+type Action =
+  | { type: "ADD_TOAST"; toast: Toast }
+  | { type: "DISMISS_TOAST"; id: string };
+
+function toastReducer(state: Toast[], action: Action): Toast[] {
+  switch (action.type) {
+    case "ADD_TOAST":
+      return [...state, action.toast];
+    case "DISMISS_TOAST":
+      return state.filter((t) => t.id !== action.id);
+    default:
+      return state;
+  }
+}
+
+let dispatch: React.Dispatch<Action> | null = null;
 
 export function toast(toast: Omit<Toast, "id">) {
   const id = Math.random().toString(36).substring(2, 9);
-  toastCallbacks.forEach((cb) => cb({ ...toast, id }));
+  if (dispatch) {
+    dispatch({ type: "ADD_TOAST", toast: { ...toast, id } });
+  }
+  if (typeof window !== "undefined") {
+    setTimeout(() => {
+      if (dispatch) {
+        dispatch({ type: "DISMISS_TOAST", id });
+      }
+    }, 5000);
+  }
 }
 
 export function useToast() {
-  const [toasts, setToasts] = React.useState<Toast[]>([]);
+  const [toasts, reactDispatch] = React.useReducer(toastReducer, []);
 
   React.useEffect(() => {
-    const callback = (newToast: Toast) => {
-      setToasts((prev) => [...prev, newToast]);
-      setTimeout(() => {
-        setToasts((prev) => prev.filter((t) => t.id !== newToast.id));
-      }, 5000);
-    };
-    toastCallbacks.push(callback);
+    dispatch = reactDispatch;
     return () => {
-      toastCallbacks = toastCallbacks.filter((cb) => cb !== callback);
+      dispatch = null;
     };
+  }, [reactDispatch]);
+
+  const dismissToast = React.useCallback((id: string) => {
+    reactDispatch({ type: "DISMISS_TOAST", id });
   }, []);
 
-  return { toasts };
+  return { toasts, dismissToast };
 }

@@ -1,11 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
-import { getPublishedResearch } from "@/lib/db/mongodb";
+import { getPublishedResearch, getCollection } from "@/lib/db/mongodb";
 
-/**
- * GET /api/research/published - Get public feed of published research
- */
 export async function GET(request: NextRequest): Promise<NextResponse> {
   try {
     const session = await getServerSession(authOptions) as { user?: { id?: string } } | null;
@@ -22,28 +19,27 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
 
     const research = await getPublishedResearch(limit, offset);
 
-    // Get author info for each research
-    const { getCollection } = await import("@/lib/db/mongodb");
     const usersCollection = await getCollection("users");
 
     const researchWithAuthor = await Promise.all(
       research.map(async (r: any) => {
         const author = r.userId
           ? await usersCollection.findOne(
-              { _id: (await import("mongodb")).ObjectId.createFromHexString(r.userId) },
-              { projection: { name: 1, image: 1, email: 1 } }
+              { id: r.userId },
+              { projection: { name: 1, image: 1, email: 1, id: 1 } }
             )
           : null;
 
         return {
-          id: r._id.toString(),
+          id: r.id || r._id.toString(),
           query: r.query,
           title: r.synthesisResult?.title || r.query,
           summary: r.synthesisResult?.executiveSummary || "",
           confidenceScore: r.confidenceScore || 0,
+          authorId: r.userId,
           author: author
             ? {
-                id: author._id.toString(),
+                id: author.id,
                 name: author.name,
                 image: author.image,
               }

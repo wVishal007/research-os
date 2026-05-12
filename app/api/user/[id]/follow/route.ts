@@ -2,7 +2,6 @@ import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { followUser, unfollowUser, isFollowing, findUserById } from "@/lib/db/mongodb";
-import { ObjectId } from "mongodb";
 
 /**
  * POST /api/user/[id]/follow - Follow a user
