@@ -1,18 +1,26 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
-import { getCollection } from "@/lib/db/mongodb";
+import { getCollection, findUserByEmail } from "@/lib/db/mongodb";
 
 /**
  * POST /api/user/upload-image - Upload profile image to Cloudinary
  */
 export async function POST(request: NextRequest): Promise<NextResponse> {
   try {
-    const session = await getServerSession(authOptions) as { user?: { id?: string } } | null;
-    if (!session?.user?.id) {
+    const session = await getServerSession(authOptions) as { user?: { id?: string; email?: string } } | null;
+    if (!session?.user?.email) {
       return NextResponse.json(
         { success: false, error: "Authentication required" },
         { status: 401 }
+      );
+    }
+
+    const dbUser = await findUserByEmail(session.user.email);
+    if (!dbUser) {
+      return NextResponse.json(
+        { success: false, error: "User not found" },
+        { status: 404 }
       );
     }
 
@@ -93,7 +101,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     // Update user document with new profile image
     const usersCollection = await getCollection("users");
     await usersCollection.updateOne(
-      { id: session.user.id },
+      { id: dbUser.id },
       { $set: { image: imageUrl, updatedAt: new Date() } }
     );
 

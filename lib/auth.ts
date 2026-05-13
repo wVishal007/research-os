@@ -66,7 +66,7 @@ export const authOptions: NextAuthOptions = {
       }
       return true;
     },
-    async jwt({ token, user }) {
+    async jwt({ token, user, trigger }) {
       if (user) {
         token.id = user.id;
         token.name = user.name;
@@ -79,7 +79,13 @@ export const authOptions: NextAuthOptions = {
         if (dbUser) {
           token.image = dbUser.image;
           token.name = dbUser.name;
+          token.faceIdEnabled = dbUser.faceIdEnabled || false;
+          token.faceRegisteredAt = dbUser.faceRegisteredAt?.toISOString() || null;
         }
+      }
+
+      if (!(token as any).faceVerified) {
+        (token as any).faceVerified = false;
       }
 
       return token;
@@ -90,6 +96,9 @@ export const authOptions: NextAuthOptions = {
         session.user.name = token.name as string;
         session.user.email = token.email as string;
         session.user.image = token.image as string | null | undefined;
+        (session.user as any).faceIdEnabled = (token as any).faceIdEnabled || false;
+        (session.user as any).faceVerified = (token as any).faceVerified || false;
+        (session.user as any).faceRegisteredAt = (token as any).faceRegisteredAt || null;
       }
       return session;
     },

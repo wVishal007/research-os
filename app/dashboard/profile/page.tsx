@@ -47,9 +47,15 @@ export default function ProfilePage() {
           bio: data.user.bio || "",
           image: data.user.image || "",
         });
+      } else {
+        console.error("Profile API error:", data.error);
+        setProfile({});
+        toast({ title: data.error || "Failed to load profile", variant: "error" });
       }
     } catch (error) {
       console.error("Error fetching profile:", error);
+      setProfile({});
+      toast({ title: "Failed to load profile", variant: "error" });
     }
   };
 

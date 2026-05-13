@@ -9,7 +9,7 @@ import { useSession, signOut } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { motion } from "framer-motion";
-import { Brain, Loader2, AlertCircle, Zap, History, TrendingUp, LogOut, User, FileSearch, BookOpen, BarChart3, Database, Users, Globe, UserPlus, MessageSquare } from "lucide-react";
+import { Brain, Loader2, AlertCircle, Zap, History, TrendingUp, LogOut, User, FileSearch, BookOpen, BarChart3, Database, Users, Globe, UserPlus, MessageSquare, Settings } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -54,6 +54,7 @@ export default function Dashboard() {
   const { data: session, status } = useSession();
   const router = useRouter();
   const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [menuOpen, setMenuOpen] = useState(false);
   const [activeTab, setActiveTab] = useState("research");
   const [activeSideTab, setActiveSideTab] = useState("research");
 
@@ -78,6 +79,11 @@ export default function Dashboard() {
     if (status === "loading") return;
     if (!session) {
       router.push("/auth/signin");
+      return;
+    }
+    const sUser = session.user as any;
+    if (sUser?.faceIdEnabled && !sUser?.faceVerified) {
+      router.push("/auth/face-verify");
     }
   }, [session, status, router]);
 
@@ -151,12 +157,28 @@ export default function Dashboard() {
                 <Zap className="w-4 h-4 mr-1" />Test
               </Button>
               {session ? (
-                <div className="flex items-center gap-2">
-                  <Link href="/dashboard/profile">
+                <div className="relative flex items-center gap-2">
+                  <button onClick={() => setMenuOpen(!menuOpen)} className="focus:outline-none">
                     {session.user?.image ? <img src={session.user.image} className="w-8 h-8 rounded-full hover:opacity-80 transition-opacity" alt="Profile" /> :
                       <div className="w-8 h-8 rounded-full bg-violet-600 flex items-center justify-center hover:opacity-80 transition-opacity"><User className="w-4 h-4 text-white" /></div>}
-                  </Link>
-                  <Button variant="ghost" size="icon" onClick={async () => { await signOut({ redirect: false }); router.push("/auth/signin"); router.refresh(); }}><LogOut className="w-4 h-4" /></Button>
+                  </button>
+                  {menuOpen && (
+                    <>
+                      <div className="fixed inset-0 z-40" onClick={() => setMenuOpen(false)} />
+                      <div className="absolute right-0 top-full mt-2 w-48 rounded-xl border border-white/10 bg-background/95 backdrop-blur-xl shadow-xl z-50 py-1">
+                        <Link href="/dashboard/profile" onClick={() => setMenuOpen(false)} className="flex items-center gap-2 px-4 py-2 text-sm hover:bg-accent transition-colors">
+                          <User className="w-4 h-4" /> Profile
+                        </Link>
+                        <Link href="/dashboard/settings" onClick={() => setMenuOpen(false)} className="flex items-center gap-2 px-4 py-2 text-sm hover:bg-accent transition-colors">
+                          <Settings className="w-4 h-4" /> Settings
+                        </Link>
+                        <hr className="border-white/10 my-1" />
+                        <button onClick={async () => { setMenuOpen(false); await signOut({ redirect: false }); router.push("/auth/signin"); router.refresh(); }} className="flex items-center gap-2 px-4 py-2 text-sm text-red-400 hover:bg-accent transition-colors w-full text-left">
+                          <LogOut className="w-4 h-4" /> Sign Out
+                        </button>
+                      </div>
+                    </>
+                  )}
                 </div>
               ) : <Link href="/auth/signin"><Button variant="premium" size="sm">Sign In</Button></Link>}
             </div>

@@ -1,18 +1,26 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
-import { getCollection } from "@/lib/db/mongodb";
+import { getCollection, findUserByEmail } from "@/lib/db/mongodb";
 
 /**
  * PUT /api/user/profile - Update user profile (name, bio, image)
  */
 export async function PUT(request: NextRequest): Promise<NextResponse> {
   try {
-    const session = await getServerSession(authOptions) as { user?: { id?: string } } | null;
-    if (!session?.user?.id) {
+    const session = await getServerSession(authOptions) as { user?: { id?: string; email?: string } } | null;
+    if (!session?.user?.email) {
       return NextResponse.json(
         { success: false, error: "Authentication required" },
         { status: 401 }
+      );
+    }
+
+    const dbUser = await findUserByEmail(session.user.email);
+    if (!dbUser) {
+      return NextResponse.json(
+        { success: false, error: "User not found" },
+        { status: 404 }
       );
     }
 
@@ -49,7 +57,7 @@ export async function PUT(request: NextRequest): Promise<NextResponse> {
 
     const usersCollection = await getCollection("users");
     const result = await usersCollection.updateOne(
-      { id: session.user.id },
+      { id: dbUser.id },
       { $set: updateData }
     );
 
@@ -61,13 +69,13 @@ export async function PUT(request: NextRequest): Promise<NextResponse> {
     }
 
     const updatedUser = await usersCollection.findOne(
-      { id: session.user.id }
+      { id: dbUser.id }
     );
 
     return NextResponse.json({
       success: true,
       user: {
-        id: updatedUser?._id.toString(),
+        id: updatedUser?._id?.toString(),
         name: updatedUser?.name,
         email: updatedUser?.email,
         image: updatedUser?.image,
@@ -88,20 +96,16 @@ export async function PUT(request: NextRequest): Promise<NextResponse> {
  */
 export async function GET(request: NextRequest): Promise<NextResponse> {
   try {
-    const session = await getServerSession(authOptions) as { user?: { id?: string } } | null;
-    if (!session?.user?.id) {
+    const session = await getServerSession(authOptions) as { user?: { id?: string; email?: string } } | null;
+    if (!session?.user?.email) {
       return NextResponse.json(
         { success: false, error: "Authentication required" },
         { status: 401 }
       );
     }
 
-    const usersCollection = await getCollection("users");
-    const user = await usersCollection.findOne(
-      { id: session.user.id }
-    );
-
-    if (!user) {
+    const dbUser = await findUserByEmail(session.user.email);
+    if (!dbUser) {
       return NextResponse.json(
         { success: false, error: "User not found" },
         { status: 404 }
@@ -111,14 +115,14 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     return NextResponse.json({
       success: true,
       user: {
-        id: user._id.toString(),
-        name: user.name,
-        email: user.email,
-        image: user.image,
-        bio: user.bio,
-        followers: user.followers || [],
-        following: user.following || [],
-        createdAt: user.createdAt,
+        id: dbUser.id,
+        name: dbUser.name,
+        email: dbUser.email,
+        image: dbUser.image,
+        bio: dbUser.bio,
+        followers: dbUser.followers || [],
+        following: dbUser.following || [],
+        createdAt: dbUser.createdAt,
       },
     });
   } catch (error) {

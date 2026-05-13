@@ -800,6 +800,10 @@ export interface AuthUser {
   otpExpiry?: Date;
   resetToken?: string;
   resetTokenExpiry?: Date;
+  faceIdEnabled?: boolean;
+  faceVerified?: boolean;
+  faceDescriptor?: number[];
+  faceRegisteredAt?: Date;
   createdAt: Date;
   updatedAt: Date;
 }

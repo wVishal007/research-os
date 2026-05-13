@@ -1,7 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
-import { followUser, unfollowUser, isFollowing, findUserById } from "@/lib/db/mongodb";
+import { followUser, unfollowUser, isFollowing, findUserById, findUserByEmail } from "@/lib/db/mongodb";
+
+async function resolveUserId(session: { user?: { email?: string } } | null): Promise<string | null> {
+  if (!session?.user?.email) return null;
+  const dbUser = await findUserByEmail(session.user.email);
+  return dbUser?.id || null;
+}
 
 /**
  * POST /api/user/[id]/follow - Follow a user
@@ -11,8 +17,9 @@ export async function POST(
   { params }: { params: { id: string } }
 ): Promise<NextResponse> {
   try {
-    const session = await getServerSession(authOptions) as { user?: { id?: string } } | null;
-    if (!session?.user?.id) {
+    const session = await getServerSession(authOptions) as { user?: { email?: string } } | null;
+    const userId = await resolveUserId(session);
+    if (!userId) {
       return NextResponse.json(
         { success: false, error: "Authentication required" },
         { status: 401 }
@@ -31,14 +38,14 @@ export async function POST(
     }
 
     // Can't follow yourself
-    if (session.user.id === targetUserId) {
+    if (userId === targetUserId) {
       return NextResponse.json(
         { success: false, error: "Cannot follow yourself" },
         { status: 400 }
       );
     }
 
-    const success = await followUser(session.user.id, targetUserId);
+    const success = await followUser(userId, targetUserId);
 
     if (!success) {
       return NextResponse.json(
@@ -69,8 +76,9 @@ export async function DELETE(
   { params }: { params: { id: string } }
 ): Promise<NextResponse> {
   try {
-    const session = await getServerSession(authOptions) as { user?: { id?: string } } | null;
-    if (!session?.user?.id) {
+    const session = await getServerSession(authOptions) as { user?: { email?: string } } | null;
+    const userId = await resolveUserId(session);
+    if (!userId) {
       return NextResponse.json(
         { success: false, error: "Authentication required" },
         { status: 401 }
@@ -88,7 +96,7 @@ export async function DELETE(
       );
     }
 
-    const success = await unfollowUser(session.user.id, targetUserId);
+    const success = await unfollowUser(userId, targetUserId);
 
     return NextResponse.json({
       success: true,
@@ -112,8 +120,9 @@ export async function GET(
   { params }: { params: { id: string } }
 ): Promise<NextResponse> {
   try {
-    const session = await getServerSession(authOptions) as { user?: { id?: string } } | null;
-    if (!session?.user?.id) {
+    const session = await getServerSession(authOptions) as { user?: { email?: string } } | null;
+    const userId = await resolveUserId(session);
+    if (!userId) {
       return NextResponse.json(
         { success: false, error: "Authentication required" },
         { status: 401 }
@@ -121,7 +130,7 @@ export async function GET(
     }
 
     const targetUserId = params.id;
-    const following = await isFollowing(session.user.id, targetUserId);
+    const following = await isFollowing(userId, targetUserId);
 
     return NextResponse.json({
       success: true,

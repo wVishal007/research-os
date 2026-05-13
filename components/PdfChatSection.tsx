@@ -204,15 +204,21 @@ export function PdfChatSection() {
   };
 
   return (
-    <div className="flex h-[calc(100vh-12rem)] gap-4">
+    <div className="flex flex-col md:flex-row h-[calc(100dvh-12rem)] md:h-[calc(100vh-12rem)] gap-2 md:gap-4">
       <AnimatePresence>
         {showDocList && (
           <motion.div
             initial={{ opacity: 0, x: -20 }}
             animate={{ opacity: 1, x: 0 }}
             exit={{ opacity: 0, x: -20 }}
-            className="w-72 md:w-80 flex-shrink-0 flex flex-col gap-3"
+            className="w-full md:w-80 flex-shrink-0 flex flex-col gap-3"
           >
+            <div className="flex items-center justify-between md:hidden">
+              <span className="text-sm font-medium">Documents</span>
+              <Button variant="ghost" size="sm" onClick={() => setShowDocList(false)}>
+                <ChevronLeft className="w-4 h-4 mr-1" /> Back
+              </Button>
+            </div>
             <Card className="glass-card border-white/5">
               <CardContent className="p-4">
                 <input
@@ -284,7 +290,7 @@ export function PdfChatSection() {
         )}
       </AnimatePresence>
 
-      <Card className="flex-1 glass-card border-white/5 flex flex-col min-w-0">
+      <Card className={`flex-1 glass-card border-white/5 flex flex-col min-w-0 ${showDocList ? 'hidden md:flex' : 'flex'}`}>
         {selectedDoc ? (
           <>
             <div className="flex items-center gap-2 p-3 border-b border-white/5">
