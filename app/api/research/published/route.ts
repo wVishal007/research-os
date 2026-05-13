@@ -33,8 +33,8 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
         return {
           id: r.id || r._id.toString(),
           query: r.query,
-          title: r.synthesisResult?.title || r.query,
-          summary: r.synthesisResult?.executiveSummary || "",
+          title: r.report?.title || r.synthesisResult?.title || r.query,
+          summary: r.report?.executiveSummary || r.synthesisResult?.executiveSummary || "",
           confidenceScore: r.confidenceScore || 0,
           authorId: r.userId,
           author: author

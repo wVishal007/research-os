@@ -445,7 +445,7 @@ export function normalizeResearch(raw: RawResearchData | null | undefined): Rese
     corrections.push(`contradictionCount derived from contradiction array length: ${contradictionCount}`);
   }
 
-  const confidenceScore = calculateConfidenceScore({ trustScore, sourceReliability, plagiarismScore });
+  const confidenceScore = raw.confidenceScore ?? calculateConfidenceScore({ trustScore, sourceReliability, plagiarismScore });
 
   // --- Build output ---
   const normalized: ResearchOutput = {

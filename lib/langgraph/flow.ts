@@ -49,7 +49,6 @@ type StreamEventType =
   | "progress"
   | "sources"
   | "graph"
-  | "flow_complete"
   | "complete"
   | "error";
 
@@ -961,32 +960,6 @@ export async function runResearchFlow(
     state.progress = 100;
     state.status = "complete";
     state.currentStep = "Research complete!";
-
-    // Send flow_complete with normalized-compatible state data
-    emit("flow_complete", {
-      state: {
-        query: state.query,
-        depth: state.depth,
-        reportResult: state.reportResult,
-        dissertationResult: state.dissertationResult,
-        synopsisResult: state.synopsisResult,
-        progressReports: state.progressReports,
-        debateResult: state.debateResult,
-        researchResult: state.researchResult,
-        factCheckResult: state.factCheckResult,
-        contradictionResult: state.contradictionResult,
-        confidenceScore: safeNumber(state.confidenceScore, 0),
-        trustScore: safeNumber(state.trustScore, 0),
-        plagiarismScore: safeNumber(state.plagiarismScore, 0),
-        sourceReliability: safeNumber(state.sourceReliability, 0),
-        contradictionCount: safeNumber(state.contradictionCount, 0),
-        executionTime: Date.now() - startTime,
-        graphData: { ...graphData },
-        plannerOutput: state.plannerOutput,
-      },
-      graphData,
-      debateResult: state.debateResult,
-    });
 
     console.log("[Pipeline] Execution complete:", {
       stepsExecuted: state.pipelineSteps.filter(s => s.executed).length,

@@ -316,13 +316,14 @@ export async function runParallelDebate(
   forLabel: string = "Benefits",
   againstLabel: string = "Concerns",
 ): Promise<DebateAnalysisResult> {
-  let proResult = await runProAgent(query, researchContent);
+  let [proResult, conResult] = await Promise.all([
+    runProAgent(query, researchContent),
+    runConAgent(query, researchContent),
+  ]);
   if (proResult.arguments.length === 0) {
     console.log("[Debate] Pro returned 0 args, retrying once");
     proResult = await runProAgent(query, researchContent);
   }
-
-  let conResult = await runConAgent(query, researchContent);
   if (conResult.arguments.length === 0) {
     console.log("[Debate] Con returned 0 args, retrying once");
     conResult = await runConAgent(query, researchContent);

@@ -13,6 +13,12 @@ export type ProgressStatus =
   | "synthesizing"
   | "generating_report"
   | "generating_extras"
+  | "validating"
+  | "checking_plagiarism"
+  | "rewriting"
+  | "computing_trust_score"
+  | "formatting_output"
+  | "debate_mode"
   | "complete"
   | "error";
 

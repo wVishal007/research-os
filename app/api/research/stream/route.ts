@@ -181,7 +181,7 @@ export async function POST(
         const onProgress: ProgressCallback = (event) => {
           sendEvent(event);
           // Trace non-complete events
-          if (event.type !== 'flow_complete' && event.type !== 'complete') {
+          if (event.type !== 'complete') {
             console.log('[SSE] Event:', event.type, typeof event.data === 'object' ? JSON.stringify(event.data).slice(0, 100) : event.data);
           }
         };
@@ -250,7 +250,7 @@ export async function POST(
             pro: normalized.debate.pro.slice(0, 5),
             con: normalized.debate.con.slice(0, 5),
             judge: normalized.debate.judge,
-            balancedConclusion: researchResult.state.debateResult?.balancedConclusion || "",
+            balancedConclusion: normalized.debate.balancedConclusion,
           } : null;
 
           // ── Build complete result ─────────────────────────

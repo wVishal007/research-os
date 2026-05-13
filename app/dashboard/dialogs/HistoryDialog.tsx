@@ -21,7 +21,11 @@ interface HistoryDialogProps {
 
 function extractReport(r: any) {
   const src = r.report || r.reportResult;
-  if (!src) return null;
+  if (!src) return {
+    title: "", executiveSummary: "", introduction: "", keyFindings: [],
+    detailedAnalysis: "", implications: "", limitations: "", conclusion: "",
+    references: [], markdown: "", sections: [],
+  };
   return {
     title: src.title || "",
     executiveSummary: src.executiveSummary || "",
@@ -33,12 +37,17 @@ function extractReport(r: any) {
     conclusion: src.conclusion || "",
     references: Array.isArray(src.references) ? src.references : [],
     markdown: src.markdown || "",
+    sections: Array.isArray(src.sections) ? src.sections : [],
   };
 }
 
 function extractDebate(r: any) {
   const src = r.debate || r.debateResult;
-  if (!src) return null;
+  if (!src) return {
+    pro: [], con: [],
+    judge: { verdict: "", reasoning: "", winner: "neutral", score: { pro: 0, con: 0 }, keyInsights: [], confidence: 0 },
+    balancedConclusion: "",
+  };
   if (src.pro && src.con && src.judge) {
     return {
       pro: src.pro.slice(0, 5),

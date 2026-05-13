@@ -27,46 +27,36 @@ function createMistralModel(
     apiKey,
     modelName: model,
     temperature,
-    maxRetries: 3,
-    maxConcurrency: 3,
+    maxRetries: 5,
+    maxConcurrency: 2,
   });
 
-  // Circuit breaker: pause all calls for 60s after 5 consecutive 429s
-  let consecutive429s = 0;
-  let circuitOpenUntil = 0;
-
-  // Wrap invoke with exponential backoff for 429 rate limits
+  // Exponential backoff with jitter for 429 rate limits only
+  const RETRY_DELAYS = [1000, 2000, 4000, 8000, 16000];
   const originalInvoke = instance.invoke.bind(instance);
   instance.invoke = async (input: any, options?: any) => {
-    if (Date.now() < circuitOpenUntil) {
-      const waitMs = circuitOpenUntil - Date.now();
-      console.log(`[Model] Circuit breaker: pausing ${waitMs}ms (burst of ${consecutive429s} 429s)`);
-      await new Promise(r => setTimeout(r, waitMs));
-    }
-
-    const delays = [1000, 2000, 4000, 8000, 15000];
     let lastError: any;
-    for (let attempt = 0; attempt <= delays.length; attempt++) {
+    for (let attempt = 0; attempt <= RETRY_DELAYS.length; attempt++) {
       try {
         const response = await originalInvoke(input, options);
-        const content = typeof response?.content === "string" ? response.content : "";
-        const wordCount = content ? content.split(/\s+/).length : 0;
-        console.log(`[LLM] ${model} → OK ${wordCount}w ${content.length}c`);
-        consecutive429s = 0;
+        if (attempt > 0) {
+          console.log(`[Mistral] Request succeeded after ${attempt} retry(ies)`);
+        }
         return response;
       } catch (err: any) {
         lastError = err;
         const isRateLimit = err?.status === 429 || err?.statusCode === 429 || (err?.message && err.message.includes('429'));
-        if (!isRateLimit || attempt >= delays.length) {
-          console.log(`[LLM] ${model} → FAIL (${err?.status || 'error'})`);
+        if (!isRateLimit || attempt >= RETRY_DELAYS.length) {
+          if (isRateLimit) {
+            console.error(`[Mistral] Rate limit retries exhausted after ${attempt} attempt(s)`);
+          }
           throw err;
         }
-        consecutive429s++;
-        if (consecutive429s >= 5) {
-          circuitOpenUntil = Date.now() + 60000;
-          console.log(`[Model] Circuit breaker OPEN for 60s (${consecutive429s} consecutive 429s)`);
-        }
-        await new Promise(r => setTimeout(r, delays[attempt]));
+        const baseDelay = RETRY_DELAYS[attempt];
+        const jitter = baseDelay * (Math.random() * 0.5 - 0.25);
+        const finalDelay = Math.round(baseDelay + jitter);
+        console.log(`[Mistral] 429 rate limit, retry ${attempt + 1}/${RETRY_DELAYS.length} in ${finalDelay}ms`);
+        await new Promise(r => setTimeout(r, finalDelay));
       }
     }
     throw lastError;
