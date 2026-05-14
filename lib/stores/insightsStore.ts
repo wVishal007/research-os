@@ -1,13 +1,8 @@
-/**
- * insightsStore - Zustand store for unified insights state
- * Manages CSV data, ML results, AI insights, charts, and history with persistence
- */
 import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
 import { ColumnInfo, DatasetAnalysis } from "@/lib/ml/analyzer";
-import { CorrelationResult, DataSummary } from "@/types/insights";
+import { CorrelationResult, DataSummary, TrainingMetrics, TrainedModelEntry } from "@/types/insights";
 
-// CSV data state
 export interface CSVData {
   fileName: string;
   fileSize: number;
@@ -18,13 +13,11 @@ export interface CSVData {
   rawText: string;
 }
 
-// Parsed dataset analysis
 export interface ParsedData {
   analysis: DatasetAnalysis | null;
   targetColumn: string | null;
 }
 
-// ML analysis results
 export interface MLModel {
   name: string;
   description: string;
@@ -74,7 +67,6 @@ export interface MLResult {
   createdAt: string;
 }
 
-// AI-generated insights
 export interface AIInsight {
   id: string;
   type: "pattern" | "trend" | "anomaly" | "summary" | "recommendation";
@@ -84,7 +76,6 @@ export interface AIInsight {
   relatedColumns: string[];
 }
 
-// Chart configuration
 export interface ChartConfig {
   id: string;
   type: "bar" | "line" | "scatter" | "area" | "pie" | "histogram";
@@ -94,7 +85,6 @@ export interface ChartConfig {
   config: Record<string, any>;
 }
 
-// History entry
 export interface InsightsHistoryEntry {
   _id: string;
   id: string;
@@ -106,30 +96,29 @@ export interface InsightsHistoryEntry {
 }
 
 interface InsightsState {
-  // CSV data
   csvData: CSVData | null;
   parsedData: ParsedData;
 
-  // Results
   mlResults: MLResult | null;
   problemAnalysis: ProblemAnalysis | null;
   generatedCode: GeneratedCode | null;
   aiInsights: AIInsight[];
   charts: ChartConfig[];
 
-  // Correlations & Summary
   correlations: CorrelationResult[];
   dataSummary: DataSummary | null;
 
-  // History
   history: InsightsHistoryEntry[];
 
-  // UI state
+  // Training state
+  trainingResults: TrainingMetrics | null;
+  trainedModels: TrainedModelEntry[];
+  isTraining: boolean;
+
   isLoading: boolean;
   error: string | null;
-  activeTab: "summary" | "upload" | "overview" | "visualizations" | "insights" | "patterns";
+  activeTab: "summary" | "upload" | "overview" | "visualizations" | "insights" | "patterns" | "models" | "code" | "trained";
 
-  // Actions
   setCSVData: (data: CSVData | null) => void;
   setParsedData: (data: ParsedData) => void;
   setMLResults: (results: MLResult | null) => void;
@@ -150,7 +139,6 @@ interface InsightsState {
   resetInsights: () => void;
   clearResults: () => void;
 
-  /** Batch-set all analysis results in a single state update to avoid cascading re-renders */
   setAllResults: (results: {
     mlResults?: MLResult | null;
     problemAnalysis?: ProblemAnalysis | null;
@@ -160,6 +148,12 @@ interface InsightsState {
     correlations?: CorrelationResult[];
     dataSummary?: DataSummary | null;
   }) => void;
+
+  // Training actions
+  setTrainingResults: (results: TrainingMetrics | null) => void;
+  addTrainedModel: (entry: TrainedModelEntry) => void;
+  setIsTraining: (val: boolean) => void;
+  removeTrainedModel: (id: string) => void;
 }
 
 const initialParsedData: ParsedData = {
@@ -180,6 +174,10 @@ export const useInsightsStore = create<InsightsState>()(
       correlations: [],
       dataSummary: null,
       history: [],
+
+      trainingResults: null,
+      trainedModels: [],
+      isTraining: false,
 
       isLoading: false,
       error: null,
@@ -209,6 +207,15 @@ export const useInsightsStore = create<InsightsState>()(
       setCorrelations: (correlations) => set({ correlations }),
       setDataSummary: (dataSummary) => set({ dataSummary }),
 
+      setTrainingResults: (trainingResults) => set({ trainingResults }),
+      addTrainedModel: (entry) =>
+        set((state) => ({ trainedModels: [entry, ...state.trainedModels] })),
+      setIsTraining: (isTraining) => set({ isTraining }),
+      removeTrainedModel: (id) =>
+        set((state) => ({
+          trainedModels: state.trainedModels.filter((m) => m.id !== id),
+        })),
+
       resetInsights: () =>
         set({
           csvData: null,
@@ -220,6 +227,9 @@ export const useInsightsStore = create<InsightsState>()(
           charts: [],
           correlations: [],
           dataSummary: null,
+          trainingResults: null,
+          trainedModels: [],
+          isTraining: false,
           isLoading: false,
           error: null,
           activeTab: "summary",
@@ -234,6 +244,7 @@ export const useInsightsStore = create<InsightsState>()(
           charts: [],
           correlations: [],
           dataSummary: null,
+          trainingResults: null,
           error: null,
         }),
 
@@ -254,6 +265,7 @@ export const useInsightsStore = create<InsightsState>()(
       partialize: (state) => ({
         history: state.history,
         activeTab: state.activeTab,
+        trainedModels: state.trainedModels,
       }),
     }
   )

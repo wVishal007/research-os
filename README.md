@@ -40,6 +40,7 @@ A production-grade AI research platform with a **13-agent pipeline**, **real-tim
 - **ML problem detection** — binary/multi-class classification, regression, clustering
 - **Model recommendations** — 15+ models with pros/cons/use-cases
 - **Python code generation** — complete scikit-learn pipelines with data loading → preprocessing → training → evaluation → prediction
+- **Training results visualization** — metric badges, confusion matrices, performance charts (Recharts)
 - **History** — all analyses persisted to MongoDB
 
 ### 🌍 Translation
@@ -60,12 +61,33 @@ A production-grade AI research platform with a **13-agent pipeline**, **real-tim
 - **User search** — find users by name or email
 - **Follow/Unfollow** — follow/unfollow other researchers
 - **User profiles** — view research history, followers, following
+- **Settings page** at `/dashboard/settings` — face auth toggle, preferences
 - **Profile page** at `/dashboard/profile`, user pages at `/user/[id]`
 
 ### 📰 Research Publishing
 - **Publish/unpublish** research results with one click
 - **Public research feed** at `/dashboard/published`
 - **Community discovery** — browse published work from other users
+
+### 🧑‍🤝‍🧑 Face Authentication
+- **Biometric login** with `face-api.js` — TensorFlow.js-based face detection & recognition
+- **Face registration** — capture and store face descriptors via webcam
+- **Face verification** — real-time matching against stored descriptor
+- **Fallback options** — password/Google login if face auth fails
+- **Settings toggle** — enable/disable face auth from `/dashboard/settings`
+- **Face verify page** at `/auth/face-verify`, registration via settings page
+
+### 📄 Document Management & PDF Chat
+- **PDF upload** — upload PDF documents; text extraction via `pdfjs-dist`
+- **Document list** — view all uploaded documents with metadata
+- **Chat with documents** — query document contents using Mistral AI
+- **Persistence** — all documents stored in MongoDB `documents` collection
+
+### 🌐 Web Scraper
+- **URL scraping** — fetch any URL, parse HTML, convert to markdown via Turndown
+- **Search scraping** — query-based multi-result scrape
+- **Rich output** — markdown, headings, links, images, metadata
+- **WebScraper UI component** — input URL or search query, view results in tabs
 
 ### 📚 Academic Paper Finder
 - **Academic source filtering** — arXiv, IEEE, Springer, Nature, ScienceDirect, PubMed, etc.
@@ -123,14 +145,17 @@ http://localhost:3000
 |-------|------------|
 | Framework | Next.js 14 (App Router) |
 | Language | TypeScript |
-| AI/LLM | Mistral AI via LangChain |
+| AI/LLM | Mistral AI via LangChain (+ OpenAI fallback) |
 | Database | MongoDB (connection pooling, indexes) |
 | Auth | NextAuth.js (Credentials + Google OAuth) |
+| Biometric Auth | face-api.js (TensorFlow.js face detection) |
 | UI | Tailwind CSS, shadcn/ui, Framer Motion |
 | Visualization | React Flow, Recharts, Lucide Icons |
 | State | Zustand (persisted) |
 | Translation | LibreTranslate / Google Translate |
 | File Upload | Cloudinary |
+| PDF Processing | pdfjs-dist |
+| Web Scraping | node-html-parser, Turndown |
 | Streaming | Server-Sent Events (SSE) |
 
 ---

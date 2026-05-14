@@ -198,6 +198,38 @@ export interface TrendResult {
 }
 
 // =====================
+// Training & Evaluation
+// =====================
+
+export interface TrainingMetrics {
+  accuracy?: number;
+  precision?: Record<string, number>;
+  recall?: Record<string, number>;
+  f1Score?: Record<string, number>;
+  confusionMatrix?: number[][];
+  confusionLabels?: string[];
+  mse?: number;
+  mae?: number;
+  rmse?: number;
+  r2?: number;
+  featureImportance?: { name: string; importance: number }[];
+  trainingTime: number;
+  trainSize: number;
+  testSize: number;
+  modelName: string;
+  problemType: "classification" | "regression";
+}
+
+export interface TrainedModelEntry {
+  id: string;
+  modelName: string;
+  problemType: "classification" | "regression";
+  metrics: TrainingMetrics;
+  trainedAt: string;
+  fileName: string;
+}
+
+// =====================
 // Parser Output
 // =====================
 

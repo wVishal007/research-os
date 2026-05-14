@@ -36,12 +36,15 @@ ros/
 │   │   ├── signin/page.tsx
 │   │   ├── signup/page.tsx
 │   │   ├── verify/page.tsx
+│   │   ├── face-verify/page.tsx      # Face authentication verification
 │   │   ├── forgot-password/page.tsx
 │   │   └── reset-password/page.tsx
 │   ├── dashboard/
 │   │   ├── page.tsx                  # Main dashboard (research + tabs)
+│   │   ├── index.ts                  # Barrel exports for dashboard modules
 │   │   ├── profile/page.tsx          # User profile edit
 │   │   ├── published/page.tsx        # Published research feed
+│   │   ├── settings/page.tsx         # User settings (face auth, preferences)
 │   │   ├── hooks/
 │   │   │   ├── useDashboardState.ts  # Central state management
 │   │   │   ├── useResearch.ts        # SSE research execution
@@ -49,7 +52,10 @@ ros/
 │   │   │   ├── useCommunity.ts       # Community CRUD operations
 │   │   │   └── useMLAnalysis.ts      # ML analysis history
 │   │   ├── components/
-│   │   │   ├── QueryInput.tsx        # Research query input
+│   │   │   ├── Header.tsx            # Dashboard top bar (toggle, theme, user)
+│   │   │   ├── Sidebar.tsx           # Tab navigation sidebar
+│   │   │   ├── QueryInput.tsx        # Research query input (moved from root)
+│   │   │   ├── QuerySection.tsx      # Query + saved queries wrapper
 │   │   │   ├── StatsSection.tsx      # Confidence/sources/time cards
 │   │   │   ├── TrustSection.tsx      # Trust score gauge
 │   │   │   ├── TrustBreakdown.tsx    # Factor breakdown
@@ -60,15 +66,28 @@ ros/
 │   │   │   ├── MLAnalysisSection.tsx # ML dataset analysis view
 │   │   │   ├── CommunitySection.tsx  # Social feed
 │   │   │   ├── HistoryList.tsx       # Research history list
+│   │   │   ├── HistorySection.tsx    # History + saved queries wrapper
 │   │   │   ├── SavedQueriesSection.tsx
-│   │   │   ├── AnalyticsDialog.tsx   # Recharts analytics
+│   │   │   ├── ProgressSection.tsx   # Progress display wrapper
+│   │   │   ├── TabsSection.tsx       # Orchestrates output tabs
+│   │   │   ├── TrainingResults.tsx   # ML training metrics visualization
+│   │   │   ├── AnalyticsDialog.tsx   # Moved to dialogs/
 │   │   │   └── ReasoningPanel.tsx    # AI reasoning tracker
-│   │   └── sections/
-│   │       ├── ReportTab.tsx         # Accordion report display
-│   │       ├── SourcesTab.tsx        # Source list with badges
-│   │       ├── DissertationTab.tsx   # Chapter-by-chapter view
-│   │       ├── SynopsisTab.tsx       # Research synopsis
-│   │       └── ProgressTab.tsx       # Progress reports
+│   │   ├── sections/
+│   │   │   ├── index.ts              # Barrel exports
+│   │   │   ├── ReportTab.tsx         # Accordion report display
+│   │   │   ├── SourcesTab.tsx        # Source list with badges
+│   │   │   ├── DissertationTab.tsx   # Chapter-by-chapter view
+│   │   │   ├── SynopsisTab.tsx       # Research synopsis
+│   │   │   └── ProgressTab.tsx       # Progress reports
+│   │   └── dialogs/
+│   │       ├── index.ts              # Barrel exports
+│   │       ├── AnalyticsDialog.tsx   # Recharts analytics modal
+│   │       └── HistoryDialog.tsx     # Full history modal
+│   ├── research/
+│   │   └── [id]/page.tsx             # Individual research result page
+│   ├── user/
+│   │   └── [id]/page.tsx             # Public user profile
 │   ├── api/
 │   │   ├── auth/
 │   │   │   ├── [...nextauth]/route.ts
@@ -95,12 +114,22 @@ ros/
 │   │   ├── ml/
 │   │   │   ├── analyze/route.ts      # Full ML pipeline
 │   │   │   └── history/route.ts      # ML analysis history
+│   │   ├── documents/
+│   │   │   ├── route.ts              # List user documents
+│   │   │   ├── upload/route.ts       # Upload PDF document
+│   │   │   ├── [id]/route.ts         # Get/delete document
+│   │   │   └── [id]/chat/route.ts    # Chat with document
+│   │   ├── face-id/
+│   │   │   ├── register/route.ts     # Register face descriptor
+│   │   │   ├── verify/route.ts       # Verify face match
+│   │   │   └── disable/route.ts      # Disable face auth
 │   │   ├── dissertation/route.ts     # Generate dissertation
 │   │   ├── report/route.ts           # Generate styled HTML report
 │   │   ├── translate/route.ts        # Text translation
 │   │   ├── feedback/route.ts         # Feedback recording
 │   │   ├── data-insight/route.ts     # Legacy data insight
 │   │   ├── research-papers/route.ts  # Academic paper search
+│   │   ├── scrape/route.ts           # Web scraping endpoint
 │   │   ├── posts/
 │   │   │   ├── route.ts              # List/create posts
 │   │   │   ├── [id]/route.ts         # Get/delete post
@@ -115,7 +144,6 @@ ros/
 │   │           ├── follow/route.ts
 │   │           ├── followers/route.ts
 │   │           └── following/route.ts
-│   └── user/[id]/page.tsx            # Public user profile
 │
 ├── components/
 │   ├── ui/                           # shadcn/ui components
@@ -131,21 +159,37 @@ ros/
 │   │   ├── select.tsx
 │   │   ├── tabs.tsx
 │   │   └── textarea.tsx
+│   ├── face-id/                      # Face authentication UI
+│   │   ├── CameraFeed.tsx            # Webcam feed component
+│   │   ├── FaceRegistration.tsx      # Face enrollment form
+│   │   ├── FaceScanner.tsx           # Face scanning overlay
+│   │   ├── FaceStatus.tsx            # Status indicator
+│   │   ├── FaceVerification.tsx      # Verification modal
+│   │   ├── FallbackOptions.tsx       # Auth fallback options
+│   │   └── ScanOverlay.tsx           # Scanning UI overlay
 │   ├── AgentGraph.tsx                # React Flow graph
 │   ├── AnalyticsCharts.tsx           # Recharts components
+│   ├── FollowButton.tsx              # Follow/unfollow toggle
+│   ├── PdfChatSection.tsx            # PDF upload + chat interface
 │   ├── ResearchProgress.tsx          # Stage tracker
 │   ├── SessionProvider.tsx
 │   ├── ThemeProvider.tsx
 │   ├── Toast.tsx                     # Toast notification system
+│   ├── WebScraper.tsx                # URL scraping + search UI
 │   └── dashboard/
 │       └── PaperFinder.tsx           # Academic paper search
+│
+├── hooks/                            # Shared custom hooks
+│   └── useFaceRecognition.ts         # Face detection state hook
 │
 ├── lib/                              # Core application logic
 │   ├── types/
 │   │   ├── schema.ts                 # CANONICAL: Zod schemas + interfaces
 │   │   ├── dashboard.ts              # Frontend types + toResearchResult()
+│   │   ├── research.ts               # Additional research types
 │   │   └── next-auth.d.ts            # Auth type augmentation
 │   ├── agents/
+│   │   ├── index.ts                  # Agent exports
 │   │   ├── planner.ts                # Sub-questions + search terms
 │   │   ├── researcher.ts             # Tavily web search + RAG
 │   │   ├── factChecker.ts            # Claim verification
@@ -171,9 +215,11 @@ ros/
 │   │   ├── synopsis.ts               # Research synopsis
 │   │   └── progress.ts              # 4-phase progress reports
 │   ├── ml/
+│   │   ├── index.ts                  # ML exports
 │   │   ├── analyzer.ts               # Dataset profiling + stats
 │   │   ├── model-suggester.ts        # Problem detection + model recs
-│   │   └── code-generator.ts         # Python/sklearn code (696 lines)
+│   │   ├── code-generator.ts         # Python/sklearn code (696 lines)
+│   │   └── trainer.ts                # ML model training utilities
 │   ├── insights/
 │   │   ├── engine.ts                 # Unified pipeline entry point
 │   │   ├── parser.ts                 # CSV text parsing
@@ -187,11 +233,16 @@ ros/
 │   │   ├── retriever.ts              # Simple + MultiHop retrievers
 │   │   └── index.ts                  # RagContextManager singleton
 │   ├── db/
-│   │   └── mongodb.ts                # All CRUD for 8 collections (1059 lines)
+│   │   └── mongodb.ts                # All CRUD for 9 collections (1059+ lines)
 │   ├── stores/
 │   │   └── insightsStore.ts          # Zustand store (localStorage persist)
 │   ├── translation/
 │   │   └── translate.ts              # EN/HI/ES/FR translation
+│   ├── face-recognition/             # Face authentication engine
+│   │   ├── comparison.ts             # Face descriptor comparison
+│   │   ├── detection.ts              # Face detection logic
+│   │   ├── models.ts                 # Model loading utilities
+│   │   └── types.ts                  # Face-specific types
 │   ├── model.ts                      # LangChain MistralAI config + retry
 │   ├── auth.ts                       # NextAuth configuration
 │   ├── config.ts                     # Central config + validation
@@ -199,21 +250,28 @@ ros/
 │   ├── websearch.ts                  # Tavily API wrapper
 │   ├── utils.ts                      # cn(), formatDate(), truncate(), etc.
 │   ├── utils-report.ts              # Report formatting helpers
+│   ├── utils/formatting.ts          # Additional formatting utilities
 │   ├── data-insight-engine.ts       # Legacy CSV insight engine
 │   ├── feedback-memory.ts           # JSON feedback persistence
-│   └── research-paper-finder.ts     # Academic source classifier
+│   ├── pdf.ts                        # PDF text extraction (pdfjs-dist)
+│   ├── research-paper-finder.ts     # Academic source classifier
+│   ├── scraper.ts                    # Web scraping (node-html-parser + turndown)
+│   └── toast.tsx                     # Global toast state/dispatch
 │
 ├── types/
 │   ├── api.ts                        # API response shapes
 │   ├── insights.ts                   # Insight pipeline types
+│   ├── next-auth.d.ts               # NextAuth type augmentation
 │   └── output.ts                     # Backward-compat re-exports
 │
 ├── data/
-│   └── feedback-memory.json          # 29 historical entries
+│   └── feedback-memory.json          # Historical feedback entries
 │
 ├── scripts/
 │   └── clean-old-data.ts             # MongoDB migration script
 │
+├── ppt/                              # Presentation assets (empty)
+├── hooks/                            # (linked above)
 ├── components/ui/                    # (linked above)
 ├── middleware.ts                     # NextAuth route protection
 ├── package.json
@@ -230,36 +288,41 @@ ros/
 ## 3. Architecture Layers
 
 ```
-┌────────────────────────────────────────────────────────────┐
-│                 FRONTEND (Next.js React)                    │
-│  Dashboard │ Community │ Auth │ Paper Finder │ Profile      │
-│  SSE Stream │ React Flow │ Recharts │ Framer Motion        │
-├────────────────────────────────────────────────────────────┤
-│                 API ROUTES (Next.js App Router)             │
-│  research/* │ insights/* │ ml/* │ auth/* │ posts/* │ user/*│
-├────────────────────────────────────────────────────────────┤
-│                 PIPELINE ORCHESTRATOR                       │
-│  flow.ts: 13 agents, auto-correction, SSE streaming         │
-├─────────┬─────────┬──────────┬─────────────┬───────────────┤
-│ Agents  │ Plugins │Generator │ Normalizer  │ RAG            │
-│ planner │validat. │dissertat.│ raw→canon.  │ embeddings     │
-│ research│plagiari.│synopsis  │ schema.ts   │ MultiHopRetr.  │
-│ factChec.│rewrite │progress  │             │ ContextMgr     │
-│ contrad. │trustSc.│          │             │                │
-│ reflect. │formatt.│          │             │                │
-│ synthesis│         │          │             │               │
-│ report   │         │          │             │               │
-│ debate   │         │          │             │               │
-│ pro-con-j│         │          │             │               │
-├─────────┴─────────┴──────────┴─────────────┴───────────────┤
-│                 CORE SERVICES                               │
-│  ML (analyze/suggest/code-gen) │ Insights (CSV→charts)     │
-│  Translation │ Web Search (Tavily) │ Email (SMTP)          │
-├────────────────────────────────────────────────────────────┤
-│                 DATABASE (MongoDB)                          │
-│  users │ research_results │ cached_research │ posts         │
-│  comments │ ml_analyses │ saved_queries │ feedback_memory   │
-└────────────────────────────────────────────────────────────┘
+┌──────────────────────────────────────────────────────────────┐
+│                 FRONTEND (Next.js React)                      │
+│  Dashboard │ Community │ Auth │ Face Auth │ Settings          │
+│  Paper Finder │ Web Scraper │ PDF Chat │ Profile              │
+│  SSE Stream │ React Flow │ Recharts │ Framer Motion           │
+├──────────────────────────────────────────────────────────────┤
+│                 API ROUTES (Next.js App Router)               │
+│  research/* │ insights/* │ ml/* │ documents/* │ face-id/*     │
+│  auth/* │ posts/* │ user/* │ scrape │ translate              │
+├──────────────────────────────────────────────────────────────┤
+│                 PIPELINE ORCHESTRATOR                         │
+│  flow.ts: 13 agents, auto-correction, SSE streaming           │
+├─────────┬─────────┬──────────┬─────────────┬─────────────────┤
+│ Agents  │ Plugins │Generator │ Normalizer  │ RAG              │
+│ planner │validat. │dissertat.│ raw→canon.  │ embeddings       │
+│ research│plagiari.│synopsis  │ schema.ts   │ MultiHopRetr.    │
+│ factChck│rewrite  │progress  │             │ ContextMgr       │
+│ contrad.│trustSc. │          │             │                  │
+│ reflect.│formatt. │          │             │                  │
+│ synthesis│         │          │             │                 │
+│ report   │         │          │             │                 │
+│ debate   │         │          │             │                 │
+│ pro-con-j│         │          │             │                 │
+├─────────┴─────────┴──────────┴─────────────┴─────────────────┤
+│                 CORE SERVICES                                 │
+│  ML (analyze/suggest/code-gen) │ Insights (CSV→charts)       │
+│  Translation │ Web Search (Tavily) │ Email (SMTP)            │
+│  Face Recognition (face-api.js) │ Web Scraper (Turndown)     │
+│  PDF Extraction (pdfjs-dist)                                 │
+├──────────────────────────────────────────────────────────────┤
+│                 DATABASE (MongoDB)                            │
+│  users │ research_results │ cached_research │ posts           │
+│  comments │ ml_analyses │ saved_queries │ feedback_memory     │
+│  insights_analyses │ documents                                │
+└──────────────────────────────────────────────────────────────┘
 ```
 
 ---
@@ -269,28 +332,36 @@ ros/
 ```
 Dashboard Page (app/dashboard/page.tsx)
 │
-├── Header
+├── Header (app/dashboard/components/Header.tsx)
 │   ├── SidebarToggle
 │   ├── Logo/Brand
 │   ├── ThemeToggle
 │   ├── TestModeToggle
 │   └── UserMenu (profile image / sign out)
 │
-├── Sidebar (conditionally visible)
+├── Sidebar (app/dashboard/components/Sidebar.tsx)
 │   ├── Research Tab
 │   ├── Insights Tab
 │   ├── Community Tab
 │   ├── Discover Tab (PaperFinder)
 │   ├── Papers Tab
 │   ├── History Tab
-│   └── Published Tab
+│   ├── Published Tab
+│   └── Settings Tab
 │
-├── Research Card (left panel)
+├── QuerySection (left panel)
 │   ├── QueryInput
 │   │   └── DepthSelector (basic/medium/deep)
 │   ├── ResearchProgress (loading state)
 │   ├── SavedQueriesSection
 │   └── HistoryList
+│
+├── HistorySection (modal/dialog alternative)
+│   ├── HistoryList
+│   └── SavedQueriesSection
+│
+├── ProgressSection (during pipeline execution)
+│   └── TabsSection → delegates to section tabs
 │
 └── Main Content (right panel, when result exists)
     │
@@ -308,7 +379,12 @@ Dashboard Page (app/dashboard/page.tsx)
     │   ├── Reliability Badge (HIGH/MEDIUM/LOW)
     │   └── TrustBreakdown (factor list)
     │
-    └── Tabs (Report | Sources | Debate | Dissertation | Synopsis | Progress)
+    ├── TrainingResults (when ML data present)
+    │   ├── Metric Badges (accuracy, precision, etc.)
+    │   ├── Confusion Matrix / Charts (Recharts)
+    │   └── Model Performance Summary
+    │
+    └── TabsSection (orchestrates output tabs)
         │
         ├── ReportTab
         │   ├── Accordion (Executive Summary, Key Findings, Analysis, etc.)
@@ -348,6 +424,10 @@ State Layer (hooks)
 
 Store Layer
 └── insightsStore (Zustand)  → CSV data, charts, ML results (localStorage persisted)
+
+Dialogs Layer
+├── AnalyticsDialog      → Recharts analytics (in full modal)
+└── HistoryDialog        → Full research history modal
 ```
 
 ---
@@ -511,341 +591,29 @@ The central `runResearchFlow()` executes 13 sequential steps with auto-correctio
                    │        └──────────┘    └──────────┘
                    │
                    ▼
-          ┌──────────────────┐
-          │ PLAGIARISM CHECK │
-          └────────┬─────────┘
-                   │
-          ┌────────┴────────┐
-          ▼                 ▼
-    ┌──────────┐     ┌──────────────┐
-    │  ≤ 30%   │     │   > 30%      │
-    └────┬─────┘     └──────┬───────┘
-         │                  │
-         │           ┌──────┴──────┐
-         │           │  REWRITE    │
-         │           │  (clean)    │
-         │           └──────┬──────┘
-         │                  │
-         ▼                  ▼
-    ┌──────────────────────────────┐
-    │      TRUST SCORE CHECK       │
-    │  (4-factor credibility)      │
-    └──────────────┬───────────────┘
-                   │
-          ┌────────┴────────┐
-          ▼                 ▼
-    ┌──────────┐     ┌──────────────┐
-    │  ≥ 50    │     │   < 50       │
-    └────┬─────┘     └──────┬───────┘
-         │                  │
-         │           ┌──────┴──────┐
-         │           │ retry with  │
-         │           │ corrected   │
-         │           │ prompts     │
-         │           └─────────────┘
-         │
-         ▼
-    ┌──────────┐
-    │ CONTINUE │
-    └──────────┘
-```
+  ┌──────────────────┐
+  │ insights_analyses│
+  ├──────────────────┤
+  │ _id             │
+  │ userId ─────────┘
+  │ fileName
+  │ rowCount
+  │ columns (array)
+  │ aiInsights (arr)
+  │ charts (array)
+  │ createdAt
+  └──────────────────┘
 
-**Other safeguards:**
-- Per-step timeout (20s/45s/90s depending on depth — basic/medium/deep)
-- Rate limit retry: exponential backoff (up to 5 attempts), 60s circuit breaker
-- All errors recorded to `feedback-memory.json` for adaptive prompt improvement
-
-**SSE Streaming:**
-Each step emits: `stage`, `progress`, `sources`, `graph`, and finally `complete` events.
-
----
-
-### 4.4 Normalizer (`lib/normalizer/normalizeResearch.ts`) — 509 lines
-
-Converts raw agent output (`RawResearchData`) to canonical `ResearchOutput`.
-
-**Input:** `RawResearchData` — fields like `reportResult`, `debateResult`, `researchResult`, `factCheckResult`, `contradictionResult`, `confidenceScore`, `executionTime`, `graphData`, `trustScore`, `sourceReliability`, etc.
-
-**Normalizer Data Flow:**
-
-```
-                RawResearchData (from pipeline state)
-                          │
-      ┌───────────────────┼───────────────────────┐
-      ▼                   ▼                       ▼
-┌────────────┐    ┌──────────────┐    ┌──────────────────┐
-│ reportResult│   │ debateResult │    │ researchResult   │
-│ (undefined  │   │ (for/against)│    │ .webResults      │
-│  = empty)   │   │              │    │                  │
-└──────┬──────┘   └──────┬───────┘    └────────┬─────────┘
-       │                 │                     │
-       ▼                 ▼                     ▼
-┌─────────────────────────────────────────────────────┐
-│              Normalization Functions                 │
-│                                                      │
-│  normalizeReport() ──► 3 fallback paths:            │
-│    1. Zod validate existing report                   │
-│    2. Explicit field mapping (title→title, etc.)     │
-│    3. Markdown fallback parsing                       │
-│                                                      │
-│  normalizeDebate() ──► for/against → pro/con         │
-│    - Extracts judge verdict, reasoning, score        │
-│    - Falls back to neutral if missing                │
-│                                                      │
-│  normalizeSources() ──► webResults → Source[]        │
-│    - Maps url, title, snippet, credibility           │
-│                                                      │
-│  normalizeGraphData() ──► validates nodes/edges      │
-│                                                      │
-│  deriveConfidenceScore() ──► weighted calc:          │
-│    trustScore × 0.4 + reliability × 0.3 + ...       │
-└──────────────────────┬──────────────────────────────┘
-                       │
-                       ▼
-              ┌─────────────────┐
-              │  Zod Validation │
-              │  (ResearchOutput│
-              │   Schema)       │
-              └────────┬────────┘
-                       │
-              ┌────────┴────────┐
-              ▼                 ▼
-        ┌──────────┐     ┌──────────────┐
-        │  VALID   │     │  INVALID     │
-        │ return   │     │ auto-correct │
-        │ as-is    │     │ + warn       │
-        └────┬─────┘     └──────┬───────┘
-             │                  │
-             └────────┬─────────┘
-                      ▼
-             ┌─────────────────┐
-             │  ResearchOutput │
-             │  (canonical)    │
-             │  → MongoDB      │
-             │  → Cache        │
-             │  → Frontend SSE │
-             └─────────────────┘
-```
-
-**Processing Functions:**
-- `normalizeReport()` — Extracts from `reportResult` with 3 fallback paths (Zod validation → explicit field mapping → markdown parsing)
-- `normalizeDebate()` — Maps for/against → pro/con, extract judge data
-- `normalizeDissertation()`, `normalizeSynopsis()`, `normalizeProgressReports()` — Passthrough with safety checks
-- `normalizeSources()` — Extracts from `researchResult.webResults`
-- `normalizeGraphData()` — Validates nodes/edges structure
-- `deriveConfidenceScore()` — Weighted calculation from multiple factors
-
-**Output:** Canonical `ResearchOutput` validated through Zod schema.
-
-**Important:**
-- Expects `reportResult`, `debateResult`, `researchResult` fields (raw agent format)
-- Does NOT handle pre-normalized data with `report`, `debate`, `sources` fields
-- This is why the cache-hit path was broken (see cache fix below)
-
----
-
-### 4.5 Plugins (`lib/plugins/`)
-
-| Plugin | File | Purpose | Scoring |
-|--------|------|---------|---------|
-| Validator | `validator.ts` | Structural integrity | Pass/fail on sections, headings, content |
-| Plagiarism | `plagiarism.ts` | Originality check | 0–100 (Jaccard word overlap) |
-| Rewrite | `rewrite.ts` | Clean `[object Object]`, nulls, dupes | N/A (mutates output) |
-| Trust Score | `trust-score.ts` | 4-factor credibility | 0–100 weighted score |
-| Formatter | `formatter.ts` | Deep sanitization + defaults | N/A (mutates output) |
-
-**Trust Score Computation Diagram:**
-
-```
-                           TRUST SCORE
-                        ┌──────────────┐
-                        │  0 - 100     │
-                        └──────┬───────┘
-                               │
-         ┌─────────────────────┼─────────────────────┐
-         │                     │                     │
-         ▼                     ▼                     ▼
-┌─────────────────┐   ┌─────────────────┐   ┌──────────────────────┐
-│  Source Count   │   │Source Reliability│   │    Consistency      │
-│    × 0.30       │   │    × 0.40        │   │     × 0.20          │
-├─────────────────┤   ├─────────────────┤   ├──────────────────────┤
-│ 0 sources  = 0  │   │ .edu / .gov =90 │   │ contradictions = 0  │
-│ 5 sources  = 50 │   │ .arxiv/nature=85│   │ contradictions = 1  │
-│ 10+ sources=100 │   │ general    =50  │   │ → score = 90         │
-└─────────────────┘   └─────────────────┘   │ contradictions = 5  │
-                                            │ → score = 50         │
-              ┌─────────────────────┐        └──────────────────────┘
-              │  Citation Coverage  │
-              │    × 0.10           │
-              ├─────────────────────┤
-              │ % of sections with  │
-              │ [n] or (Author y)   │
-              └─────────────────────┘
-
-
-RELIABILITY LEVELS:
-   ≥ 75  →  HIGH   (green badge)
-   ≥ 50  →  MEDIUM (yellow badge)
-   < 50  →  LOW    (red badge)
-```
-
----
-
-### 4.6 Generators (`lib/generator/`)
-
-| Generator | Output Structure | Sections |
-|-----------|-----------------|----------|
-| `dissertation.ts` | title, chapters[{number, title, content}], references[], totalChapters, wordCount | 6+ chapters |
-| `synopsis.ts` | title, introduction, objectives[], methodology, chapterPlan[], expectedOutcomes[], references[] | 6 sections |
-| `progress.ts` | reports[{reportNumber, title, period, status, sections[], completedTasks[], pendingTasks[], overallProgress}], totalProgress, currentPhase, estimatedCompletion | 4 phases |
-
-All use `ChatMistralAI` with JSON parsing and Zod validation.
-
----
-
-### 4.7 ML Module (`lib/ml/`)
-
-| File | Function | Purpose |
-|------|----------|---------|
-| `analyzer.ts` | `analyzeDataset()` | Column type detection, numeric stats, categorical stats, missing values |
-| `model-suggester.ts` | `suggestModels()` | Problem type detection (binary/multi-class/regression/clustering) + model recommendations with pros/cons |
-| `code-generator.ts` | `generateMLCode()` | Complete Python/sklearn script with preprocessing, training, evaluation, visualization |
-
-**Model Recommendations:**
-- Classification: Logistic Regression, Random Forest, Gradient Boosting, SVM, Naive Bayes
-- Regression: Linear Regression, Random Forest Regressor, Gradient Boosting Regressor, Ridge/Lasso
-- Clustering: K-Means, DBSCAN, Hierarchical Clustering
-
-**Code Generation (696 lines):** Generates full Python scripts with:
-- Imports (model-specific)
-- Data loading (pandas `read_csv`)
-- Preprocessing (median/mode imputation, label encoding, StandardScaler)
-- 80/20 train-test split (stratified for classification)
-- Model-specific training code
-- Evaluation (accuracy, classification report, confusion matrix, AUC-ROC / MSE, MAE, RMSE, R² / silhouette score)
-- Visualization (confusion matrix heatmap, residual plots, PCA cluster viz)
-- Prediction function + requirements.txt
-
----
-
-### 4.8 Insights Module (`lib/insights/`)
-
-| File | Function | Stage |
-|------|----------|-------|
-| `engine.ts` | `processInsights()` | Orchestrates full pipeline (10% → 100%) |
-| `parser.ts` | `parseCSVText()`, `analyzeCSVData()` | CSV parsing + column analysis |
-| `ai.ts` | `generateAIInsights()` | Rule-based insight generation |
-| `charts.ts` | `generateCharts()` | Histogram, bar, scatter configs |
-| `correlations.ts` | `computeCorrelations()` | Pairwise Pearson correlations |
-| `patterns.ts` | `detectPatterns()` | Missing values, outliers, low variance, high cardinality |
-
----
-
-### 4.9 RAG System (`lib/rag/`)
-
-| File | Component | Description |
-|------|-----------|-------------|
-| `embeddings.ts` | MistralAIEmbeddings | Chunking (1000-char sliding window, 200 overlap), cosine similarity, vector store creation |
-| `retriever.ts` | SimpleRetriever | Single-pass vector retrieval |
-| `retriever.ts` | MultiHopRetriever | 2-5 hop retrieval with decaying scores |
-| `index.ts` | RagContextManager | Singleton: `initializeWithSources()`, `retrieveContext()`, `enhanceResearch()` |
-
-**RAG Retrieval Flow:**
-
-```
-                    ┌─────────────────────┐
-                    │  Research Query      │
-                    │  "effects of X on Y" │
-                    └──────────┬──────────┘
-                               │
-                               ▼
-                    ┌─────────────────────┐
-                    │   RagContextManager  │
-                    │   .enhanceResearch() │
-                    └──────────┬──────────┘
-                               │
-              ┌────────────────┼────────────────┐
-              │                │                │
-              ▼                ▼                ▼
-     ┌──────────────┐  ┌──────────────┐  ┌──────────────┐
-     │ Chunk Text   │  │ Generate     │  │ MultiHop     │
-     │ sliding win. │  │ Embeddings   │  │ Retrieval    │
-     │ 1000c/200o   │  │ (MistralAI)  │  │ (2-5 hops)   │
-     └──────┬───────┘  └──────┬───────┘  └──────┬───────┘
-            │                 │                  │
-            └────────┬────────┘──────────────────┘
-                     │
-                     ▼
-            ┌─────────────────┐
-            │  Vector Store   │
-            │  (in-memory)    │
-            │  chunks + embs  │
-            └────────┬────────┘
-                     │
-                     ▼
-            ┌─────────────────┐
-            │ Cosine Similarity│
-            │ Search (top K)  │
-            └────────┬────────┘
-                     │
-                     ▼
-            ┌─────────────────┐
-            │  RAG Context    │
-            │  (enriched      │
-            │   query + docs) │
-            └─────────────────┘
-```
-
-**Retrieval Strategies:**
-- **SimpleRetriever:** Single cosine similarity pass, returns top-K chunks
-- **MultiHopRetriever:** Uses previous hop's embedding to refine next query (2-5 hops), applies decaying relevance scores per hop
-
----
-
-### 4.10 Database Layer (`lib/db/mongodb.ts`) — 1059 lines
-
-**Collections:**
-
-| Collection | Key Operations | Indexes |
-|------------|---------------|---------|
-| `users` | createUser, findUserByEmail, verifyUserEmail, toggleFollow | email, resetToken |
-| `research_results` | saveResearchResult, getResearchResult, getRecentResearch, togglePublishResearch | userId+createdAt, query+depth |
-| `cached_research` | saveCachedResearch, getCachedResearch | query+depth (TTL 7 days) |
-| `saved_queries` | saveQuery, getSavedQueries | userId+createdAt |
-| `ml_analyses` | saveMLAnalysis, getUserMLAnalyses, getMLAnalysis, deleteMLAnalysis | userId+createdAt |
-| `posts` | createPost, getPosts, getPost, deletePost | userId+createdAt |
-| `comments` | addComment, getComments, deleteComment | postId+createdAt |
-| `insights_analyses` | saveInsightsAnalysis, getUserInsightsAnalyses | userId+createdAt |
-
-**Entity Relationship Diagram:**
-
-```
-  ┌──────────────────┐       ┌──────────────────────┐
-  │      users       │       │  research_results     │
-  ├──────────────────┤       ├──────────────────────┤
-  │ _id             │──┐    │ _id                   │
-  │ email           │  │    │ userId ───────────────┘
-  │ name            │  │    │ query / depth
-  │ password        │  │    │ report (object)
-  │ emailVerified   │  │    │ debate (object)
-  │ otp / otpExpiry │  │    │ sources (array)
-  │ resetToken      │  │    │ trustScore
-  │ image           │  │    │ confidenceScore
-  │ followers[]     │  │    │ executionTime
-  │ following[]     │  │    │ graphData
-  │ bio             │  │    │ published
-  │ createdAt       │  │    │ createdAt
-  └─────────────────┘  │    └──────────────────────┘
-                        │
-  ┌──────────────────┐  │    ┌──────────────────────┐
-  │  saved_queries   │  │    │   cached_research     │
-  ├──────────────────┤  │    ├──────────────────────┤
-  │ _id             │  │    │ _id                   │
-  │ userId ─────────┘  │    │ query + depth (unique)│
-  │ query / title      │    │ result (object)       │
-  │ preview            │    │ createdAt (TTL 7d)    │
-  │ confidenceScore    │    │ updatedAt             │
-  │ createdAt          │    └──────────────────────┘
+  ┌──────────────────┐
+  │    documents      │
+  ├──────────────────┤
+  │ _id             │
+  │ userId ─────────┘
+  │ name / size
+  │ pageCount
+  │ text (extracted)
+  │ status (processing/ready/error)
+  │ createdAt
   └──────────────────┘
   ┌──────────────────┐       ┌──────────────────────┐
   │      posts       │       │      comments         │
@@ -886,6 +654,122 @@ Zustand store with localStorage persistence (`insights-store` key).
 **State:** csvData, parsedData, mlResults, problemAnalysis, generatedCode, aiInsights[], charts[], correlations[], dataSummary, history[], loading, error, activeTab
 
 **Only persisted:** `history` and `activeTab` (to avoid storing large CSV data).
+
+---
+
+### 4.12 Face Recognition (`lib/face-recognition/`) + `components/face-id/`
+
+Face authentication system using `face-api.js` (TensorFlow.js-based) for biometric login.
+
+| File | Component | Description |
+|------|-----------|-------------|
+| `detection.ts` | `loadModels()`, `detectFace()` | Loads SSD Mobilenet v1 + face landmark + face recognition models; detects faces in video/image |
+| `comparison.ts` | `compareDescriptors()` | Computes Euclidean distance between face descriptors; threshold-based matching |
+| `models.ts` | model URLs/paths | Constants for model weight URLs, quantization config |
+| `types.ts` | `FaceDescriptor`, `FaceAuthResult` | Typed arrays and result interfaces |
+
+**UI Components (`components/face-id/`):**
+
+| Component | Purpose |
+|-----------|---------|
+| `CameraFeed.tsx` | Webcam video stream with canvas overlay for face bounding box |
+| `FaceRegistration.tsx` | Enrollment flow: capture → detect → confirm → save descriptor to DB |
+| `FaceScanner.tsx` | Scanning overlay with animated border and status indicator |
+| `FaceVerification.tsx` | Full verification modal: detect → compare → accept/reject |
+| `FaceStatus.tsx` | Status indicator (scanning / matched / not matched) |
+| `FallbackOptions.tsx` | Alternative login options (password, Google) when face fails |
+| `ScanOverlay.tsx` | Animated UI frame/overlay for the scanning viewfinder |
+
+**API Routes (`/api/face-id/*`):**
+
+| Method | Route | Description |
+|--------|-------|-------------|
+| POST | `/api/face-id/register` | Save face descriptor (Float32Array → number[]) for authenticated user |
+| POST | `/api/face-id/verify` | Compare uploaded descriptor against stored descriptor; return match score |
+| POST | `/api/face-id/disable` | Remove stored face descriptor for current user |
+
+**Auth Flow:**
+
+```
+Registration                          Verification
+────────────                          ────────────
+User naviges to Settings              User clicks "Face Login"
+  → FaceRegistration UI                 → FaceVerification modal
+  → CameraFeed activates webcam         → CameraFeed activates webcam
+  → detectFace() finds face             → detectFace() finds face
+  → compareDescriptors() checks         → compareDescriptors() vs stored
+  → if unique, save to DB via           → if distance < threshold → success
+    POST /api/face-id/register          → else → fallback options
+  → Face auth enabled                   → JWT session granted
+```
+
+---
+
+### 4.13 Document Management & PDF Chat
+
+Upload PDF documents, extract text via `pdfjs-dist`, and chat with document contents using AI.
+
+| File | Component | Description |
+|------|-----------|-------------|
+| `lib/pdf.ts` | `extractTextFromPdf()` | Loads PDF via pdfjs-dist, iterates pages, extracts text content |
+| `components/PdfChatSection.tsx` | UI | Upload panel + chat interface with message history |
+
+**API Routes (`/api/documents/*`):**
+
+| Method | Route | Description |
+|--------|-------|-------------|
+| GET | `/api/documents` | List all documents for authenticated user |
+| POST | `/api/documents/upload` | Upload PDF (multipart form), extract text, save metadata to MongoDB |
+| GET | `/api/documents/[id]` | Get document details + extracted text |
+| DELETE | `/api/documents/[id]` | Delete document + extracted text |
+| POST | `/api/documents/[id]/chat` | Send query about document context; receives AI-generated answer |
+
+**Chat Flow:**
+
+```
+User uploads PDF → POST /api/documents/upload
+  → Save file to MongoDB GridFS / disk
+  → extractTextFromPdf(buffer) → { text, pages }
+  → Store text + metadata in documents collection
+  → Return document info { id, name, pages, status }
+
+User sends message → POST /api/documents/[id]/chat
+  → Retrieve document text from DB
+  → Send text + query to MistralAI (LLM)
+  → Return AI response
+```
+
+---
+
+### 4.14 Web Scraper (`lib/scraper.ts` + `components/WebScraper.tsx`)
+
+Scrape web pages for content analysis, markdown conversion, and search.
+
+| File | Component | Description |
+|------|-----------|-------------|
+| `lib/scraper.ts` | `scrapeUrl()`, `searchAndScrape()` | Fetches URL HTML, parses with `node-html-parser`, converts to markdown via Turndown |
+| `components/WebScraper.tsx` | UI | URL input, search input, results display with tabs (markdown/text/metadata) |
+
+**API Route:**
+
+| Method | Route | Description |
+|--------|-------|-------------|
+| POST | `/api/scrape` | Accepts `{ url }` or `{ query }`; returns scraped markdown, metadata, headings, links, images |
+
+**Scraper Output:**
+
+```typescript
+interface ScrapedPage {
+  url: string;
+  title: string;
+  markdown: string;        // HTML → Turndown markdown
+  textContent: string;      // Plain text extraction
+  metadata: ScrapedMeta;    // description, ogImage, favicon
+  headings: ScrapedHeading[]; // { level, text }[]
+  links: ScrapedLink[];        // { text, href, isInternal }[]
+  images: ScrapedImage[];      // { src, alt }[]
+}
+```
 
 ---
 
@@ -1085,6 +969,24 @@ POST /api/auth/reset-password
 | POST | `/api/ml/analyze` | Full ML pipeline: analyze → suggest models → generate code → save |
 | GET/DELETE | `/api/ml/history` | List/delete ML analyses |
 
+### Document Routes
+
+| Method | Route | Description |
+|--------|-------|-------------|
+| GET | `/api/documents` | List user's uploaded documents |
+| POST | `/api/documents/upload` | Upload PDF + extract text |
+| GET | `/api/documents/[id]` | Get document with extracted text |
+| DELETE | `/api/documents/[id]` | Delete document |
+| POST | `/api/documents/[id]/chat` | Chat with document via AI |
+
+### Face ID Routes
+
+| Method | Route | Description |
+|--------|-------|-------------|
+| POST | `/api/face-id/register` | Save face descriptor for user |
+| POST | `/api/face-id/verify` | Compare face descriptor against stored |
+| POST | `/api/face-id/disable` | Remove stored face descriptor |
+
 ### Other Routes
 
 | Method | Route | Description |
@@ -1095,6 +997,7 @@ POST /api/auth/reset-password
 | POST/GET | `/api/feedback` | Record/retrieve feedback |
 | POST | `/api/data-insight` | Legacy CSV insight endpoint |
 | POST | `/api/research-papers` | Academic paper search |
+| POST | `/api/scrape` | Scrape URL or search query → markdown + metadata |
 | GET/POST | `/api/posts` | List/create community posts |
 | GET/DELETE | `/api/posts/[id]` | Get/delete single post |
 | GET/POST/DELETE | `/api/posts/[id]/comments` | Manage post comments |
@@ -1282,6 +1185,7 @@ interface ResearchState {
 
 | Variable | Purpose | Default |
 |----------|---------|---------|
+| `OPENAI_API_KEY` | Additional AI features / fallback LLM | Disabled |
 | `TAVILY_API_KEY` | Web search | Mock mode |
 | `GOOGLE_CLIENT_ID/GOOGLE_CLIENT_SECRET` | Google OAuth | Disabled |
 | `SMTP_*` (HOST/PORT/USER/PASS/FROM) | Email (OTP, password reset) | Console log |
@@ -1289,6 +1193,7 @@ interface ResearchState {
 | `CLOUDINARY_*` (CLOUD_NAME/API_KEY/API_SECRET) | Profile image upload | No upload |
 | `TEST_MODE` | Skip API calls | `false` |
 | `DISABLE_RATE_LIMIT` | Bypass rate limiting | `false` |
+| `DRY_RUN` | Dry run mode for scripts | `false` |
 
 ### Test Mode
 
