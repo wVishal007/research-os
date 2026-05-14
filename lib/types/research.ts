@@ -166,6 +166,7 @@ export interface ProgressReport {
 
 /** The one and only canonical type for completed research results. */
 export interface ResearchOutput {
+  id?: string;
   query?: string;
   success?: boolean;
   report: ReportOutput;

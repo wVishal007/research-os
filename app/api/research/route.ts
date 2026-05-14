@@ -68,8 +68,9 @@ export async function POST(
 
     const normalized = normalizeResearch(rawData);
 
+    let savedId: string | undefined;
     try {
-      await saveResearchResult({
+      savedId = await saveResearchResult({
         id: crypto.randomUUID(),
         query: body.query,
         depth,
@@ -91,6 +92,7 @@ export async function POST(
 
     return NextResponse.json({
       success: true,
+      id: savedId,
       report: normalized.report,
       dissertation: normalized.dissertation,
       synopsis: normalized.synopsis,

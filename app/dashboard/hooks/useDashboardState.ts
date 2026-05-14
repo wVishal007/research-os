@@ -157,6 +157,7 @@ export function useDashboardState(): UseDashboardState {
         // Check if already in canonical format
         if (raw.report && raw.sources) {
           const resultData: ResearchOutput = {
+            id: raw._id || raw.id,
             report: raw.report,
             dissertation: raw.dissertation ?? null,
             synopsis: raw.synopsis ?? null,

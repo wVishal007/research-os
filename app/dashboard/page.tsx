@@ -477,7 +477,9 @@ function PublishedContent() {
         published.slice(0, 10).map((item) => (
           <Card key={item.id} className="glass-card border-white/5">
             <CardContent className="p-5">
-              <h3 className="font-semibold mb-2">{item.title || item.query}</h3>
+              <Link href={`/research/${item.id}`}>
+                <h3 className="font-semibold mb-2 hover:text-violet-400 transition-colors">{item.title || item.query}</h3>
+              </Link>
               {item.summary && (
                 <p className="text-sm text-muted-foreground mb-3 line-clamp-2">{item.summary}</p>
               )}

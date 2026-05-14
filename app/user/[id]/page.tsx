@@ -206,7 +206,9 @@ export default function UserProfilePage() {
                 researchHistory.map((item: any) => (
                   <Card key={item.id} className="glass-card border-white/5">
                     <div className="p-6">
-                      <h3 className="text-lg font-semibold mb-2">{item.query}</h3>
+                      <Link href={`/research/${item.id}`}>
+                        <h3 className="text-lg font-semibold mb-2 hover:text-violet-400 transition-colors">{item.query}</h3>
+                      </Link>
                       <div className="flex items-center gap-4 text-sm text-muted-foreground">
                         <span className="flex items-center gap-1">
                           <TrendingUp className="w-4 h-4" />

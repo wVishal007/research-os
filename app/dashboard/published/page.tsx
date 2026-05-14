@@ -83,7 +83,7 @@ export default function PublishedResearchPage() {
                   <div className="flex items-start justify-between gap-4">
                     <div className="flex-1">
                       <h3 className="text-lg font-semibold mb-2 hover:text-violet-500 transition-colors">
-                        <Link href={`/user/${item.author?.id}`}>
+                        <Link href={`/research/${item.id}`}>
                           {item.title || item.query}
                         </Link>
                       </h3>
@@ -130,7 +130,7 @@ export default function PublishedResearchPage() {
                       </div>
                     </div>
 
-                    <Link href={`/user/${item.author?.id}`}>
+                    <Link href={`/research/${item.id}`}>
                       <Button variant="outline" size="sm">
                         <Eye className="w-4 h-4 mr-2" />
                         View

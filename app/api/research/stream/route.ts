@@ -132,6 +132,7 @@ export async function POST(
         const cacheResultData = {
           success: true,
           query: body.query,
+          id: (cached as any)?.id,
           report: reNormalized.report,
           dissertation: reNormalized.dissertation,
           synopsis: reNormalized.synopsis,
@@ -229,8 +230,9 @@ export async function POST(
           });
 
           // ── Save to MongoDB ────────────────────────────────
+          let savedId: string | undefined;
           try {
-            await saveResearchResult({
+            savedId = await saveResearchResult({
               userId,
               id: crypto.randomUUID(),
               query: body.query,
@@ -240,7 +242,7 @@ export async function POST(
               plannerOutput: researchResult.state.plannerOutput,
               executionTime: researchResult.executionTime,
             });
-            console.log('[SSE] Saved to MongoDB');
+            console.log('[SSE] Saved to MongoDB, id:', savedId);
           } catch (dbError) {
             console.error('[SSE] Failed to save to database:', dbError);
           }
@@ -257,6 +259,7 @@ export async function POST(
           const resultData = {
             success: true,
             query: body.query,
+            id: savedId,
             report: normalized.report,
             dissertation: normalized.dissertation,
             synopsis: normalized.synopsis,
