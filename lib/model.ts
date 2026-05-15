@@ -7,6 +7,9 @@ const LARGE_MODEL = 'mistral-large-latest';
 
 const modelCache: Map<string, BaseChatModel> = new Map();
 
+let consecutiveRateLimits = 0;
+const RATE_LIMIT_THRESHOLD = 3;
+
 function createMistralModel(
   model: string = DEFAULT_MODEL,
   temperature: number = 0.7,
@@ -27,35 +30,50 @@ function createMistralModel(
     apiKey,
     modelName: model,
     temperature,
-    maxRetries: 5,
-    maxConcurrency: 2,
+    maxRetries: 0,
+    maxConcurrency: 3,
   });
 
-  // Exponential backoff with jitter for 429 rate limits only
-  const RETRY_DELAYS = [1000, 2000, 4000, 8000, 16000];
+  const RETRY_DELAYS = [500, 1000, 2000];
   const originalInvoke = instance.invoke.bind(instance);
   instance.invoke = async (input: any, options?: any) => {
+    if (consecutiveRateLimits >= RATE_LIMIT_THRESHOLD) {
+      console.error(`[Mistral] Circuit breaker open: ${consecutiveRateLimits} consecutive 429s. Aborting request.`);
+      throw new Error(`Mistral API rate limit circuit breaker open after ${consecutiveRateLimits} consecutive 429s. Please wait before retrying.`);
+    }
+
     let lastError: any;
     for (let attempt = 0; attempt <= RETRY_DELAYS.length; attempt++) {
       try {
         const response = await originalInvoke(input, options);
         if (attempt > 0) {
           console.log(`[Mistral] Request succeeded after ${attempt} retry(ies)`);
+          consecutiveRateLimits = 0;
         }
         return response;
       } catch (err: any) {
         lastError = err;
-        const isRateLimit = err?.status === 429 || err?.statusCode === 429 || (err?.message && err.message.includes('429'));
-        if (!isRateLimit || attempt >= RETRY_DELAYS.length) {
-          if (isRateLimit) {
-            console.error(`[Mistral] Rate limit retries exhausted after ${attempt} attempt(s)`);
+        const status = err?.status || err?.statusCode || (err?.message?.match(/\b(\d{3})\b/)?.[1]);
+        const isRateLimit = status == 429;
+        const isServiceDown = status == 503;
+
+        if (!isRateLimit && !isServiceDown) {
+          throw err;
+        }
+
+        if (attempt >= RETRY_DELAYS.length) {
+          consecutiveRateLimits++;
+          console.error(`[Mistral] Rate limit retries exhausted after ${attempt} attempt(s)`);
+          if (consecutiveRateLimits >= RATE_LIMIT_THRESHOLD) {
+            console.error(`[Mistral] Circuit breaker triggered: ${consecutiveRateLimits} consecutive 429s`);
           }
           throw err;
         }
-        const baseDelay = RETRY_DELAYS[attempt];
+
+        const baseDelay = isServiceDown ? RETRY_DELAYS[attempt] * 2 : RETRY_DELAYS[attempt];
         const jitter = baseDelay * (Math.random() * 0.5 - 0.25);
         const finalDelay = Math.round(baseDelay + jitter);
-        console.log(`[Mistral] 429 rate limit, retry ${attempt + 1}/${RETRY_DELAYS.length} in ${finalDelay}ms`);
+        console.log(`[Mistral] ${status} rate limit, retry ${attempt + 1}/${RETRY_DELAYS.length} in ${finalDelay}ms`);
         await new Promise(r => setTimeout(r, finalDelay));
       }
     }
