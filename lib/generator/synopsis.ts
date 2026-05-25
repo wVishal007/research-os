@@ -13,8 +13,16 @@ function getModel() {
 }
 
 const synopsisPrompt = ChatPromptTemplate.fromTemplate(
-  "Write a detailed research synopsis about: {query}. " +
+  "Write a HIGHLY DETAILED, comprehensive research synopsis about: {query}. " +
   "Use this research data: {synthesisData}. " +
+  "CRITICAL — STRICT MINIMUM LENGTH REQUIREMENTS for every field:\n" +
+  "- introduction: 300-500 words covering background, research problem, significance, and scope\n" +
+  "- objectives: 5-8 specific, measurable objectives (each 50-100 words)\n" +
+  "- methodology: 300-500 words describing research design, data collection, analysis methods, and justification\n" +
+  "- Each chapterPlan description: 80-150 words explaining chapter purpose and content\n" +
+  "- Each expectedOutcome: 80-150 words describing specific, concrete results\n" +
+  "- references: minimum 8-12 specific, real academic references\n" +
+  "TOTAL CONTENT MUST EXCEED 2000 WORDS. Write with academic rigor and specificity.\n" +
   "Return ONLY JSON format with title, introduction, objectives array, methodology, chapterPlan array, expectedOutcomes array, and references array."
 );
 

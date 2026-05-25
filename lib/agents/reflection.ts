@@ -33,6 +33,13 @@ Your task:
 4. Enhance the overall quality of the content
 5. Provide alternative perspectives or approaches
 
+CRITICAL — You MUST significantly expand and deepen the content. enhancedContent is the most important field. Minimum requirements:
+- weaknesses: at least 4-6 specific weaknesses, each 50-100 words
+- suggestedImprovements: at least 4-6 concrete improvements, each 50-100 words
+- filledGaps: at least 3-5 knowledge gap analyses, each 50-100 words
+- enhancedContent: COMPLETELY REWRITE the research content — minimum 800-1500 words. Add new paragraphs, deeper analysis, more examples, alternative viewpoints, and critical evaluation. Substantially improve depth and quality.
+- additionalPerspectives: at least 3-5 distinct perspectives, each 50-100 words
+
 Return a JSON object:
 {{
   "weaknesses": ["..."],

@@ -1,149 +1,256 @@
-import { getMistralApiKey, isTestMode } from './config';
+import { getMistralApiKey, getGeminiApiKey, isTestMode } from './config';
 import { ChatMistralAI } from '@langchain/mistralai';
+import { ChatGoogleGenerativeAI } from '@langchain/google-genai';
 import { BaseChatModel } from '@langchain/core/language_models/chat_models';
+import type { BaseMessage } from '@langchain/core/messages';
+import type { ChatResult } from '@langchain/core/outputs';
+import type { CallbackManagerForLLMRun } from '@langchain/core/callbacks/manager';
 
-const DEFAULT_MODEL = 'mistral-small-latest';
-const LARGE_MODEL = 'mistral-large-latest';
-
-const modelCache: Map<string, BaseChatModel> = new Map();
-
-let consecutiveRateLimits = 0;
 const RATE_LIMIT_THRESHOLD = 3;
+const RETRY_DELAYS = [500, 1000, 2000];
 
-function createMistralModel(
-  model: string = DEFAULT_MODEL,
-  temperature: number = 0.7,
-): BaseChatModel {
-  const cacheKey = `${model}-${temperature}`;
-  
-  if (modelCache.has(cacheKey)) {
-    return modelCache.get(cacheKey)!;
-  }
-  
-  const apiKey = getMistralApiKey();
-  
-  if (!apiKey) {
-    console.warn('No MISTRAL_API_KEY found. AI responses may fail.');
-  }
-  
-  const instance = new ChatMistralAI({
-    apiKey,
-    modelName: model,
-    temperature,
-    maxRetries: 0,
-    maxConcurrency: 3,
-  });
+interface ProviderEntry {
+  name: string;
+  factory: () => BaseChatModel;
+  consecutiveRateLimits: number;
+}
 
-  const RETRY_DELAYS = [500, 1000, 2000];
-  const originalInvoke = instance.invoke.bind(instance);
-  instance.invoke = async (input: any, options?: any) => {
-    if (consecutiveRateLimits >= RATE_LIMIT_THRESHOLD) {
-      console.error(`[Mistral] Circuit breaker open: ${consecutiveRateLimits} consecutive 429s. Aborting request.`);
-      throw new Error(`Mistral API rate limit circuit breaker open after ${consecutiveRateLimits} consecutive 429s. Please wait before retrying.`);
+class MultiProviderChatModel extends BaseChatModel {
+  private entries: ProviderEntry[];
+  private modelCache: Map<number, BaseChatModel | null> = new Map();
+
+  constructor(entries: ProviderEntry[]) {
+    super({});
+    this.entries = entries;
+  }
+
+  _llmType(): string {
+    return 'multi-provider';
+  }
+
+  private getModel(index: number): BaseChatModel | null {
+    if (this.modelCache.has(index)) {
+      return this.modelCache.get(index)!;
     }
+    try {
+      const model = this.entries[index].factory();
+      this.modelCache.set(index, model);
+      return model;
+    } catch (err) {
+      console.warn(`[${this.entries[index].name}] Failed to initialize:`, err);
+      this.modelCache.set(index, null);
+      return null;
+    }
+  }
 
-    let lastError: any;
-    for (let attempt = 0; attempt <= RETRY_DELAYS.length; attempt++) {
-      try {
-        const response = await originalInvoke(input, options);
-        if (attempt > 0) {
-          console.log(`[Mistral] Request succeeded after ${attempt} retry(ies)`);
-          consecutiveRateLimits = 0;
-        }
-        return response;
-      } catch (err: any) {
-        lastError = err;
-        const status = err?.status || err?.statusCode || (err?.message?.match(/\b(\d{3})\b/)?.[1]);
-        const isRateLimit = status == 429;
-        const isServiceDown = status == 503;
+  async _generate(
+    messages: BaseMessage[],
+    options: this['ParsedCallOptions'],
+    runManager?: CallbackManagerForLLMRun,
+  ): Promise<ChatResult> {
+    for (let i = 0; i < this.entries.length; i++) {
+      const entry = this.entries[i];
 
-        if (!isRateLimit && !isServiceDown) {
-          throw err;
-        }
+      if (entry.consecutiveRateLimits >= RATE_LIMIT_THRESHOLD) {
+        console.warn(`[${entry.name}] Circuit breaker open (${entry.consecutiveRateLimits} consecutive 429s). Skipping.`);
+        continue;
+      }
 
-        if (attempt >= RETRY_DELAYS.length) {
-          consecutiveRateLimits++;
-          console.error(`[Mistral] Rate limit retries exhausted after ${attempt} attempt(s)`);
-          if (consecutiveRateLimits >= RATE_LIMIT_THRESHOLD) {
-            console.error(`[Mistral] Circuit breaker triggered: ${consecutiveRateLimits} consecutive 429s`);
+      const model = this.getModel(i);
+      if (!model) continue;
+
+      let lastError: any;
+      let exhausted = false;
+
+      for (let attempt = 0; attempt <= RETRY_DELAYS.length; attempt++) {
+        try {
+          const result = await model._generate(messages, options as any, runManager);
+          if (attempt > 0) {
+            console.log(`[${entry.name}] Succeeded after ${attempt} retry(ies)`);
           }
-          throw err;
-        }
+          entry.consecutiveRateLimits = 0;
+          return result;
+        } catch (err: any) {
+          lastError = err;
+          const status = err?.status || err?.statusCode || (err?.message?.match(/\b(\d{3})\b/)?.[1]);
+          const isRateLimit = status == 429;
+          const isServiceDown = status == 503;
 
-        const baseDelay = isServiceDown ? RETRY_DELAYS[attempt] * 2 : RETRY_DELAYS[attempt];
-        const jitter = baseDelay * (Math.random() * 0.5 - 0.25);
-        const finalDelay = Math.round(baseDelay + jitter);
-        console.log(`[Mistral] ${status} rate limit, retry ${attempt + 1}/${RETRY_DELAYS.length} in ${finalDelay}ms`);
-        await new Promise(r => setTimeout(r, finalDelay));
+          if (!isRateLimit && !isServiceDown) {
+            throw err;
+          }
+
+          if (attempt >= RETRY_DELAYS.length) {
+            entry.consecutiveRateLimits++;
+            console.error(`[${entry.name}] Retries exhausted after ${attempt} attempt(s)`);
+            if (entry.consecutiveRateLimits >= RATE_LIMIT_THRESHOLD) {
+              console.error(`[${entry.name}] Circuit breaker triggered`);
+            }
+            exhausted = true;
+            break;
+          }
+
+          const baseDelay = isServiceDown ? RETRY_DELAYS[attempt] * 2 : RETRY_DELAYS[attempt];
+          const jitter = baseDelay * (Math.random() * 0.5 - 0.25);
+          const delay = Math.round(baseDelay + jitter);
+          console.log(`[${entry.name}] ${status}, retry ${attempt + 1}/${RETRY_DELAYS.length} in ${delay}ms`);
+          await new Promise(r => setTimeout(r, delay));
+        }
+      }
+
+      if (!exhausted && lastError) {
+        throw lastError;
       }
     }
-    throw lastError;
+
+    throw new Error(
+      `All providers exhausted:\n` +
+      this.entries.map(e => `  ${e.name}: ${e.consecutiveRateLimits} rate limited`).join('\n')
+    );
+  }
+}
+
+function createMistralProvider(modelName: string, temperature: number): () => BaseChatModel {
+  return () => {
+    const apiKey = getMistralApiKey();
+    if (!apiKey) {
+      throw new Error('MISTRAL_API_KEY not set');
+    }
+    return new ChatMistralAI({
+      apiKey,
+      modelName,
+      temperature,
+      maxRetries: 0,
+      maxConcurrency: 3,
+    }) as unknown as BaseChatModel;
   };
-  
-  modelCache.set(cacheKey, instance);
-  return instance;
 }
 
-export function createFastModel(temperature: number = 0.5) {
-  if (isTestMode()) {
-    return createTestModel(temperature);
+function createGeminiProvider(modelName: string, temperature: number): () => BaseChatModel {
+  return () => {
+    const apiKey = getGeminiApiKey();
+    if (!apiKey) {
+      throw new Error('GEMINI_API_KEY not set');
+    }
+    return new ChatGoogleGenerativeAI({
+      apiKey,
+      modelName,
+      temperature,
+      maxRetries: 0,
+    }) as unknown as BaseChatModel;
+  };
+}
+
+function buildFastProviders(temperature: number): ProviderEntry[] {
+  const geminiKey = getGeminiApiKey();
+  const providers: ProviderEntry[] = [];
+
+  if (geminiKey) {
+    providers.push(
+      { name: 'Gemini 3.1 Flash Lite', factory: createGeminiProvider('gemini-3.1-flash-lite', temperature), consecutiveRateLimits: 0 },
+      { name: 'Gemma 4 26B', factory: createGeminiProvider('gemma-4-26b-it', temperature), consecutiveRateLimits: 0 },
+      { name: 'Gemini 2.5 Flash Lite', factory: createGeminiProvider('gemini-2.5-flash-lite', temperature), consecutiveRateLimits: 0 },
+      { name: 'Gemini 2.5 Flash', factory: createGeminiProvider('gemini-2.5-flash', temperature), consecutiveRateLimits: 0 },
+    );
   }
-  return createMistralModel(DEFAULT_MODEL, temperature);
+
+  providers.push(
+    { name: 'Mistral Small', factory: createMistralProvider('mistral-small-latest', temperature), consecutiveRateLimits: 0 },
+  );
+
+  return providers;
 }
 
-export function createLargeModel(temperature: number = 0.7) {
-  if (isTestMode()) {
-    return createTestModel(temperature);
+function buildLargeProviders(temperature: number): ProviderEntry[] {
+  const geminiKey = getGeminiApiKey();
+  const providers: ProviderEntry[] = [];
+
+  if (geminiKey) {
+    providers.push(
+      { name: 'Gemini 3.1 Flash Lite', factory: createGeminiProvider('gemini-3.1-flash-lite', temperature), consecutiveRateLimits: 0 },
+      { name: 'Gemini 2.5 Flash', factory: createGeminiProvider('gemini-2.5-flash', temperature), consecutiveRateLimits: 0 },
+    );
   }
-  return createMistralModel(LARGE_MODEL, temperature);
+
+  providers.push(
+    { name: 'Mistral Large', factory: createMistralProvider('mistral-large-latest', temperature), consecutiveRateLimits: 0 },
+  );
+
+  return providers;
 }
 
-export function createModel(
-  model: string = DEFAULT_MODEL,
-  temperature: number = 0.7,
-) {
-  if (isTestMode()) {
-    return createTestModel(temperature);
-  }
-  return createMistralModel(model, temperature);
-}
-
-function createTestModel(temperature: number = 0.5): BaseChatModel {
+function createTestModel(_temperature: number = 0.5): BaseChatModel {
   return {
     _llmType: () => 'test',
-    _asyncParams: () => Promise.resolve({}),
     invoke: async (input: any) => {
       const content = typeof input === 'string' ? input : input.content || '';
-      return { 
-        lc: 1, 
-        type: 'chat_result', 
-        message: { 
-          lc: 1, 
-          type: 'ai', 
-          data: { content: getTestResponse(content) }, 
-          invalid: false 
-        }, 
-        invalid: false 
+      return {
+        lc: 1,
+        type: 'chat_result',
+        message: {
+          lc: 1,
+          type: 'ai',
+          data: { content: getTestResponse(content) },
+          invalid: false,
+        },
+        invalid: false,
       };
     },
-    pipe: function(_chain: any) {
+    pipe: function (_chain: any) {
       return this;
     },
-    bind: function(_kwargs: any) {
+    bind: function (_kwargs: any) {
       return this;
     },
-    withStructuredOutput: function(_schema: any) {
+    withStructuredOutput: function (_schema: any) {
       return this;
     },
-    withConfig: function(_config: any) {
+    withConfig: function (_config: any) {
       return this;
     },
   } as unknown as BaseChatModel;
 }
 
+export function createFastModel(temperature: number = 0.5): BaseChatModel {
+  if (isTestMode()) {
+    return createTestModel(temperature);
+  }
+  return new MultiProviderChatModel(buildFastProviders(temperature));
+}
+
+export function createLargeModel(temperature: number = 0.7): BaseChatModel {
+  if (isTestMode()) {
+    return createTestModel(temperature);
+  }
+  return new MultiProviderChatModel(buildLargeProviders(temperature));
+}
+
+export function createModel(
+  modelName: string = 'mistral-small-latest',
+  temperature: number = 0.7,
+): BaseChatModel {
+  if (isTestMode()) {
+    return createTestModel(temperature);
+  }
+  const geminiKey = getGeminiApiKey();
+  const providers: ProviderEntry[] = [];
+
+  if (geminiKey) {
+    providers.push(
+      { name: `Gemini (${modelName})`, factory: createGeminiProvider(modelName, temperature), consecutiveRateLimits: 0 },
+    );
+  }
+
+  providers.push(
+    { name: `Mistral (${modelName})`, factory: createMistralProvider(modelName, temperature), consecutiveRateLimits: 0 },
+  );
+
+  return new MultiProviderChatModel(providers);
+}
+
 function getTestResponse(prompt: string): string {
   const lowerPrompt = prompt.toLowerCase();
-  
+
   if (lowerPrompt.includes('planner') || lowerPrompt.includes('subquestions')) {
     return JSON.stringify({
       subQuestions: [
@@ -154,7 +261,7 @@ function getTestResponse(prompt: string): string {
       searchTerms: ['impact', 'analysis', 'research', 'study'],
     });
   }
-  
+
   if (lowerPrompt.includes('research') || lowerPrompt.includes('findings')) {
     return JSON.stringify({
       findings: [
@@ -170,7 +277,7 @@ function getTestResponse(prompt: string): string {
       overallSummary: 'Comprehensive research summary covering main points and findings.',
     });
   }
-  
+
   if (lowerPrompt.includes('fact') || lowerPrompt.includes('validation')) {
     return JSON.stringify({
       validatedClaims: [
@@ -180,14 +287,14 @@ function getTestResponse(prompt: string): string {
       verificationNotes: 'Claims verified through multiple sources.',
     });
   }
-  
+
   if (lowerPrompt.includes('contradiction') || lowerPrompt.includes('conflict')) {
     return JSON.stringify({
       contradictions: [],
       overallConsistency: 80,
     });
   }
-  
+
   if (lowerPrompt.includes('reflection')) {
     return JSON.stringify({
       weaknesses: ['Limited sample size'],
@@ -198,7 +305,7 @@ function getTestResponse(prompt: string): string {
       reflectionScore: 82,
     });
   }
-  
+
   if (lowerPrompt.includes('synthesis')) {
     return JSON.stringify({
       title: 'Research Synthesis: Comprehensive Analysis',
@@ -222,7 +329,7 @@ function getTestResponse(prompt: string): string {
       references: ['Reference 1', 'Reference 2', 'Reference 3', 'Reference 4', 'Reference 5'],
     });
   }
-  
+
   if (lowerPrompt.includes('report')) {
     return JSON.stringify({
       title: 'Comprehensive Research Report',
@@ -242,7 +349,7 @@ function getTestResponse(prompt: string): string {
       references: ['Reference 1', 'Reference 2', 'Reference 3', 'Reference 4', 'Reference 5'],
     });
   }
-  
+
   if (lowerPrompt.includes('dissertation')) {
     return JSON.stringify({
       title: 'Doctoral Dissertation',
@@ -257,7 +364,7 @@ function getTestResponse(prompt: string): string {
       references: ['Reference 1', 'Reference 2', 'Reference 3'],
     });
   }
-  
+
   if (lowerPrompt.includes('synopsis')) {
     return JSON.stringify({
       title: 'Research Synopsis',
@@ -285,7 +392,7 @@ function getTestResponse(prompt: string): string {
       references: ['Reference 1', 'Reference 2'],
     });
   }
-  
+
   if (lowerPrompt.includes('progress')) {
     return JSON.stringify({
       reports: [
@@ -343,7 +450,7 @@ function getTestResponse(prompt: string): string {
       estimatedCompletion: '8 weeks',
     });
   }
-  
+
   return JSON.stringify({
     response: 'This is a test response for development purposes.',
   });

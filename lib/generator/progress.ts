@@ -13,9 +13,16 @@ function getModel() {
 }
 
 const progressPrompt = ChatPromptTemplate.fromTemplate(
-  "Write detailed progress reports for a dissertation project about: {query}. " +
+  "Write EXTREMELY DETAILED progress reports for a dissertation project about: {query}. " +
   "Use this research data: {synthesisData}. " +
-  "Return ONLY JSON format with reports array, totalProgress, currentPhase, and estimatedCompletion."
+  "CRITICAL — STRICT MINIMUM LENGTH REQUIREMENTS:\n" +
+  "- Each report must have 3-4 detailed sections (Summary, Achievements, Challenges, Next Steps, Methodology, etc.)\n" +
+  "- Each section content: 200-400 words with specific details, data, and analysis\n" +
+  "- completedTasks: 8-15 specific, detailed completed tasks\n" +
+  "- pendingTasks: 8-15 specific, detailed pending tasks\n" +
+  "- Each report total: 800-1500 words\n" +
+  "Write with realistic academic project milestones, deadlines, and progress metrics.\n" +
+  "Return ONLY JSON format with reports array (each report has: reportNumber, title, period, status, sections array with heading and content, completedTasks array, pendingTasks array, overallProgress), plus totalProgress, currentPhase, and estimatedCompletion."
 );
 
 export interface ProgressReport {

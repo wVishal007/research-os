@@ -34,8 +34,8 @@ function getModel() {
 }
 
 const reportPrompt = ChatPromptTemplate.fromTemplate(
-  `Write a comprehensive research report about: {query}.
-  
+  `Write an EXTREMELY DETAILED, comprehensive research report about: {query}.
+
 IMPORTANT ACADEMIC INTEGRITY RULES:
 1. NEVER copy directly from sources - ALWAYS paraphrase deeply (change words, structure, sentence flow)
 2. Use multi-source synthesis - combine ideas from multiple sources, not single sources
@@ -44,6 +44,17 @@ IMPORTANT ACADEMIC INTEGRITY RULES:
 
 ACADEMIC INTEGRITY NOTICE (must include in report):
 "This report is generated via multi-source synthesis and deep paraphrasing. All information has been reworded and synthesized from multiple sources to ensure originality."
+
+CRITICAL — STRICT MINIMUM LENGTH REQUIREMENTS for every field:
+- executive_summary: 300-500 words covering scope, methodology, key findings, and recommendations
+- introduction: 400-600 words with context, background, and research objectives
+- Each key_finding: 150-250 words with specific data and evidence
+- detailed_analysis: 600-1000 words of thorough examination with examples
+- implications: 300-500 words covering multiple stakeholder perspectives
+- limitations: 200-400 words with specific methodological constraints
+- conclusion: 300-500 words synthesizing all findings
+- references: minimum 10-15 specific, real citations with URLs
+TOTAL CONTENT MUST EXCEED 4000 WORDS. Write with academic rigor and specific evidence.
 
 Use this research data: {synthesisContent}.
 Return ONLY JSON format with title, executive_summary, introduction, key_findings array, detailed_analysis, implications, limitations, conclusion, references array, originality_score (0-100), and citation_map (object mapping [n] to source URL or name).`
