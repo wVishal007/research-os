@@ -29,9 +29,19 @@ function getModel() {
 }
 
 const synthesisPrompt = ChatPromptTemplate.fromTemplate(
-  "Create a research synthesis about: {query}. " +
+  "Create an EXTREMELY DETAILED, comprehensive research synthesis about: {query}. " +
   "Depth: {depth}. " +
   "Research data: {researchFindings}. " +
+  "CRITICAL — STRICT MINIMUM LENGTH REQUIREMENTS for every field:\n" +
+  "- executiveSummary: 300-500 words of dense summary\n" +
+  "- Each keyInsight: 50-100 words with specific evidence\n" +
+  "- Each section heading+content: 400-600 words of thorough analysis\n" +
+  "- detailedAnalysis: 500-800 words of in-depth examination\n" +
+  "- implications: 300-500 words covering practical, theoretical, and policy impacts\n" +
+  "- limitations: 200-400 words with specific methodological caveats\n" +
+  "- conclusion: 300-500 words synthesizing everything\n" +
+  "- references: 8-15 specific, real citations\n" +
+  "TOTAL CONTENT MUST EXCEED 3000 WORDS. Write with academic rigor, specific examples, and deep analysis.\n" +
   "Return ONLY JSON format with title, executiveSummary, keyInsights array, sections array with heading and content, detailedAnalysis, implications, limitations, conclusion, and references array."
 );
 

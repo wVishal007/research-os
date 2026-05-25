@@ -6,6 +6,7 @@ function getDbName(): string {
 
 export const config = {
   mistralApiKey: process.env.MISTRAL_API_KEY || '',
+  geminiApiKey: process.env.GEMINI_API_KEY || '',
   openaiApiKey: process.env.OPENAI_API_KEY || '',
   tavilyApiKey: process.env.TAVILY_API_KEY || '',
   mongodbUri: process.env.MONGODB_URI || 'mongodb://localhost:27017',
@@ -32,6 +33,12 @@ function logConfigStatus() {
     console.log('✓ Mistral AI configured');
   }
   
+  if (!config.geminiApiKey) {
+    console.warn('⚠ GEMINI_API_KEY not set - Gemini fallback disabled');
+  } else {
+    console.log('✓ Gemini AI configured');
+  }
+  
   if (!config.tavilyApiKey) {
     console.warn('⚠ TAVILY_API_KEY not set - Web search will use fallback');
   } else {
@@ -47,6 +54,10 @@ function logConfigStatus() {
 }
 
 logConfigStatus();
+
+export function getGeminiApiKey(): string {
+  return config.geminiApiKey;
+}
 
 export function getMistralApiKey(): string {
   if (!config.mistralApiKey) {

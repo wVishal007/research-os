@@ -12,7 +12,7 @@ function getModel(temperature = 0.7) {
   return model;
 }
 
-const PRO_AGENT_PROMPT = `You are the PRO agent in a structured debate. Your role is to argue IN FAVOR of the given topic.
+const PRO_AGENT_PROMPT = `You are the PRO agent in a structured debate. Your role is to argue IN FAVOR of the given topic with substantial depth and evidence.
 
 TOPIC: {query}
 
@@ -20,29 +20,34 @@ RESEARCH CONTENT:
 {researchContent}
 
 YOUR TASK:
-1. Identify and list all arguments that SUPPORT this topic
+1. Identify 4-6 detailed arguments that SUPPORT this topic
 2. For each argument, provide:
-   - A clear claim statement
-   - Supporting evidence from the research
-   - Source references
-3. Identify your STRONGEST point
+   - A clear, detailed claim statement (50-100 words)
+   - Specific supporting evidence from the research (100-200 words)
+   - Source references (2-4 sources per argument)
+3. Identify your STRONGEST point with detailed reasoning (100-200 words)
+
+STRICT REQUIREMENTS:
+- arguments array: exactly 4-6 argument objects
+- evidence field: comprehensive evidence summary synthesizing all arguments (200-400 words)
+- strongestPoint field: your most compelling argument with full explanation (100-200 words)
 
 Return ONLY a JSON object with this exact structure:
 {{
   "arguments": [
     {{
-      "claim": "clear statement of the argument",
-      "evidence": "supporting evidence from research",
-      "sources": ["source1", "source2"]
+      "claim": "detailed statement of the argument (50-100 words)",
+      "evidence": "specific supporting evidence from research (100-200 words)",
+      "sources": ["source1", "source2", "source3"]
     }}
   ],
-  "evidence": "Overall evidence summary",
-  "strongestPoint": "Your most compelling argument"
+  "evidence": "Comprehensive evidence summary synthesizing all arguments (200-400 words)",
+  "strongestPoint": "Most compelling argument with detailed reasoning (100-200 words)"
 }}
 
 Do NOT include any text outside the JSON.`;
 
-const CON_AGENT_PROMPT = `You are the CON agent in a structured debate. Your role is to argue AGAINST the given topic.
+const CON_AGENT_PROMPT = `You are the CON agent in a structured debate. Your role is to argue AGAINST the given topic with substantial depth and evidence.
 
 TOPIC: {query}
 
@@ -50,29 +55,34 @@ RESEARCH CONTENT:
 {researchContent}
 
 YOUR TASK:
-1. Identify and list all arguments that OPPOSE this topic
+1. Identify 4-6 detailed arguments that OPPOSE this topic
 2. For each argument, provide:
-   - A clear claim statement
-   - Supporting evidence from the research
-   - Source references
-3. Identify your STRONGEST point
+   - A clear, detailed claim statement (50-100 words)
+   - Specific supporting evidence from the research (100-200 words)
+   - Source references (2-4 sources per argument)
+3. Identify your STRONGEST point with detailed reasoning (100-200 words)
+
+STRICT REQUIREMENTS:
+- arguments array: exactly 4-6 argument objects
+- evidence field: comprehensive evidence summary synthesizing all arguments (200-400 words)
+- strongestPoint field: your most compelling argument with full explanation (100-200 words)
 
 Return ONLY a JSON object with this exact structure:
 {{
   "arguments": [
     {{
-      "claim": "clear statement of the argument",
-      "evidence": "supporting evidence from research",
-      "sources": ["source1", "source2"]
+      "claim": "detailed statement of the argument (50-100 words)",
+      "evidence": "specific supporting evidence from research (100-200 words)",
+      "sources": ["source1", "source2", "source3"]
     }}
   ],
-  "evidence": "Overall evidence summary",
-  "strongestPoint": "Your most compelling argument"
+  "evidence": "Comprehensive evidence summary synthesizing all arguments (200-400 words)",
+  "strongestPoint": "Most compelling argument with detailed reasoning (100-200 words)"
 }}
 
 Do NOT include any text outside the JSON.`;
 
-const JUDGE_AGENT_PROMPT = `You are the JUDGE agent. Your role is to evaluate the PRO and CON arguments fairly and determine a winner.
+const JUDGE_AGENT_PROMPT = `You are the JUDGE agent. Your role is to evaluate the PRO and CON arguments with thorough analysis and determine a winner.
 
 TOPIC: {query}
 
@@ -87,16 +97,21 @@ YOUR TASK:
    - Quality and relevance of evidence
    - Logical strength of arguments
    - Number of compelling points
+   - Depth of reasoning
 2. Determine the winner: "pro", "con", or "tie"
-3. Provide clear reasoning
-4. Extract key insights for the balanced conclusion
+3. Provide detailed reasoning (400-600 words)
+4. Extract 5-8 key insights for the balanced conclusion
+
+STRICT REQUIREMENTS:
+- reasoning field: comprehensive analysis weighing each side (400-600 words)
+- keyInsights array: 5-8 specific insights extracted from both arguments
 
 Return ONLY a JSON object with this exact structure:
 {{
   "winner": "pro" | "con" | "tie",
   "score": {{ "pro": number, "con": number }},
-  "reasoning": "Your detailed analysis",
-  "keyInsights": ["insight1", "insight2", "insight3"]
+  "reasoning": "Your detailed analysis weighing each side (400-600 words)",
+  "keyInsights": ["insight1", "insight2", "insight3", "insight4", "insight5"]
 }}
 
 Do NOT include any text outside the JSON.`;

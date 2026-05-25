@@ -13,22 +13,23 @@ function getModel() {
 }
 
 const debatePrompt = ChatPromptTemplate.fromTemplate(
-  `Generate a balanced debate analysis on: {query}
+  `Generate a HIGHLY DETAILED, rigorous debate analysis on: {query}
 
 Based on this research content: {researchContent}
 
-Create a structured debate with:
+Create a structured debate with substantial depth:
+
 1. FOR position: {forLabel}
-   - Main arguments (minimum 3)
-   - Supporting evidence
-   - Strongest point
+   - 4-6 detailed arguments, each 100-200 words with: clear claim statement, specific supporting evidence from research, source references, and reasoning
+   - Comprehensive supporting evidence summary: 300-500 words synthesizing all supporting evidence
+   - Strongest point explained in detail: 100-200 words with full reasoning
 
 2. AGAINST position: {againstLabel}
-   - Main arguments (minimum 3)  
-   - Supporting evidence
-   - Strongest point
+   - 4-6 detailed arguments, each 100-200 words with: clear claim statement, specific supporting evidence from research, source references, and reasoning
+   - Comprehensive supporting evidence summary: 300-500 words synthesizing all opposing evidence
+   - Strongest point explained in detail: 100-200 words with full reasoning
 
-3. Balanced conclusion synthesizing both perspectives
+3. Balanced conclusion: 300-500 words that weighs evidence quality, evaluates argument strength, acknowledges limitations, and provides a nuanced final synthesis
 
 Return JSON with: for_position (object with arguments array, evidence, strongest_point), against_position (object with arguments array, evidence, strongest_point), balanced_conclusion`
 );
