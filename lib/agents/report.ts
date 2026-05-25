@@ -57,7 +57,7 @@ CRITICAL — STRICT MINIMUM LENGTH REQUIREMENTS for every field:
 TOTAL CONTENT MUST EXCEED 4000 WORDS. Write with academic rigor and specific evidence.
 
 Use this research data: {synthesisContent}.
-Return ONLY JSON format with title, executive_summary, introduction, key_findings array, detailed_analysis, implications, limitations, conclusion, references array, originality_score (0-100), and citation_map (object mapping [n] to source URL or name).`
+Return ONLY JSON format with title, executive_summary, introduction, key_findings (array of 5-8 plain strings, NOT objects — each string is a detailed 150-250 word finding), detailed_analysis, implications, limitations, conclusion, references array, originality_score (0-100), and citation_map (object mapping [n] to source URL or name).`
 );
 
 export interface ReportResult {
