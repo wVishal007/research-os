@@ -23,7 +23,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { CheckCircle2, BookOpen, Loader2 } from "lucide-react";
+import { CheckCircle2, BookOpen, Loader2, Zap } from "lucide-react";
+import { motion, AnimatePresence } from "framer-motion";
+import { RadarChart, Radar, PolarGrid, PolarAngleAxis, PolarRadiusAxis, ResponsiveContainer } from "recharts";
 import { safeRender } from "@/lib/utils/formatting";
 import { ResearchResult } from "@/lib/types/dashboard";
 import { SUPPORTED_LANGUAGES, type LanguageCode } from "@/lib/translation/translate";
@@ -90,12 +92,18 @@ export function ReportTab({ result, onOpenReport, onDownload, onExportMarkdown }
   };
 
   return (
-    <Card className="glass-card border-white/5">
+    <Card className="glass-card border-white/5 hover:border-cyan-500/10 transition-all duration-300">
       <CardHeader>
         <div className="flex items-center justify-between flex-wrap gap-2">
           <div>
-            <CardTitle>{result.report?.title || "Research Report"}</CardTitle>
-            <CardDescription>Comprehensive research findings</CardDescription>
+            <CardTitle className="bg-gradient-to-r from-cyan-400 to-teal-400 bg-clip-text text-transparent">{result.report?.title || "Research Report"}</CardTitle>
+            <CardDescription className="flex items-center gap-2">
+              <span className="relative flex h-2 w-2">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
+                <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500" />
+              </span>
+              Comprehensive research findings
+            </CardDescription>
           </div>
           <div className="flex gap-2 items-center">
             <Select
@@ -122,6 +130,7 @@ export function ReportTab({ result, onOpenReport, onDownload, onExportMarkdown }
               size="sm"
               onClick={handleTranslate}
               disabled={isTranslating}
+              className="hover:border-cyan-400/30 hover:bg-cyan-500/5 transition-all"
             >
               {isTranslating ? (
                 <Loader2 className="w-3 h-3 mr-2 animate-spin" />
@@ -130,42 +139,67 @@ export function ReportTab({ result, onOpenReport, onDownload, onExportMarkdown }
               )}
               Translate
             </Button>
-            <Button variant="outline" size="sm" onClick={onOpenReport}>
+            <Button variant="outline" size="sm" onClick={onOpenReport} className="hover:border-violet-400/30 hover:bg-violet-500/5 transition-all">
               <FileText className="w-4 h-4 mr-2" />
               View Full Report
             </Button>
-            <Button variant="outline" size="sm" onClick={onDownload}>
+            <Button variant="outline" size="sm" onClick={onDownload} className="hover:border-violet-400/30 hover:bg-violet-500/5 transition-all">
               <Download className="w-4 h-4 mr-2" />
               Download
             </Button>
-            <Button variant="outline" size="sm" onClick={onExportMarkdown}>
+            <Button variant="outline" size="sm" onClick={onExportMarkdown} className="hover:border-violet-400/30 hover:bg-violet-500/5 transition-all">
               <Download className="w-4 h-4 mr-2" />
               Markdown
             </Button>
           </div>
         </div>
       </CardHeader>
-      <CardContent>
+      <CardContent className="space-y-4">
+        {(result.trustScore || result.confidenceScore) && (
+          <div className="glass-card-strong rounded-xl p-4">
+            <div className="flex items-center gap-2 mb-2">
+              <Zap className="w-4 h-4 text-cyan-400" />
+              <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Report Balance</span>
+            </div>
+            <ResponsiveContainer width="100%" height={160}>
+              <RadarChart data={[
+                { metric: "Confidence", value: result.confidenceScore || 0 },
+                { metric: "Trust", value: result.trustScore || 0 },
+                { metric: "Reliability", value: result.sourceReliability || 0 },
+                { metric: "Sources", value: Math.min((result.report?.references?.length || 0) * 20, 100) },
+              ]}>
+                <PolarGrid stroke="rgba(0,245,255,0.15)" />
+                <PolarAngleAxis dataKey="metric" tick={{ fill: "#94a3b8", fontSize: 10 }} />
+                <PolarRadiusAxis angle={90} domain={[0, 100]} tick={false} axisLine={false} />
+                <Radar dataKey="value" stroke="#00f5ff" fill="#00f5ff" fillOpacity={0.2} strokeWidth={2} isAnimationActive={false} />
+              </RadarChart>
+            </ResponsiveContainer>
+          </div>
+        )}
+
         <Accordion type="single" collapsible className="w-full">
           <AccordionItem value="summary">
-            <AccordionTrigger>Executive Summary</AccordionTrigger>
+            <AccordionTrigger className="border-l-2 border-cyan-500/30 pl-3 text-left">Executive Summary</AccordionTrigger>
             <AccordionContent>
-              <p className="text-muted-foreground leading-relaxed">
-                {translation?.summary || result.report?.executiveSummary || "No summary available"}
-              </p>
+              <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} transition={{ duration: 0.3 }}>
+                <p className="text-muted-foreground leading-relaxed">
+                  {translation?.summary || result.report?.executiveSummary || "No summary available"}
+                </p>
+              </motion.div>
             </AccordionContent>
           </AccordionItem>
 
           <AccordionItem value="findings">
-            <AccordionTrigger>
+            <AccordionTrigger className="border-l-2 border-cyan-500/30 pl-3 text-left">
               Key Findings ({result.report?.keyFindings?.length || 0})
             </AccordionTrigger>
             <AccordionContent>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.3 }}>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 {(translation?.findings?.length ? translation.findings : result.report?.keyFindings?.slice(0, 6) || []).map((finding: string, i: number) => (
                   <div
                     key={i}
-                    className="p-4 bg-gradient-to-br from-white/5 to-white/10 rounded-lg border border-white/10"
+                    className="p-4 bg-gradient-to-br from-white/5 to-white/10 rounded-lg border border-white/10 hover:border-cyan-400/20 transition-all duration-300 hover:scale-[1.02]"
                   >
                     <div className="flex items-start gap-2">
                       <div className="p-1.5 rounded-full bg-green-500/20 text-green-500 shrink-0">
@@ -176,39 +210,46 @@ export function ReportTab({ result, onOpenReport, onDownload, onExportMarkdown }
                   </div>
                 ))}
               </div>
+              </motion.div>
             </AccordionContent>
           </AccordionItem>
 
           <AccordionItem value="analysis">
-            <AccordionTrigger>Detailed Analysis</AccordionTrigger>
+            <AccordionTrigger className="border-l-2 border-cyan-500/30 pl-3 text-left">Detailed Analysis</AccordionTrigger>
             <AccordionContent>
-              <p className="text-muted-foreground leading-relaxed whitespace-pre-wrap">
+              <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.3 }}>
+                <p className="text-muted-foreground leading-relaxed whitespace-pre-wrap">
                 {translation?.analysis || result.report?.detailedAnalysis || "No analysis available"}
-              </p>
+                </p>
+              </motion.div>
             </AccordionContent>
           </AccordionItem>
 
           <AccordionItem value="conclusion">
-            <AccordionTrigger>Conclusion</AccordionTrigger>
+            <AccordionTrigger className="border-l-2 border-cyan-500/30 pl-3 text-left">Conclusion</AccordionTrigger>
             <AccordionContent>
-              <p className="text-muted-foreground leading-relaxed">
+              <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.3 }}>
+                <p className="text-muted-foreground leading-relaxed">
                 {translation?.conclusion || result.report?.conclusion || "No conclusion available"}
-              </p>
+                </p>
+              </motion.div>
             </AccordionContent>
           </AccordionItem>
 
           <AccordionItem value="references">
-            <AccordionTrigger>
+            <AccordionTrigger className="border-l-2 border-cyan-500/30 pl-3 text-left">
               References ({result.report?.references?.length || 0})
             </AccordionTrigger>
             <AccordionContent>
-              <ul className="space-y-1">
+              <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.3 }}>
+                <ul className="space-y-1">
                 {result.report?.references?.map((ref, i) => (
                   <li key={i} className="text-sm text-muted-foreground">
                     {safeRender(ref)}
                   </li>
                 ))}
-              </ul>
+                </ul>
+              </motion.div>
             </AccordionContent>
           </AccordionItem>
         </Accordion>
