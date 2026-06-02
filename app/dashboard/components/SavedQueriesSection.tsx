@@ -1,9 +1,8 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { FileText, Trash2 } from "lucide-react";
+import { FileText, Trash2, Clock } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
 interface SavedQuery {
   id: string;
@@ -38,36 +37,37 @@ export function SavedQueriesSection({ onDelete }: SavedQueriesSectionProps) {
   };
 
   return (
-    <Card className="glass-card border-white/5">
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2">
-          <FileText className="w-5 h-5 text-violet-500" />
+    <div className="neon-card rounded-xl p-4">
+      <div className="flex items-center gap-2 text-sm mb-3" style={{ fontFamily: "var(--font-orbitron)" }}>
+        <FileText className="w-4 h-4 text-cyan-400" />
+        <span className="bg-gradient-to-r from-cyan-400 to-purple-400 bg-clip-text text-transparent font-semibold">
           Saved Queries
-        </CardTitle>
-      </CardHeader>
-      <CardContent>
-        {savedQueries.length > 0 ? (
-          <div className="space-y-2">
-            {savedQueries.slice(0, 5).map((sq) => (
-              <div key={sq.id} className="flex items-center justify-between p-2 bg-white/5 rounded-lg">
-                <div className="flex-1 min-w-0">
-                  <p className="text-sm truncate">{sq.title}</p>
+        </span>
+      </div>
+      {savedQueries.length > 0 ? (
+        <div className="space-y-2 max-h-48 overflow-auto pr-1">
+          {savedQueries.slice(0, 5).map((sq) => (
+            <div key={sq.id} className="flex items-center justify-between p-2.5 bg-white/5 rounded-lg hover:bg-white/10 transition-all duration-200 group">
+              <div className="flex-1 min-w-0">
+                <p className="text-sm truncate group-hover:text-cyan-300 transition-colors">{sq.title}</p>
+                <div className="flex items-center gap-1 mt-0.5">
+                  <Clock className="w-3 h-3 text-muted-foreground" />
                   <p className="text-xs text-muted-foreground">{new Date(sq.createdAt).toLocaleDateString()}</p>
                 </div>
-                <Button variant="ghost" size="icon" onClick={() => handleDelete(sq.id)}>
-                  <Trash2 className="w-4 h-4" />
-                </Button>
               </div>
-            ))}
-          </div>
-        ) : (
-          <div className="text-center py-8 text-muted-foreground">
-            <FileText className="w-12 h-12 mx-auto mb-3 opacity-50" />
-            <p className="text-sm">Your saved queries will appear here</p>
-            <p className="text-xs mt-1">Complete a research to save it</p>
-          </div>
-        )}
-      </CardContent>
-    </Card>
+              <Button variant="ghost" size="icon" onClick={() => handleDelete(sq.id)}
+                className="opacity-0 group-hover:opacity-100 text-muted-foreground hover:text-red-400 transition-all">
+                <Trash2 className="w-4 h-4" />
+              </Button>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <div className="text-center py-6 text-muted-foreground">
+          <FileText className="w-8 h-8 mx-auto mb-2 opacity-30" />
+          <p className="text-sm">Saved queries appear here</p>
+        </div>
+      )}
+    </div>
   );
 }

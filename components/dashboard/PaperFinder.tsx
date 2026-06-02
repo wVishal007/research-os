@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Search, FileText, ExternalLink, Loader2, BookOpen } from "lucide-react";
+import { Search, FileText, ExternalLink, Loader2, BookOpen, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -52,11 +52,11 @@ export function PaperFinder() {
   };
 
   return (
-    <Card className="glass-card border-white/5">
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2">
-          <BookOpen className="w-5 h-5 text-violet-500" />
-          Research Paper Finder
+    <Card className="neon-card border-0 rounded-xl">
+      <CardHeader className="pb-2">
+        <CardTitle className="flex items-center gap-2" style={{ fontFamily: "var(--font-orbitron)" }}>
+          <BookOpen className="w-5 h-5 text-purple-400" />
+          <span className="bg-gradient-to-r from-purple-400 to-cyan-400 bg-clip-text text-transparent">Research Paper Finder</span>
         </CardTitle>
         <CardDescription>
           Find real academic papers from arXiv, IEEE, Springer, Nature, PubMed and more
@@ -71,7 +71,8 @@ export function PaperFinder() {
             onKeyDown={(e) => e.key === "Enter" && searchPapers()}
             className="bg-white/5 border-white/10 flex-1"
           />
-          <Button onClick={searchPapers} disabled={loading} className="w-full sm:w-auto">
+          <Button onClick={searchPapers} disabled={loading}
+            className="bg-gradient-to-r from-purple-600 to-cyan-600 hover:from-purple-700 hover:to-cyan-700">
             {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Search className="w-4 h-4" />}
           </Button>
         </div>
@@ -90,7 +91,7 @@ export function PaperFinder() {
           {papers.map((paper, i) => (
             <div
               key={i}
-              className="p-3 bg-white/5 rounded-lg hover:bg-white/10 transition-colors"
+              className="p-3 rounded-xl bg-white/[0.03] border border-white/5 hover:border-white/20 hover:bg-white/[0.06] transition-all"
             >
               <div className="flex items-start justify-between gap-2">
                 <div className="flex-1 min-w-0">
@@ -106,14 +107,14 @@ export function PaperFinder() {
                   href={paper.url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="shrink-0"
+                  className="shrink-0 text-purple-400 hover:text-purple-300 transition-colors"
                 >
-                  <ExternalLink className="w-4 h-4 text-violet-500" />
+                  <ExternalLink className="w-4 h-4" />
                 </a>
               </div>
               <div className="flex items-center gap-2 mt-2">
-                <span className={`text-xs px-2 py-0.5 rounded ${
-                  paper.relevanceScore >= 70 ? 'bg-green-500/20 text-green-400' :
+                <span className={`text-xs px-2 py-0.5 rounded-full ${
+                  paper.relevanceScore >= 70 ? 'bg-emerald-500/20 text-emerald-400' :
                   paper.relevanceScore >= 50 ? 'bg-yellow-500/20 text-yellow-400' :
                   'bg-red-500/20 text-red-400'
                 }`}>

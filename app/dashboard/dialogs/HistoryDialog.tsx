@@ -1,6 +1,6 @@
 "use client";
 
-import { History } from "lucide-react";
+import { History, Sparkles, Clock } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { toast } from "@/components/Toast";
 import { ResearchResult } from "@/lib/types/dashboard";
@@ -111,27 +111,32 @@ export function HistoryDialog({ open, onOpenChange, history, onLoadResearch }: H
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-2xl">
+      <DialogContent className="max-w-2xl bg-[rgba(5,5,20,0.98)] border-white/10">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
-            <History className="w-5 h-5" />
-            Research History
+            <History className="w-5 h-5 text-cyan-400" />
+            <span className="bg-gradient-to-r from-cyan-400 to-purple-400 bg-clip-text text-transparent" style={{ fontFamily: "var(--font-orbitron)" }}>Research History</span>
           </DialogTitle>
         </DialogHeader>
-        <div className="space-y-2 max-h-96 overflow-auto">
+        <div className="space-y-2 max-h-96 overflow-auto pr-1">
           {history.length > 0 ? (
             history.map((item) => (
               <div
                 key={item._id}
-                className="p-3 bg-white/5 rounded-lg hover:bg-white/10 cursor-pointer transition-colors"
+                className="p-3 rounded-xl bg-white/[0.03] border border-white/5 hover:border-cyan-500/30 hover:bg-white/[0.06] cursor-pointer transition-all"
                 onClick={() => handleItemClick(item)}
               >
-                <p className="font-medium text-sm">{item.query}</p>
-                <div className="flex items-center gap-2 mt-1">
+                <div className="flex items-start justify-between gap-2">
+                  <p className="font-medium text-sm">{item.query}</p>
+                  <Clock className="w-3.5 h-3.5 text-muted-foreground shrink-0 mt-0.5" />
+                </div>
+                <div className="flex items-center gap-2 mt-1.5">
                   <span className="text-xs text-muted-foreground">
                     {new Date(item.createdAt).toLocaleDateString()}
                   </span>
-                  <span className={`text-xs px-2 py-0.5 rounded ${item.confidenceScore >= 70 ? "bg-green-500/20 text-green-400" : "bg-yellow-500/20 text-yellow-400"}`}>
+                  <span className={`text-xs px-2 py-0.5 rounded-full ${
+                    item.confidenceScore >= 70 ? "bg-emerald-500/20 text-emerald-400" : "bg-yellow-500/20 text-yellow-400"
+                  }`}>
                     {item.confidenceScore}% confidence
                   </span>
                 </div>
@@ -139,7 +144,7 @@ export function HistoryDialog({ open, onOpenChange, history, onLoadResearch }: H
             ))
           ) : (
             <div className="text-center py-8 text-muted-foreground">
-              <History className="w-12 h-12 mx-auto mb-3 opacity-50" />
+              <History className="w-12 h-12 mx-auto mb-3 opacity-30" />
               <p>No research history found</p>
               <p className="text-xs mt-1">Complete a research to see it here</p>
             </div>
