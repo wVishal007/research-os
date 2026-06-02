@@ -14,6 +14,7 @@ import {
   ListTree,
   FileCode,
   AlertCircle,
+  Sparkles,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -156,7 +157,7 @@ export function WebScraper() {
         className={`${isSearchItem ? "p-4 bg-white/5 rounded-lg border border-white/10" : "space-y-4"}`}
       >
         {!isSearchItem && (
-          <div className="flex flex-wrap items-center justify-between gap-2 p-4 bg-white/5 rounded-lg border border-white/10">
+          <div className="flex flex-wrap items-center justify-between gap-2 p-4 rounded-lg bg-white/[0.03] border border-white/10">
             <div className="min-w-0 flex-1">
               <h3 className="font-semibold text-base truncate">
                 {page.title || "Untitled"}
@@ -165,7 +166,7 @@ export function WebScraper() {
                 href={page.url}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="text-xs text-violet-400 hover:underline inline-flex items-center gap-1 mt-0.5"
+                className="text-xs text-cyan-400 hover:underline inline-flex items-center gap-1 mt-0.5"
               >
                 {page.url.slice(0, 80)}
                 <ExternalLink className="w-3 h-3" />
@@ -177,7 +178,7 @@ export function WebScraper() {
                   onClick={() => setFormat("markdown")}
                   className={`px-3 py-1.5 text-xs rounded-md transition-colors ${
                     format === "markdown"
-                      ? "bg-violet-500/20 text-violet-400"
+                      ? "bg-cyan-500/20 text-cyan-400"
                       : "text-muted-foreground hover:text-foreground"
                   }`}
                 >
@@ -188,7 +189,7 @@ export function WebScraper() {
                   onClick={() => setFormat("json")}
                   className={`px-3 py-1.5 text-xs rounded-md transition-colors ${
                     format === "json"
-                      ? "bg-violet-500/20 text-violet-400"
+                      ? "bg-cyan-500/20 text-cyan-400"
                       : "text-muted-foreground hover:text-foreground"
                   }`}
                 >
@@ -228,7 +229,7 @@ export function WebScraper() {
                 href={page.url}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="text-xs text-violet-400 hover:underline inline-flex items-center gap-1"
+                className="text-xs text-cyan-400 hover:underline inline-flex items-center gap-1"
               >
                 {page.url.slice(0, 60)}
                 <ExternalLink className="w-3 h-3" />
@@ -318,14 +319,14 @@ export function WebScraper() {
   };
 
   return (
-    <Card className="glass-card border-white/5">
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2">
-          <Globe className="w-5 h-5 text-violet-500" />
-          Web Scraper
+    <Card className="neon-card border-0 rounded-xl">
+      <CardHeader className="pb-2">
+        <CardTitle className="flex items-center gap-2" style={{ fontFamily: "var(--font-orbitron)" }}>
+          <Globe className="w-5 h-5 text-cyan-400" />
+          <span className="bg-gradient-to-r from-cyan-400 to-purple-400 bg-clip-text text-transparent">Web Scraper</span>
         </CardTitle>
         <CardDescription>
-          Scrape any webpage as Markdown or JSON &mdash; no LLM required
+          Scrape any webpage as Markdown or JSON
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
@@ -337,13 +338,13 @@ export function WebScraper() {
           <TabsList className="bg-white/5 border border-white/10">
             <TabsTrigger
               value="url"
-              className="data-[state=active]:bg-violet-500/20 data-[state=active]:text-violet-400"
+              className="data-[state=active]:bg-cyan-500/20 data-[state=active]:text-cyan-400"
             >
               Single URL
             </TabsTrigger>
             <TabsTrigger
               value="search"
-              className="data-[state=active]:bg-violet-500/20 data-[state=active]:text-violet-400"
+              className="data-[state=active]:bg-cyan-500/20 data-[state=active]:text-cyan-400"
             >
               Search &amp; Scrape
             </TabsTrigger>
@@ -358,16 +359,9 @@ export function WebScraper() {
                 onKeyDown={(e) => e.key === "Enter" && handleScrape()}
                 className="bg-white/5 border-white/10 flex-1 font-mono text-sm"
               />
-              <Button
-                onClick={handleScrape}
-                disabled={loading || !url.trim()}
-                className="w-full sm:w-auto"
-              >
-                {loading ? (
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                ) : (
-                  <Globe className="w-4 h-4" />
-                )}
+              <Button onClick={handleScrape} disabled={loading || !url.trim()}
+                className="bg-gradient-to-r from-cyan-600 to-purple-600 hover:from-cyan-700 hover:to-purple-700">
+                {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Globe className="w-4 h-4" />}
                 Scrape
               </Button>
             </div>
@@ -382,16 +376,9 @@ export function WebScraper() {
                 onKeyDown={(e) => e.key === "Enter" && handleScrape()}
                 className="bg-white/5 border-white/10 flex-1"
               />
-              <Button
-                onClick={handleScrape}
-                disabled={loading || !query.trim()}
-                className="w-full sm:w-auto"
-              >
-                {loading ? (
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                ) : (
-                  <Search className="w-4 h-4" />
-                )}
+              <Button onClick={handleScrape} disabled={loading || !query.trim()}
+                className="bg-gradient-to-r from-cyan-600 to-purple-600 hover:from-cyan-700 hover:to-purple-700">
+                {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Search className="w-4 h-4" />}
                 Search &amp; Scrape
               </Button>
             </div>
@@ -446,15 +433,14 @@ export function WebScraper() {
 
         {!result && searchResults.length === 0 && !loading && !error && (
           <div className="text-center py-12 text-muted-foreground">
-            <Globe className="w-12 h-12 mx-auto mb-3 opacity-50" />
+            <Globe className="w-12 h-12 mx-auto mb-3 opacity-30" />
             <p>
               {mode === "url"
                 ? "Enter a URL above to scrape its content"
                 : "Enter a search query to find and scrape pages"}
             </p>
             <p className="text-xs mt-1">
-              Results come as {format === "markdown" ? "Markdown" : "JSON"} &mdash;
-              no LLM used
+              Results come as {format === "markdown" ? "Markdown" : "JSON"}
             </p>
           </div>
         )}

@@ -32,21 +32,21 @@ export function ProgressSection({
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: -20 }}
         >
-          <div className="glass-card border-white/5">
-            <div className="flex items-center gap-2">
-              <Brain className="w-5 h-5 text-violet-500 animate-pulse" />
-              <span className="text-lg font-medium">Research Progress</span>
+          <div className="neon-card rounded-xl p-4">
+            <div className="flex items-center gap-2 text-sm mb-3" style={{ fontFamily: "var(--font-orbitron)" }}>
+              <span className="w-2 h-2 rounded-full bg-cyan-400 animate-glow-pulse" />
+              <span className="bg-gradient-to-r from-cyan-400 to-purple-400 bg-clip-text text-transparent font-semibold">
+                Neural Processing
+              </span>
             </div>
-            <div className="mt-4">
-              <ResearchProgress
-                status={status as any}
-                progress={progress}
-                sourcesCount={sourcesCount}
-                error={error}
-                stageMessage={stageMessage}
-                detail={stageDetail}
-              />
-            </div>
+            <ResearchProgress
+              status={status as any}
+              progress={progress}
+              sourcesCount={sourcesCount}
+              error={error}
+              stageMessage={stageMessage}
+              detail={stageDetail}
+            />
           </div>
         </motion.div>
       )}

@@ -30,9 +30,20 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       executionTime,
     });
 
+    const pdfContent = generateProfessionalPDFHTML({
+      query,
+      report,
+      dissertation,
+      synopsis,
+      confidenceScore,
+      sources,
+      executionTime,
+    });
+
     return NextResponse.json({
       success: true,
       html: htmlContent,
+      pdfHtml: pdfContent,
     });
   } catch (error) {
     console.error("Error generating report HTML:", error);
@@ -646,6 +657,8 @@ function generateReportHTML(data: ReportData): string {
   </div>
 
   <script>
+    var pdfHtml = ${JSON.stringify(generateProfessionalPDFHTML(data))};
+
     window.addEventListener('scroll', function() {
       const winScroll = document.body.scrollTop || document.documentElement.scrollTop;
       const height = document.documentElement.scrollHeight - document.documentElement.clientHeight;
@@ -654,17 +667,365 @@ function generateReportHTML(data: ReportData): string {
     });
 
     function downloadPDF() {
-      const element = document.body;
-      const opt = {
-        margin: 10,
-        filename: 'research-report.pdf',
-        image: { type: 'jpeg', quality: 0.98 },
-        html2canvas: { scale: 2 },
-        jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
-      };
-      html2pdf().set(opt).from(element).save();
+      var win = window.open('', '_blank');
+      win.document.write(pdfHtml);
+      win.document.close();
     }
   </script>
+</body>
+</html>`;
+}
+
+function generateProfessionalPDFHTML(data: ReportData): string {
+  const {
+    query,
+    report,
+    dissertation,
+    synopsis,
+    confidenceScore,
+    sources,
+    executionTime,
+  } = data;
+  const date = new Date().toLocaleDateString("en-US", {
+    year: "numeric",
+    month: "long",
+    day: "numeric",
+  });
+
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>${escapeHtml(report.title || "Research Report")}</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: Georgia, 'Times New Roman', Times, serif;
+      font-size: 12pt;
+      line-height: 1.7;
+      color: #1e293b;
+      background: #fff;
+      padding: 0.8in 1in;
+      max-width: 800px;
+      margin: 0 auto;
+    }
+    .header {
+      text-align: center;
+      padding-bottom: 24pt;
+      border-bottom: 2px solid #1e293b;
+      margin-bottom: 28pt;
+    }
+    .header h1 {
+      font-size: 24pt;
+      font-weight: 700;
+      color: #0f172a;
+      margin-bottom: 6pt;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    }
+    .header .meta {
+      font-size: 10pt;
+      color: #64748b;
+    }
+    .header .query {
+      margin-top: 14pt;
+      padding: 10pt 14pt;
+      background: #f8fafc;
+      border-left: 3px solid #334155;
+      font-style: italic;
+      color: #475569;
+      text-align: left;
+    }
+    .stats-row {
+      display: flex;
+      gap: 12pt;
+      margin: 24pt 0;
+    }
+    .stat-box {
+      flex: 1;
+      padding: 14pt;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 4pt;
+      text-align: center;
+    }
+    .stat-box .val {
+      font-size: 20pt;
+      font-weight: 700;
+      color: #0f172a;
+      font-family: 'Segoe UI', system-ui, sans-serif;
+    }
+    .stat-box .lbl {
+      font-size: 8pt;
+      color: #64748b;
+      text-transform: uppercase;
+      letter-spacing: 0.5pt;
+      margin-top: 2pt;
+    }
+    h2 {
+      font-size: 16pt;
+      font-weight: 700;
+      color: #0f172a;
+      margin: 28pt 0 14pt;
+      padding-bottom: 6pt;
+      border-bottom: 1px solid #e2e8f0;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    }
+    h3 {
+      font-size: 13pt;
+      font-weight: 600;
+      color: #334155;
+      margin: 18pt 0 10pt;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    }
+    p {
+      margin-bottom: 10pt;
+      text-align: justify;
+    }
+    ul, ol { margin: 10pt 0; padding-left: 24pt; }
+    li { margin-bottom: 6pt; }
+    .findings-list { list-style: none; padding: 0; }
+    .findings-list li {
+      padding: 10pt 14pt;
+      background: #f8fafc;
+      border-left: 3px solid #334155;
+      margin-bottom: 8pt;
+      border-radius: 0 4pt 4pt 0;
+    }
+    .references { font-size: 10pt; }
+    .references li {
+      margin-bottom: 6pt;
+      padding: 6pt 10pt;
+      background: #f8fafc;
+      border-radius: 3pt;
+    }
+    .dissertation-chapter {
+      margin: 20pt 0;
+      padding: 16pt 20pt;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 6pt;
+    }
+    .dissertation-chapter h3 { margin-top: 0; }
+    .synopsis-box {
+      border: 1px solid #e2e8f0;
+      padding: 20pt;
+      border-radius: 6pt;
+      margin: 20pt 0;
+      background: #fafafa;
+    }
+    .synopsis-box h3 {
+      border-bottom: 1px solid #e2e8f0;
+      padding-bottom: 6pt;
+    }
+    .chapter-plan {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180pt, 1fr));
+      gap: 10pt;
+      margin: 14pt 0;
+    }
+    .chapter-item {
+      background: #fff;
+      border: 1px solid #e2e8f0;
+      padding: 12pt;
+      border-radius: 4pt;
+    }
+    .chapter-item h4 { margin-bottom: 4pt; font-size: 11pt; }
+    .chapter-item p { font-size: 10pt; color: #475569; }
+    .footer {
+      margin-top: 36pt;
+      padding-top: 14pt;
+      border-top: 1px solid #e2e8f0;
+      text-align: center;
+      color: #94a3b8;
+      font-size: 9pt;
+    }
+    @media print {
+      body { padding: 0; }
+    }
+  </style>
+</head>
+<body onload="window.print()">
+  <div class="header">
+    <h1>${escapeHtml(report.title || "Research Report")}</h1>
+    <div class="meta">
+      <p>Generated on ${date} | ResearchOS</p>
+    </div>
+    ${query ? `<div class="query"><strong>Research Query:</strong> ${escapeHtml(query)}</div>` : ""}
+  </div>
+
+  <div class="stats-row">
+    <div class="stat-box">
+      <div class="val">${confidenceScore}%</div>
+      <div class="lbl">Confidence Score</div>
+    </div>
+    <div class="stat-box">
+      <div class="val">${sources.length}</div>
+      <div class="lbl">Sources</div>
+    </div>
+    <div class="stat-box">
+      <div class="val">${(executionTime / 1000).toFixed(1)}s</div>
+      <div class="lbl">Execution Time</div>
+    </div>
+  </div>
+
+  ${
+    report.executiveSummary
+      ? `
+  <h2>Executive Summary</h2>
+  <p>${escapeHtml(report.executiveSummary)}</p>
+  `
+      : ""
+  }
+
+  ${
+    report.introduction
+      ? `
+  <h2>Introduction</h2>
+  <p>${escapeHtml(report.introduction)}</p>
+  `
+      : ""
+  }
+
+  ${
+    report.keyFindings && report.keyFindings.length > 0
+      ? `
+  <h2>Key Findings</h2>
+  <ul class="findings-list">
+    ${report.keyFindings.map((f) => `<li>${escapeHtml(toString(f))}</li>`).join("")}
+  </ul>
+  `
+      : ""
+  }
+
+  ${
+    report.detailedAnalysis
+      ? `
+  <h2>Detailed Analysis</h2>
+  <p>${escapeHtml(report.detailedAnalysis)}</p>
+  `
+      : ""
+  }
+
+  ${
+    report.implications
+      ? `
+  <h2>Implications</h2>
+  <p>${escapeHtml(report.implications)}</p>
+  `
+      : ""
+  }
+
+  ${
+    report.limitations
+      ? `
+  <h2>Limitations</h2>
+  <p>${escapeHtml(report.limitations)}</p>
+  `
+      : ""
+  }
+
+  ${
+    report.conclusion
+      ? `
+  <h2>Conclusion</h2>
+  <p>${escapeHtml(report.conclusion)}</p>
+  `
+      : ""
+  }
+
+  ${
+    report.references && report.references.length > 0
+      ? `
+  <h2>References</h2>
+  <ol class="references">
+    ${report.references.map((r) => `<li>${escapeHtml(toString(r))}</li>`).join("")}
+  </ol>
+  `
+      : ""
+  }
+
+  ${
+    dissertation && dissertation.chapters && dissertation.chapters.length > 0
+      ? `
+  <h2>Dissertation</h2>
+  <p><strong>${escapeHtml(dissertation.title || "Academic Dissertation")}</strong> &mdash; ${dissertation.totalChapters || 6} Chapters | ~${dissertation.wordCount || 0} words</p>
+  ${dissertation.chapters
+    .map(
+      (ch) => `
+    <div class="dissertation-chapter">
+      <h3>Chapter ${ch.number}: ${escapeHtml(toString(ch.title))}</h3>
+      <p>${escapeHtml(toString(ch.content))}</p>
+    </div>
+  `,
+    )
+    .join("")}
+  `
+      : ""
+  }
+
+  ${
+    synopsis
+      ? `
+  <h2>Research Synopsis</h2>
+  <div class="synopsis-box">
+    <h3>${escapeHtml(synopsis.title || "Synopsis")}</h3>
+    ${synopsis.introduction ? `<p>${escapeHtml(synopsis.introduction)}</p>` : ""}
+    
+    ${
+      synopsis.objectives && synopsis.objectives.length > 0
+        ? `
+      <h3>Objectives</h3>
+      <ul>${synopsis.objectives.map((o) => `<li>${escapeHtml(toString(o))}</li>`).join("")}</ul>
+    `
+        : ""
+    }
+    
+    ${
+      synopsis.methodology
+        ? `
+      <h3>Methodology</h3>
+      <p>${escapeHtml(synopsis.methodology)}</p>
+    `
+        : ""
+    }
+    
+    ${
+      synopsis.chapterPlan && synopsis.chapterPlan.length > 0
+        ? `
+      <h3>Chapter Plan</h3>
+      <div class="chapter-plan">
+        ${synopsis.chapterPlan
+          .map(
+            (ch) => `
+          <div class="chapter-item">
+            <h4>Chapter ${ch.chapter}: ${escapeHtml(toString(ch.title))}</h4>
+            <p>${escapeHtml(toString(ch.description))}</p>
+          </div>
+        `,
+          )
+          .join("")}
+      </div>
+    `
+        : ""
+    }
+    
+    ${
+      synopsis.expectedOutcomes && synopsis.expectedOutcomes.length > 0
+        ? `
+      <h3>Expected Outcomes</h3>
+      <ul>${synopsis.expectedOutcomes.map((o) => `<li>${escapeHtml(toString(o))}</li>`).join("")}</ul>
+    `
+        : ""
+    }
+  </div>
+  `
+      : ""
+  }
+
+  <div class="footer">
+    <p>Generated by ResearchOS — Autonomous AI Research System</p>
+  </div>
 </body>
 </html>`;
 }

@@ -5,7 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { ArrowRight, Loader2, Clock, Sparkles } from "lucide-react";
+import { ArrowRight, Loader2, Clock, Sparkles, Search } from "lucide-react";
 import { ResearchDepth } from "@/lib/types/dashboard";
 
 export interface QuerySectionProps {
@@ -36,82 +36,75 @@ export function QuerySection({
   };
 
   return (
-    <div className="glass-card border-white/5 bg-gradient-to-b from-white/5 to-transparent">
-      <div className="pb-2">
-        <div className="flex items-center gap-2 text-lg">
-          <Sparkles className="w-5 h-5 text-violet-500" />
-          Research
-        </div>
-        <p className="text-sm text-muted-foreground">
-          Ask anything about AI, finance, health, science...
-        </p>
+    <div className="neon-card rounded-xl p-4 space-y-3">
+      <div className="flex items-center gap-2 text-sm" style={{ fontFamily: "var(--font-orbitron)" }}>
+        <Sparkles className="w-4 h-4 text-cyan-400" />
+        <span className="bg-gradient-to-r from-cyan-400 to-purple-400 bg-clip-text text-transparent font-semibold">
+          Neural Query
+        </span>
       </div>
-      <div className="space-y-4">
-        <div className="relative">
-          {validationError && (
-            <p className="text-xs text-red-500 mb-2">{validationError}</p>
-          )}
-          <Input
-            placeholder="Ask anything..."
-            value={query}
-            onChange={(e) => {
-              onQueryChange(e.target.value);
-            }}
-            onKeyDown={(e) => e.key === "Enter" && !isLoading && onSearch()}
-            className="bg-white/5 border-white/10 focus:border-violet-500/50 text-base py-5"
-            disabled={isLoading}
-          />
-        </div>
+      <p className="text-xs text-muted-foreground">Ask anything about AI, finance, health, science...</p>
 
-        <div className="flex flex-wrap gap-2">
-          {SUGGESTIONS.map((suggestion, idx) => (
-            <motion.button
-              key={idx}
-              whileHover={{ scale: 1.02 }}
-              whileTap={{ scale: 0.98 }}
-              onClick={() => onQueryChange(suggestion)}
-              className="px-3 py-1.5 text-xs bg-white/5 hover:bg-violet-500/20 border border-white/10 rounded-full transition-colors cursor-pointer text-muted-foreground hover:text-foreground"
-            >
-              {suggestion}
-            </motion.button>
-          ))}
-        </div>
+      <div className="relative">
+        <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+        {validationError && <p className="text-xs text-red-400 mb-1">{validationError}</p>}
+        <Input
+          placeholder="Enter your research query..."
+          value={query}
+          onChange={(e) => onQueryChange(e.target.value)}
+          onKeyDown={(e) => e.key === "Enter" && !isLoading && onSearch()}
+          className="neon-input pl-9 text-base py-5"
+          disabled={isLoading}
+        />
+      </div>
 
-        <div className="flex items-center justify-between pt-2 border-t border-white/05">
-          <div className="flex items-center gap-2">
-            <Select value={depth} onValueChange={(v) => onDepthChange(v as ResearchDepth)} disabled={isLoading}>
-              <SelectTrigger className="w-full sm:w-[120px] h-8 bg-white/5 border-white/10 text-xs">
-                <SelectValue placeholder="Depth" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="basic">Basic</SelectItem>
-                <SelectItem value="medium">Medium</SelectItem>
-                <SelectItem value="deep">Deep</SelectItem>
-              </SelectContent>
-            </Select>
-
-            <Badge variant="outline" className="gap-1 h-8 text-xs">
-              <Clock className="w-3 h-3" />
-              ~{getEstimatedTime()} min
-            </Badge>
-          </div>
-
-          <Button
-            size="sm"
-            className="bg-violet-600 hover:bg-violet-500"
-            onClick={onSearch}
-            disabled={isLoading || !query.trim()}
+      <div className="flex flex-wrap gap-2">
+        {SUGGESTIONS.map((suggestion, idx) => (
+          <motion.button
+            key={idx}
+            whileHover={{ scale: 1.02 }}
+            whileTap={{ scale: 0.98 }}
+            onClick={() => onQueryChange(suggestion)}
+            className="px-3 py-1.5 text-xs bg-white/5 hover:bg-violet-500/20 border border-white/10 rounded-full transition-colors cursor-pointer text-muted-foreground hover:text-foreground"
           >
-            {isLoading ? (
-              <Loader2 className="w-4 h-4 animate-spin" />
-            ) : (
-              <>
-                Search
-                <ArrowRight className="w-4 h-4 ml-1" />
-              </>
-            )}
-          </Button>
+            {suggestion}
+          </motion.button>
+        ))}
+      </div>
+
+      <div className="flex items-center justify-between pt-2 border-t border-white/5">
+        <div className="flex items-center gap-2">
+          <Select value={depth} onValueChange={(v) => onDepthChange(v as ResearchDepth)} disabled={isLoading}>
+            <SelectTrigger className="w-full sm:w-[120px] h-8 bg-white/5 border-white/10 text-xs">
+              <SelectValue placeholder="Depth" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="basic">Basic</SelectItem>
+              <SelectItem value="medium">Medium</SelectItem>
+              <SelectItem value="deep">Deep</SelectItem>
+            </SelectContent>
+          </Select>
+          <Badge variant="outline" className="gap-1 h-8 text-xs border-cyan-500/30 text-cyan-400">
+            <Clock className="w-3 h-3" />
+            ~{getEstimatedTime()} min
+          </Badge>
         </div>
+
+        <Button
+          size="sm"
+          onClick={onSearch}
+          disabled={isLoading || !query.trim()}
+          className="bg-gradient-to-r from-violet-600 to-purple-600 hover:from-violet-500 hover:to-purple-500"
+        >
+          {isLoading ? (
+            <Loader2 className="w-4 h-4 animate-spin" />
+          ) : (
+            <>
+              Search
+              <ArrowRight className="w-4 h-4 ml-1" />
+            </>
+          )}
+        </Button>
       </div>
     </div>
   );

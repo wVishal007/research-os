@@ -132,6 +132,13 @@ export interface DissertationData {
   references: string[];
   totalChapters: number;
   wordCount: number;
+  abstract?: string;
+  introduction?: string;
+  literatureReview?: string;
+  methodology?: string;
+  results?: string;
+  discussion?: string;
+  conclusion?: string;
 }
 
 export interface SynopsisData {
