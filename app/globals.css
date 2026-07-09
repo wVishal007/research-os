@@ -527,3 +527,19 @@
 .animate-logo-pulse {
   animation: logo-pulse 3s ease-in-out infinite;
 }
+
+/* ─── Mermaid Diagram Styling ─── */
+.mermaid-wrapper svg {
+  max-width: 100%;
+  height: auto;
+}
+.mermaid-wrapper .label {
+  color: #e2e8f0 !important;
+}
+.mermaid-wrapper .cluster-label span {
+  color: #94a3b8 !important;
+}
+.mermaid-wrapper .edgeLabel {
+  color: #94a3b8 !important;
+  background-color: rgba(15, 13, 46, 0.8) !important;
+}

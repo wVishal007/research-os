@@ -9,6 +9,7 @@ import { generateDissertation, Dissertation } from "@/lib/generator/dissertation
 import { generateSynopsis, Synopsis } from "@/lib/generator/synopsis";
 import { generateProgressReports, ProgressReports } from "@/lib/generator/progress";
 import { runParallelDebate, DebateAnalysisResult } from "@/lib/agents/pro-con-judge";
+import { diagrammerAgent } from "@/lib/agents/diagrammer";
 import { validatorPlugin, plagiarismCheckPlugin, trustScoreCalculationPlugin, outputFormatter, rewriteContentPlugin as rewritePlugin } from "@/lib/plugins";
 import { recordFeedback, getImprovements } from "@/lib/feedback-memory";
 import { ragContextManager } from "@/lib/rag";
@@ -35,6 +36,7 @@ type AgentStatus =
   | "reflecting"
   | "synthesizing"
   | "generating_report"
+  | "generating_diagrams"
   | "validating"
   | "checking_plagiarism"
   | "rewriting"
@@ -90,6 +92,7 @@ const STATUS_MESSAGES: Record<AgentStatus, string> = {
   reflecting: "Reflecting on findings...",
   synthesizing: "Synthesizing insights...",
   generating_report: "Writing comprehensive report...",
+  generating_diagrams: "Generating research visualizations...",
   validating: "Validating output structure...",
   checking_plagiarism: "Checking for originality...",
   rewriting: "Rewriting for clarity...",
@@ -900,6 +903,14 @@ export async function runResearchFlow(
       ],
       sources: sources,
     };
+
+    emitProgress(emit, state, 92.5, "generating_diagrams");
+    if (reportResult) {
+      const diagramOutput = await diagrammerAgent(query, synthesisResult);
+      if (diagramOutput.markdownAppend) {
+        reportResult.markdown += diagramOutput.markdownAppend;
+      }
+    }
 
     emitProgress(emit, state, 93, "validating");
     updateNodeStatus(graphData, "validator", "active", 0);

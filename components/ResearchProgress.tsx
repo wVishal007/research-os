@@ -12,6 +12,7 @@ export type ProgressStatus =
   | "reflecting"
   | "synthesizing"
   | "generating_report"
+  | "generating_diagrams"
   | "generating_extras"
   | "validating"
   | "checking_plagiarism"
@@ -38,7 +39,8 @@ const STAGES: StageInfo[] = [
   { key: "analyzing_contradictions", label: "Analyzing", emoji: "🔀", icon: <GitBranch className="w-4 h-4" />, range: [60, 70], description: "Detecting conflicts and inconsistencies" },
   { key: "reflecting", label: "Reflecting", emoji: "💡", icon: <Lightbulb className="w-4 h-4" />, range: [70, 80], description: "Improving content and addressing weaknesses" },
   { key: "synthesizing", label: "Synthesizing", emoji: "✨", icon: <Layers className="w-4 h-4" />, range: [80, 92], description: "Combining all findings into coherent insights" },
-  { key: "generating_report", label: "Writing", emoji: "✍️", icon: <FileText className="w-4 h-4" />, range: [92, 98], description: "Generating comprehensive report" },
+  { key: "generating_report", label: "Writing", emoji: "✍️", icon: <FileText className="w-4 h-4" />, range: [92, 93], description: "Generating comprehensive report" },
+  { key: "generating_diagrams", label: "Visualizing", emoji: "📊", icon: <FileText className="w-4 h-4" />, range: [93, 94], description: "Creating research diagrams and charts" },
   { key: "generating_extras", label: "Creating", emoji: "📝", icon: <BookOpen className="w-4 h-4" />, range: [98, 100], description: "Creating dissertation and synopsis" },
 ];
 

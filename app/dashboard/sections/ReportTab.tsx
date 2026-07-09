@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import dynamic from "next/dynamic";
 import { FileText, Download, Globe } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -12,6 +13,11 @@ import { RadarChart, Radar, PolarGrid, PolarAngleAxis, PolarRadiusAxis, Responsi
 import { safeRender } from "@/lib/utils/formatting";
 import { ResearchResult } from "@/lib/types/dashboard";
 import { SUPPORTED_LANGUAGES, type LanguageCode } from "@/lib/translation/translate";
+
+const MermaidReport = dynamic(
+  () => import("@/components/MermaidRenderer").then((m) => ({ default: m.MermaidRenderer })),
+  { ssr: false, loading: () => <div className="text-xs text-muted-foreground py-2">Loading diagrams...</div> },
+);
 
 interface ReportTabProps {
   result: ResearchResult;
@@ -189,6 +195,19 @@ export function ReportTab({ result, onOpenReport, onDownload, onExportMarkdown }
               </motion.div>
             </AccordionContent>
           </AccordionItem>
+
+          {result.report?.markdown && result.report.markdown.includes("```mermaid") && (
+            <AccordionItem value="visualizations">
+              <AccordionTrigger className="border-l-2 border-cyan-500/30 pl-3 text-left hover:text-cyan-400 transition-colors">
+                Research Visualizations
+              </AccordionTrigger>
+              <AccordionContent>
+                <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.3 }}>
+                  <MermaidReport content={result.report.markdown} />
+                </motion.div>
+              </AccordionContent>
+            </AccordionItem>
+          )}
         </Accordion>
       </CardContent>
     </Card>

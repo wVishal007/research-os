@@ -14,6 +14,7 @@ export type AgentStatus =
   | "reflecting"
   | "synthesizing"
   | "generating_report"
+  | "generating_diagrams"
   | "generating_extras"
   | "validating"
   | "checking_plagiarism"
