@@ -10,6 +10,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { Dialog, DialogHeader, DialogTitle, DialogContent, DialogFooter } from "@/components/ui/dialog";
 import { toast } from "@/components/Toast";
 
 interface ChatMessage {
@@ -37,6 +38,7 @@ export function PdfChatSection() {
   const [chatLoading, setChatLoading] = useState(false);
   const [chatStreaming, setChatStreaming] = useState(false);
   const [showDocList, setShowDocList] = useState(true);
+  const [deleteTarget, setDeleteTarget] = useState<DocumentInfo | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const chatEndRef = useRef<HTMLDivElement>(null);
   const chatContainerRef = useRef<HTMLDivElement>(null);
@@ -102,11 +104,16 @@ export function PdfChatSection() {
 
   const handleDelete = async (doc: DocumentInfo, e: React.MouseEvent) => {
     e.stopPropagation();
+    setDeleteTarget(doc);
+  };
+
+  const confirmDelete = async () => {
+    if (!deleteTarget) return;
     try {
-      const res = await fetch(`/api/documents/${doc.id}`, { method: "DELETE" });
+      const res = await fetch(`/api/documents/${deleteTarget.id}`, { method: "DELETE" });
       if (res.ok) {
-        toast({ title: `"${doc.name}" deleted`, variant: "success" });
-        if (selectedDoc?.id === doc.id) {
+        toast({ title: `"${deleteTarget.name}" deleted`, variant: "success" });
+        if (selectedDoc?.id === deleteTarget.id) {
           setSelectedDoc(null);
           setMessages([]);
         }
@@ -114,6 +121,8 @@ export function PdfChatSection() {
       }
     } catch {
       toast({ title: "Failed to delete document", variant: "error" });
+    } finally {
+      setDeleteTarget(null);
     }
   };
 
@@ -428,6 +437,21 @@ export function PdfChatSection() {
           </div>
         )}
       </Card>
+
+      <Dialog open={!!deleteTarget} onOpenChange={(open) => { if (!open) setDeleteTarget(null); }}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Delete Document</DialogTitle>
+          </DialogHeader>
+          <p className="text-sm text-muted-foreground">
+            Are you sure you want to delete &quot;{deleteTarget?.name}&quot;? This action cannot be undone.
+          </p>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setDeleteTarget(null)}>Cancel</Button>
+            <Button variant="destructive" onClick={confirmDelete}>Delete</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

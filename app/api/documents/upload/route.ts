@@ -48,7 +48,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       );
     }
 
-    const docId = Math.random().toString(36).substring(2, 15);
+    const docId = crypto.randomUUID();
 
     await saveDocument({
       id: docId,

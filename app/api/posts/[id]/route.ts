@@ -8,10 +8,10 @@ import { getPost, deletePost, toggleLike, toggleRepost, getComments, addComment 
  */
 export async function GET(
   request: NextRequest,
-  { params }: { params: Promise<{ id: string }> }
+  { params }: { params: { id: string } }
 ): Promise<NextResponse> {
   try {
-    const { id } = await params;
+    const { id } = params;
     const { searchParams } = new URL(request.url);
     const includeComments = searchParams.get("comments") === "true";
 
@@ -44,7 +44,7 @@ export async function GET(
  */
 export async function DELETE(
   request: NextRequest,
-  { params }: { params: Promise<{ id: string }> }
+  { params }: { params: { id: string } }
 ): Promise<NextResponse> {
   try {
     const session = await getServerSession(authOptions) as { user?: { id?: string } } | null;
@@ -55,7 +55,7 @@ export async function DELETE(
       );
     }
 
-    const { id } = await params;
+    const { id } = params;
     const deleted = await deletePost(id, session.user.id);
 
     if (!deleted) {

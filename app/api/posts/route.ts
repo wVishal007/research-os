@@ -50,7 +50,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
 
     const postId = await createPost({
       userId: session.user.id,
-      id: Math.random().toString(36).substring(2, 15),
+      id: crypto.randomUUID(),
       title: title.trim(),
       content: content.trim(),
       researchId: researchId || undefined,

@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
-import { findUserByEmail, verifyUserEmail } from "@/lib/db/mongodb";
+import { findUserByEmail, verifyUserEmail, incrementOTPAttempts, resetOTPAttempts } from "@/lib/db/mongodb";
+
+const MAX_ATTEMPTS = 5;
 
 export async function POST(request: NextRequest) {
   try {
@@ -28,9 +30,28 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    if (!user.otp || user.otp !== otp) {
+    if (user.otpLockedUntil && new Date(user.otpLockedUntil) > new Date()) {
+      const remainingMs = new Date(user.otpLockedUntil).getTime() - Date.now();
+      const remainingMin = Math.ceil(remainingMs / 60000);
       return NextResponse.json(
-        { success: false, error: "Invalid verification code" },
+        { success: false, error: `Account locked due to too many failed attempts. Try again in ${remainingMin} minute(s).` },
+        { status: 429 }
+      );
+    }
+
+    if (!user.otp || user.otp !== otp) {
+      const { attempts, lockedUntil } = await incrementOTPAttempts(email);
+      const remaining = MAX_ATTEMPTS - attempts;
+
+      if (lockedUntil) {
+        return NextResponse.json(
+          { success: false, error: "Too many failed attempts. Account locked for 15 minutes." },
+          { status: 429 }
+        );
+      }
+
+      return NextResponse.json(
+        { success: false, error: `Invalid verification code. ${remaining} attempt(s) remaining.` },
         { status: 400 }
       );
     }
@@ -43,6 +64,7 @@ export async function POST(request: NextRequest) {
     }
 
     await verifyUserEmail(email);
+    await resetOTPAttempts(email);
 
     return NextResponse.json({
       success: true,

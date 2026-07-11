@@ -8,7 +8,7 @@ import { toggleLike } from "@/lib/db/mongodb";
  */
 export async function POST(
   request: NextRequest,
-  { params }: { params: Promise<{ id: string }> }
+  { params }: { params: { id: string } }
 ): Promise<NextResponse> {
   try {
     const session = await getServerSession(authOptions) as { user?: { id?: string } } | null;
@@ -19,7 +19,7 @@ export async function POST(
       );
     }
 
-    const { id } = await params;
+    const { id } = params;
     const result = await toggleLike(id, session.user.id);
 
     return NextResponse.json({ success: true, ...result });

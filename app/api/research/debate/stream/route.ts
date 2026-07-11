@@ -1,4 +1,6 @@
 import { NextRequest } from "next/server";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/auth";
 import { runParallelDebate, DebateAnalysisResult } from "@/lib/agents/pro-con-judge";
 
 interface DebateRequest {
@@ -75,6 +77,14 @@ function createEventMessage(event: string, data: unknown): string {
 
 export async function POST(request: NextRequest): Promise<Response> {
   try {
+    const session = await getServerSession(authOptions);
+    if (!session?.user?.id) {
+      return new Response(
+        createEventMessage("error", { message: "Unauthorized" }),
+        { status: 401, headers: { "Content-Type": "text/event-stream" } }
+      );
+    }
+
     const body: DebateRequest = await request.json();
 
     if (!body.query || !body.researchContent) {

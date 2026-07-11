@@ -430,7 +430,7 @@ export default function Dashboard() {
 
                     {/* Agent Graph */}
                     <div>
-                      <GraphSection nodes={result.graphData?.nodes || liveGraphData.nodes} edges={result.graphData?.edges || liveGraphData.edges} isLoading={isLoading} />
+                      <GraphSection nodes={result.graphData?.nodes || liveGraphData.nodes} edges={result.graphData?.edges || liveGraphData.edges} isLoading={isLoading} onRefresh={() => router.refresh()} />
                     </div>
 
                     {/* Trust */}

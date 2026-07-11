@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Dialog, DialogHeader, DialogTitle, DialogContent, DialogFooter } from "@/components/ui/dialog";
 
 export function CommunitySection() {
   const { data: session } = useSession();
@@ -16,13 +17,14 @@ export function CommunitySection() {
     addComment, fetchComments, deleteComment, fetchPosts,
   } = useCommunity();
 
+  const userId = session?.user?.id || "";
   const [newTitle, setNewTitle] = useState("");
   const [newContent, setNewContent] = useState("");
   const [isPosting, setIsPosting] = useState(false);
   const [expandedComments, setExpandedComments] = useState<Record<string, Comment[]>>({});
   const [loadingComments, setLoadingComments] = useState<Record<string, boolean>>({});
   const [newComments, setNewComments] = useState<Record<string, string>>({});
-  const [userId] = useState<string>("currentUser");
+  const [deleteTarget, setDeleteTarget] = useState<Post | null>(null);
 
   useEffect(() => { fetchPosts(); }, [fetchPosts]);
 
@@ -126,7 +128,7 @@ export function CommunitySection() {
                   </div>
                 </div>
                 {post.userId === userId && (
-                  <Button variant="ghost" size="sm" onClick={() => deletePost(post._id || post.id)}
+                  <Button variant="ghost" size="sm" onClick={() => setDeleteTarget(post)}
                     className="text-muted-foreground hover:text-red-400">
                     <Trash2 className="w-4 h-4" />
                   </Button>
@@ -186,6 +188,21 @@ export function CommunitySection() {
           ))
         )}
       </div>
+
+      <Dialog open={!!deleteTarget} onOpenChange={(open) => { if (!open) setDeleteTarget(null); }}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Delete Post</DialogTitle>
+          </DialogHeader>
+          <p className="text-sm text-muted-foreground">
+            Are you sure you want to delete &quot;{deleteTarget?.title}&quot;? This cannot be undone.
+          </p>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setDeleteTarget(null)}>Cancel</Button>
+            <Button variant="destructive" onClick={async () => { if (deleteTarget) { await deletePost(deleteTarget._id || deleteTarget.id); setDeleteTarget(null); } }}>Delete</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

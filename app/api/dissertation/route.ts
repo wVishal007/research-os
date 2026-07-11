@@ -1,4 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/auth";
 import { generateDissertation } from "@/lib/generator/dissertation";
 
 interface DissertationRequest {
@@ -10,6 +12,11 @@ export async function POST(
   request: NextRequest,
 ): Promise<NextResponse> {
   try {
+    const session = await getServerSession(authOptions);
+    if (!session?.user?.id) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
     const body: DissertationRequest = await request.json();
 
     if (!body.synthesisData || typeof body.synthesisData !== "string") {

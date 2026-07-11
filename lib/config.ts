@@ -53,14 +53,20 @@ function logConfigStatus() {
   console.log('============================\n');
 }
 
-logConfigStatus();
+if (process.env.NODE_ENV !== 'production') {
+  logConfigStatus();
+}
+
+let mistralKeyWarned = false;
+let tavilyKeyWarned = false;
 
 export function getGeminiApiKey(): string {
   return config.geminiApiKey;
 }
 
 export function getMistralApiKey(): string {
-  if (!config.mistralApiKey) {
+  if (!config.mistralApiKey && !mistralKeyWarned) {
+    mistralKeyWarned = true;
     console.warn(
       'MISTRAL_API_KEY not set. AI responses may fail.',
     );
@@ -69,7 +75,8 @@ export function getMistralApiKey(): string {
 }
 
 export function getTavilyApiKey(): string {
-  if (!config.tavilyApiKey) {
+  if (!config.tavilyApiKey && !tavilyKeyWarned) {
+    tavilyKeyWarned = true;
     console.warn(
       'TAVILY_API_KEY not set. Web search will use fallback responses.',
     );

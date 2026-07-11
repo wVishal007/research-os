@@ -8,10 +8,10 @@ import { addComment, getComments, deleteComment } from "@/lib/db/mongodb";
  */
 export async function GET(
   request: NextRequest,
-  { params }: { params: Promise<{ id: string }> }
+  { params }: { params: { id: string } }
 ): Promise<NextResponse> {
   try {
-    const { id } = await params;
+    const { id } = params;
     const comments = await getComments(id);
 
     return NextResponse.json({ success: true, comments });
@@ -29,7 +29,7 @@ export async function GET(
  */
 export async function POST(
   request: NextRequest,
-  { params }: { params: Promise<{ id: string }> }
+  { params }: { params: { id: string } }
 ): Promise<NextResponse> {
   try {
     const session = await getServerSession(authOptions) as { user?: { id?: string } } | null;
@@ -40,7 +40,7 @@ export async function POST(
       );
     }
 
-    const { id: postId } = await params;
+    const { id: postId } = params;
     const body = await request.json();
     const { content } = body;
 
@@ -52,7 +52,7 @@ export async function POST(
     }
 
     const commentId = await addComment({
-      id: Math.random().toString(36).substring(2, 15),
+      id: crypto.randomUUID(),
       postId,
       userId: session.user.id,
       content: content.trim(),
@@ -77,7 +77,7 @@ export async function POST(
  */
 export async function DELETE(
   request: NextRequest,
-  { params }: { params: Promise<{ id: string }> }
+  { params }: { params: { id: string } }
 ): Promise<NextResponse> {
   try {
     const session = await getServerSession(authOptions) as { user?: { id?: string } } | null;

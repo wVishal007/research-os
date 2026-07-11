@@ -50,7 +50,7 @@ export const authOptions: NextAuthOptions = {
         if (!existingUser) {
           try {
             await createUser({
-              id: Math.random().toString(36).substring(2, 15),
+              id: crypto.randomUUID(),
               name: user.name || "User",
               email: (user.email as string).toLowerCase(),
               image: user.image || undefined,
@@ -72,16 +72,22 @@ export const authOptions: NextAuthOptions = {
         token.name = user.name;
         token.email = user.email;
         if (user.image) token.image = user.image;
+        (token as any).dbFetchAt = Date.now();
       }
 
-      if (token.email) {
+      const DB_STALENESS_MS = 5 * 60 * 1000;
+      const lastFetch = (token as any).dbFetchAt || 0;
+      const isStale = Date.now() - lastFetch > DB_STALENESS_MS;
+
+      if (token.email && isStale) {
         const dbUser = await findUserByEmail(token.email as string);
         if (dbUser) {
           token.image = dbUser.image;
           token.name = dbUser.name;
-          token.faceIdEnabled = dbUser.faceIdEnabled || false;
-          token.faceRegisteredAt = dbUser.faceRegisteredAt?.toISOString() || null;
+          (token as any).faceIdEnabled = dbUser.faceIdEnabled || false;
+          (token as any).faceRegisteredAt = dbUser.faceRegisteredAt?.toISOString() || null;
         }
+        (token as any).dbFetchAt = Date.now();
       }
 
       if (!(token as any).faceVerified) {

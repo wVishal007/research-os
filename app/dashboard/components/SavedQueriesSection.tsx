@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import { FileText, Trash2, Clock } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogHeader, DialogTitle, DialogContent, DialogFooter } from "@/components/ui/dialog";
 
 interface SavedQuery {
   id: string;
@@ -17,6 +18,7 @@ interface SavedQueriesSectionProps {
 
 export function SavedQueriesSection({ onDelete }: SavedQueriesSectionProps) {
   const [savedQueries, setSavedQueries] = useState<SavedQuery[]>([]);
+  const [deleteTarget, setDeleteTarget] = useState<SavedQuery | null>(null);
 
   useEffect(() => {
     fetch("/api/research/queries")
@@ -34,6 +36,7 @@ export function SavedQueriesSection({ onDelete }: SavedQueriesSectionProps) {
         setSavedQueries(prev => prev.filter(q => q.id !== id));
       } catch (err) { console.error("Delete error:", err); }
     }
+    setDeleteTarget(null);
   };
 
   return (
@@ -55,7 +58,7 @@ export function SavedQueriesSection({ onDelete }: SavedQueriesSectionProps) {
                   <p className="text-xs text-muted-foreground">{new Date(sq.createdAt).toLocaleDateString()}</p>
                 </div>
               </div>
-              <Button variant="ghost" size="icon" onClick={() => handleDelete(sq.id)}
+              <Button variant="ghost" size="icon" onClick={() => setDeleteTarget(sq)}
                 className="opacity-0 group-hover:opacity-100 text-muted-foreground hover:text-red-400 transition-all">
                 <Trash2 className="w-4 h-4" />
               </Button>
@@ -68,6 +71,21 @@ export function SavedQueriesSection({ onDelete }: SavedQueriesSectionProps) {
           <p className="text-sm">Saved queries appear here</p>
         </div>
       )}
+
+      <Dialog open={!!deleteTarget} onOpenChange={(open) => { if (!open) setDeleteTarget(null); }}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Delete Query</DialogTitle>
+          </DialogHeader>
+          <p className="text-sm text-muted-foreground">
+            Are you sure you want to delete &quot;{deleteTarget?.title}&quot;?
+          </p>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setDeleteTarget(null)}>Cancel</Button>
+            <Button variant="destructive" onClick={() => deleteTarget && handleDelete(deleteTarget.id)}>Delete</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

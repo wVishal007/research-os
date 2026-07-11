@@ -55,7 +55,7 @@ export async function POST(request: NextRequest) {
     if (!isEmailConfigured()) {
       console.warn("[Signup] Email not configured - skipping verification email");
       await createUser({
-        id: Math.random().toString(36).substring(2, 15),
+        id: crypto.randomUUID(),
         name,
         email: email.toLowerCase(),
         password: hashedPassword,
@@ -73,7 +73,7 @@ export async function POST(request: NextRequest) {
     const otpExpiry = new Date(Date.now() + 10 * 60 * 1000);
 
     await createUser({
-      id: Math.random().toString(36).substring(2, 15),
+      id: crypto.randomUUID(),
       name,
       email: email.toLowerCase(),
       password: hashedPassword,

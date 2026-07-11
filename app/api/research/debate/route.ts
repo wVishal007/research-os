@@ -1,4 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/auth";
 import { runParallelDebate, DebateAnalysisResult } from "@/lib/agents/pro-con-judge";
 
 interface DebateRequest {
@@ -74,6 +76,11 @@ export async function POST(
   request: NextRequest,
 ): Promise<NextResponse<{ success: boolean; debate?: DebateAnalysisResult; error?: string }>> {
   try {
+    const session = await getServerSession(authOptions);
+    if (!session?.user?.id) {
+      return NextResponse.json({ success: false, error: "Unauthorized" }, { status: 401 });
+    }
+
     const body: DebateRequest = await request.json();
 
     if (!body.query || typeof body.query !== "string") {

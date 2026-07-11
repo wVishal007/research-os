@@ -1,4 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/auth";
 import { runResearchFlow } from "@/lib/langgraph/flow";
 import { normalizeResearch } from "@/lib/normalizer/normalizeResearch";
 import { saveResearchResult } from "@/lib/db/mongodb";
@@ -12,6 +14,16 @@ export async function POST(
   request: NextRequest,
 ): Promise<NextResponse> {
   try {
+    const session = await getServerSession(authOptions);
+    if (!session?.user?.id) {
+      return NextResponse.json({
+        success: false, report: null, dissertation: null, synopsis: null,
+        progressReports: null, debate: null, confidenceScore: 0, sources: [],
+        graphData: { nodes: [], edges: [] }, executionTime: 0,
+        error: "Unauthorized",
+      }, { status: 401 });
+    }
+
     const body: ResearchRequest = await request.json();
 
     if (!body.query || typeof body.query !== "string") {
@@ -72,6 +84,7 @@ export async function POST(
     try {
       savedId = await saveResearchResult({
         id: crypto.randomUUID(),
+        userId: session.user.id,
         query: body.query,
         depth,
         status: "completed",
