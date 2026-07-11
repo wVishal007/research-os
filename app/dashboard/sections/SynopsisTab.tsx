@@ -4,6 +4,7 @@ import { Target } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { safeRender } from "@/lib/utils/formatting";
 import { ResearchResult } from "@/lib/types/dashboard";
+import { Markdown } from "@/components/ui/markdown";
 
 interface SynopsisTabProps {
   result: ResearchResult;
@@ -28,9 +29,7 @@ export function SynopsisTab({ result }: SynopsisTabProps) {
             <span className="w-1.5 h-1.5 rounded-full bg-cyan-400 shadow-[0_0_6px_rgba(0,245,255,0.6)]" />
             Introduction
           </h4>
-          <p className="text-muted-foreground text-sm leading-relaxed">
-            {synopsis?.introduction || "No introduction available"}
-          </p>
+          <Markdown content={synopsis?.introduction || "No introduction available"} className="text-sm" />
         </div>
 
         <div className="p-4 rounded-lg bg-gradient-to-r from-purple-500/5 to-pink-500/5 border border-white/5">
@@ -60,7 +59,7 @@ export function SynopsisTab({ result }: SynopsisTabProps) {
                   <span className="text-xs font-mono text-pink-400 shrink-0">CH.{idx + 1}</span>
                   <p className="text-sm font-medium">{ch.title}</p>
                 </div>
-                <p className="text-xs text-muted-foreground ml-6">{ch.description}</p>
+                <Markdown content={ch.description} className="text-xs text-muted-foreground ml-6" />
               </div>
             ))}
           </div>

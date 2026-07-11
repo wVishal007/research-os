@@ -12,6 +12,7 @@ import { RadarChart, Radar, PolarGrid, PolarAngleAxis, PolarRadiusAxis, Responsi
 import { safeRender } from "@/lib/utils/formatting";
 import { ResearchResult } from "@/lib/types/dashboard";
 import { SUPPORTED_LANGUAGES, type LanguageCode } from "@/lib/translation/translate";
+import { Markdown } from "@/components/ui/markdown";
 
 interface ReportTabProps {
   result: ResearchResult;
@@ -125,12 +126,29 @@ export function ReportTab({ result, onOpenReport, onDownload, onExportMarkdown }
           </div>
         )}
 
+        {result.report?.keyFindings && result.report.keyFindings.length > 0 && (
+          <div className="rounded-xl border border-primary/20 bg-primary/5 p-3 md:p-4">
+            <div className="flex items-center gap-2 mb-3">
+              <Zap className="w-4 h-4 text-primary" />
+              <span className="text-sm font-semibold">Key Takeaways</span>
+            </div>
+            <ul className="space-y-2">
+              {result.report.keyFindings.slice(0, 3).map((finding, i) => (
+                <li key={i} className="flex items-start gap-2 text-sm text-muted-foreground">
+                  <span className="font-mono text-xs text-primary mt-0.5">{i + 1}.</span>
+                  <span>{safeRender(finding)}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+
         <Accordion type="single" collapsible className="w-full">
           <AccordionItem value="summary">
             <AccordionTrigger className="border-l-2 border-cyan-500/30 pl-3 text-left hover:text-cyan-400 transition-colors">Executive Summary</AccordionTrigger>
             <AccordionContent>
               <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.3 }}>
-                <p className="text-muted-foreground leading-relaxed">{translation?.summary || result.report?.executiveSummary || "No summary available"}</p>
+                <Markdown content={translation?.summary || result.report?.executiveSummary || "No summary available"} />
               </motion.div>
             </AccordionContent>
           </AccordionItem>
@@ -161,7 +179,7 @@ export function ReportTab({ result, onOpenReport, onDownload, onExportMarkdown }
             <AccordionTrigger className="border-l-2 border-cyan-500/30 pl-3 text-left hover:text-cyan-400 transition-colors">Detailed Analysis</AccordionTrigger>
             <AccordionContent>
               <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.3 }}>
-                <p className="text-muted-foreground leading-relaxed whitespace-pre-wrap">{translation?.analysis || result.report?.detailedAnalysis || "No analysis available"}</p>
+                <Markdown content={translation?.analysis || result.report?.detailedAnalysis || "No analysis available"} />
               </motion.div>
             </AccordionContent>
           </AccordionItem>
@@ -170,7 +188,7 @@ export function ReportTab({ result, onOpenReport, onDownload, onExportMarkdown }
             <AccordionTrigger className="border-l-2 border-cyan-500/30 pl-3 text-left hover:text-cyan-400 transition-colors">Conclusion</AccordionTrigger>
             <AccordionContent>
               <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.3 }}>
-                <p className="text-muted-foreground leading-relaxed">{translation?.conclusion || result.report?.conclusion || "No conclusion available"}</p>
+                <Markdown content={translation?.conclusion || result.report?.conclusion || "No conclusion available"} />
               </motion.div>
             </AccordionContent>
           </AccordionItem>

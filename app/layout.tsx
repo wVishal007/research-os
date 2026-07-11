@@ -21,7 +21,6 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <SessionProvider>
           <ThemeProvider attribute="class" defaultTheme="dark" enableSystem={false} disableTransitionOnChange>
             <div className="min-h-screen bg-background relative">
-              {/* Cyberpunk grid background */}
               <div className="fixed inset-0 neon-grid-overlay pointer-events-none z-0" />
               <div className="fixed inset-0 particle-field pointer-events-none z-0" />
               <div className="fixed inset-0 bg-gradient-to-br from-violet-900/5 via-transparent to-cyan-900/5 pointer-events-none z-0" />
