@@ -4,6 +4,13 @@ import { useState, useCallback, useEffect, useRef } from "react";
 import type { ResearchDepth, ResearchOutput, AgentStatus, GraphNode, GraphEdge, StreamEvent } from "@/lib/types/research";
 import { normalizeResearch } from "@/lib/normalizer/normalizeResearch";
 
+export interface StageEntry {
+  status: string;
+  message: string;
+  detail?: string;
+  timestamp: number;
+}
+
 export interface UseDashboardState {
   query: string;
   setQuery: (q: string) => void;
@@ -18,6 +25,7 @@ export interface UseDashboardState {
   sourcesCount: number;
   stageMessage: string;
   stageDetail: string;
+  stageHistory: StageEntry[];
   liveGraphData: { nodes: GraphNode[]; edges: GraphEdge[] };
   testMode: boolean;
   setTestMode: (b: boolean) => void;
@@ -49,6 +57,7 @@ export function useDashboardState(): UseDashboardState {
   const [history, setHistory] = useState<any[]>([]);
   const [savedQueries, setSavedQueries] = useState<any[]>([]);
   const [analytics, setAnalytics] = useState<any>(null);
+  const [stageHistory, setStageHistory] = useState<StageEntry[]>([]);
 
   const handleStartResearch = useCallback(async () => {
     if (!query.trim()) { setValidationError("Please enter a research query"); return; }
@@ -65,6 +74,7 @@ export function useDashboardState(): UseDashboardState {
     setStageMessage("");
     setStageDetail("");
     setLiveGraphData({ nodes: [], edges: [] });
+    setStageHistory([]);
 
     try {
       const response = await fetch("/api/research/stream", {
@@ -102,6 +112,27 @@ export function useDashboardState(): UseDashboardState {
                   setCurrentStatus(d.status);
                   setStageMessage(d.message || "");
                   setStageDetail(d.detail || "");
+                  setStageHistory((prev) => {
+                    const lastEntry = prev[prev.length - 1];
+                    if (lastEntry && lastEntry.status === d.status) {
+                      const updated = [...prev];
+                      updated[updated.length - 1] = {
+                        ...lastEntry,
+                        message: d.message || lastEntry.message,
+                        detail: d.detail || lastEntry.detail,
+                      };
+                      return updated;
+                    }
+                    return [
+                      ...prev,
+                      {
+                        status: d.status,
+                        message: d.message || "",
+                        detail: d.detail,
+                        timestamp: Date.now(),
+                      },
+                    ];
+                  });
                   break;
                 }
                 case "progress":
@@ -249,6 +280,7 @@ export function useDashboardState(): UseDashboardState {
     isLoading, currentStatus, progress,
     result, displayedResult, error,
     sourcesCount, stageMessage, stageDetail,
+    stageHistory,
     liveGraphData, testMode, setTestMode,
     validationError, handleStartResearch,
     loadHistory, loadSavedQueries, loadAnalytics,

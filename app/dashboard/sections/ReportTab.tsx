@@ -12,6 +12,7 @@ import { RadarChart, Radar, PolarGrid, PolarAngleAxis, PolarRadiusAxis, Responsi
 import { safeRender } from "@/lib/utils/formatting";
 import { ResearchResult } from "@/lib/types/dashboard";
 import { SUPPORTED_LANGUAGES, type LanguageCode } from "@/lib/translation/translate";
+import { Markdown } from "@/components/ui/markdown";
 
 interface ReportTabProps {
   result: ResearchResult;
@@ -104,7 +105,7 @@ export function ReportTab({ result, onOpenReport, onDownload, onExportMarkdown }
       </CardHeader>
       <CardContent className="p-3 pt-0 md:p-6 md:pt-0 space-y-3 md:space-y-4">
         {(result.trustScore || result.confidenceScore) && (
-          <div className="neon-card rounded-xl p-3 md:p-4">
+          <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0, duration: 0.35 }} className="neon-card rounded-xl p-3 md:p-4">
             <div className="flex items-center gap-2 mb-2">
               <Zap className="w-4 h-4 text-cyan-400" />
               <span className="text-[10px] font-semibold text-muted-foreground uppercase tracking-widest" style={{ fontFamily: "var(--font-orbitron)" }}>Report Balance</span>
@@ -122,21 +123,38 @@ export function ReportTab({ result, onOpenReport, onDownload, onExportMarkdown }
                 <Radar dataKey="value" stroke="#00f5ff" fill="#00f5ff" fillOpacity={0.2} strokeWidth={2} isAnimationActive={false} />
               </RadarChart>
             </ResponsiveContainer>
-          </div>
+          </motion.div>
+        )}
+
+        {result.report?.keyFindings && result.report.keyFindings.length > 0 && (
+          <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.08, duration: 0.35 }} className="rounded-xl border border-primary/20 bg-primary/5 p-3 md:p-4">
+            <div className="flex items-center gap-2 mb-3">
+              <Zap className="w-4 h-4 text-primary" />
+              <span className="text-sm font-semibold">Key Takeaways</span>
+            </div>
+            <ul className="space-y-2">
+              {result.report.keyFindings.slice(0, 3).map((finding, i) => (
+                <li key={i} className="flex items-start gap-2 text-sm text-muted-foreground">
+                  <span className="font-mono text-xs text-primary mt-0.5">{i + 1}.</span>
+                  <span>{safeRender(finding)}</span>
+                </li>
+              ))}
+            </ul>
+          </motion.div>
         )}
 
         <Accordion type="single" collapsible className="w-full">
-          <AccordionItem value="summary">
-            <AccordionTrigger className="border-l-2 border-cyan-500/30 pl-3 text-left hover:text-cyan-400 transition-colors">Executive Summary</AccordionTrigger>
+          <AccordionItem value="summary" className="border-l-2 border-primary/20">
+            <AccordionTrigger className="pl-3 text-left hover:text-primary transition-colors">Executive Summary</AccordionTrigger>
             <AccordionContent>
               <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.3 }}>
-                <p className="text-muted-foreground leading-relaxed">{translation?.summary || result.report?.executiveSummary || "No summary available"}</p>
+                <Markdown content={translation?.summary || result.report?.executiveSummary || "No summary available"} />
               </motion.div>
             </AccordionContent>
           </AccordionItem>
 
-          <AccordionItem value="findings">
-            <AccordionTrigger className="border-l-2 border-cyan-500/30 pl-3 text-left hover:text-cyan-400 transition-colors">
+          <AccordionItem value="findings" className="border-l-2 border-primary/20">
+            <AccordionTrigger className="pl-3 text-left hover:text-primary transition-colors">
               Key Findings ({result.report?.keyFindings?.length || 0})
             </AccordionTrigger>
             <AccordionContent>
@@ -157,26 +175,26 @@ export function ReportTab({ result, onOpenReport, onDownload, onExportMarkdown }
             </AccordionContent>
           </AccordionItem>
 
-          <AccordionItem value="analysis">
-            <AccordionTrigger className="border-l-2 border-cyan-500/30 pl-3 text-left hover:text-cyan-400 transition-colors">Detailed Analysis</AccordionTrigger>
+          <AccordionItem value="analysis" className="border-l-2 border-primary/20">
+            <AccordionTrigger className="pl-3 text-left hover:text-primary transition-colors">Detailed Analysis</AccordionTrigger>
             <AccordionContent>
               <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.3 }}>
-                <p className="text-muted-foreground leading-relaxed whitespace-pre-wrap">{translation?.analysis || result.report?.detailedAnalysis || "No analysis available"}</p>
+                <Markdown content={translation?.analysis || result.report?.detailedAnalysis || "No analysis available"} />
               </motion.div>
             </AccordionContent>
           </AccordionItem>
 
-          <AccordionItem value="conclusion">
-            <AccordionTrigger className="border-l-2 border-cyan-500/30 pl-3 text-left hover:text-cyan-400 transition-colors">Conclusion</AccordionTrigger>
+          <AccordionItem value="conclusion" className="border-l-2 border-primary/20">
+            <AccordionTrigger className="pl-3 text-left hover:text-primary transition-colors">Conclusion</AccordionTrigger>
             <AccordionContent>
               <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.3 }}>
-                <p className="text-muted-foreground leading-relaxed">{translation?.conclusion || result.report?.conclusion || "No conclusion available"}</p>
+                <Markdown content={translation?.conclusion || result.report?.conclusion || "No conclusion available"} />
               </motion.div>
             </AccordionContent>
           </AccordionItem>
 
-          <AccordionItem value="references">
-            <AccordionTrigger className="border-l-2 border-cyan-500/30 pl-3 text-left hover:text-cyan-400 transition-colors">
+          <AccordionItem value="references" className="border-l-2 border-primary/20">
+            <AccordionTrigger className="pl-3 text-left hover:text-primary transition-colors">
               References ({result.report?.references?.length || 0})
             </AccordionTrigger>
             <AccordionContent>

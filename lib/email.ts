@@ -68,11 +68,13 @@ export async function sendEmail({ to, subject, html, text }: SendEmailOptions): 
 }
 
 export function generateOTP(): string {
-  return Math.floor(100000 + Math.random() * 900000).toString();
+  const array = new Uint8Array(3);
+  crypto.getRandomValues(array);
+  return (100000 + (array[0] << 16 | array[1] << 8 | array[2]) % 900000).toString();
 }
 
 export function generateResetToken(): string {
-  return Math.random().toString(36).substring(2) + Date.now().toString(36);
+  return crypto.randomUUID();
 }
 
 export function isEmailConfigured(): boolean {

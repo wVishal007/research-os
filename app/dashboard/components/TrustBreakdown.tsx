@@ -66,15 +66,13 @@ export function TrustBreakdown({
     <div className="neon-card rounded-xl p-4 md:p-6 space-y-6">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2 text-lg" style={{ fontFamily: "var(--font-orbitron)" }}>
-          <Shield className="w-5 h-5 text-violet-400" />
-          <span className="bg-gradient-to-r from-violet-400 to-cyan-400 bg-clip-text text-transparent font-semibold">
-            Trust Score
-          </span>
+          <Shield className="w-5 h-5 text-primary" />
+          <span className="font-semibold">Trust Score</span>
         </div>
         <Badge className={
-          reliability === "high" ? "bg-green-500/20 text-green-400 border-green-500/30" :
-          reliability === "medium" ? "bg-yellow-500/20 text-yellow-400 border-yellow-500/30" :
-          "bg-red-500/20 text-red-400 border-red-500/30"
+          reliability === "high" ? "bg-green-500/20 text-green-500 border-green-500/30" :
+          reliability === "medium" ? "bg-yellow-500/20 text-yellow-500 border-yellow-500/30" :
+          "bg-red-500/20 text-red-500 border-red-500/30"
         }>
           {reliability === "high" ? "High Trust" : reliability === "medium" ? "Medium Trust" : "Low Trust"}
         </Badge>
@@ -84,12 +82,11 @@ export function TrustBreakdown({
         {/* Radial Score */}
         <div className="relative w-24 h-24 flex items-center justify-center shrink-0">
           <svg className="absolute inset-0 w-full h-full -rotate-90" viewBox="0 0 36 36">
-            <circle cx="18" cy="18" r="15.5" fill="none" stroke="rgba(255,255,255,0.06)" strokeWidth="3" />
+            <circle cx="18" cy="18" r="15.5" fill="none" stroke="hsl(var(--muted))" strokeWidth="3" />
             <circle cx="18" cy="18" r="15.5" fill="none"
               stroke={trustScore >= 75 ? "#22c55e" : trustScore >= 50 ? "#eab308" : "#ef4444"}
               strokeWidth="3" strokeLinecap="round"
               strokeDasharray={`${progressPercent} ${100 - progressPercent}`}
-              style={{ filter: `drop-shadow(0 0 6px ${trustScore >= 75 ? "#22c55e" : trustScore >= 50 ? "#eab308" : "#ef4444"})` }}
               className="transition-all duration-1000 ease-out"
             />
           </svg>
@@ -120,8 +117,7 @@ export function TrustBreakdown({
                   </div>
                   <span className={`font-medium ${color}`}>{factor.score}%</span>
                 </div>
-                <Progress value={factor.score} className="h-1.5 bg-white/10"
-                  style={{ background: "rgba(255,255,255,0.1)" }} />
+                <Progress value={factor.score} className="h-1.5" />
               </motion.div>
             );
           })}

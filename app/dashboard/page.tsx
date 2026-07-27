@@ -42,6 +42,9 @@ import { CommunitySection } from "./components/CommunitySection";
 import { PdfChatSection } from "@/components/PdfChatSection";
 import { WebScraper } from "@/components/WebScraper";
 import { HistoryDrawer } from "./components/HistoryDrawer";
+import { FullReportDialog } from "@/components/FullReportDialog";
+import { ThinkingLog } from "@/components/ThinkingLog";
+import { useTypewriter } from "./hooks/useTypewriter";
 
 const SIDEBAR_TABS = [
   { id: "research", icon: FileSearch, label: "Research", shortLabel: "Research" },
@@ -67,6 +70,7 @@ export default function Dashboard() {
   const [tabValue, setTabValue] = useState("report");
   const [activeSideTab, setActiveSideTab] = useState("research");
   const [historyDrawerOpen, setHistoryDrawerOpen] = useState(false);
+  const [reportDialogOpen, setReportDialogOpen] = useState(false);
   const tabsListRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -81,6 +85,7 @@ export default function Dashboard() {
     result: activeResult, displayedResult,
     error,
     sourcesCount, stageMessage, stageDetail,
+    stageHistory,
     liveGraphData,
     testMode, setTestMode,
     validationError, handleStartResearch,
@@ -90,6 +95,12 @@ export default function Dashboard() {
   } = useDashboardState();
 
   const result = displayedResult || activeResult;
+
+  const { displayed: heroTitle } = useTypewriter("Ready to Research", { speed: 35, enabled: !isLoading && !result });
+  const { displayed: heroSubtitle, isTyping: subtitleTyping } = useTypewriter(
+    "Enter your research query to start the autonomous AI research process.",
+    { speed: 15, enabled: !isLoading && !result }
+  );
 
   useEffect(() => {
     if (status === "loading") return;
@@ -132,10 +143,7 @@ export default function Dashboard() {
     } catch (err) { console.error("Report error:", err); return null; }
   };
 
-  const openFullReport = async () => {
-    const data = await fetchReportData();
-    if (data?.success) window.open(URL.createObjectURL(new Blob([data.html], { type: "text/html" })), "_blank");
-  };
+  const openFullReport = () => setReportDialogOpen(true);
 
   const downloadPdf = async () => {
     const data = await fetchReportData();
@@ -421,24 +429,25 @@ export default function Dashboard() {
                       <PublishedContent />
                     </motion.div>
                   ) : result ? (
-                    <motion.div key="results" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -20 }} transition={{ duration: 0.2 }} className="space-y-3 md:space-y-5">
+                    <motion.div key="results" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.3 }} className="space-y-3 md:space-y-5">
                     {/* Stats */}
-                    <div className="flex items-center justify-between gap-3">
+                    <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0, duration: 0.4 }} className="flex items-center justify-between gap-3">
                       <StatsSection result={result} />
                       <PublishButton result={result} />
-                    </div>
+                    </motion.div>
 
                     {/* Agent Graph */}
-                    <div>
-                      <GraphSection nodes={result.graphData?.nodes || liveGraphData.nodes} edges={result.graphData?.edges || liveGraphData.edges} isLoading={isLoading} />
-                    </div>
+                    <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1, duration: 0.4 }}>
+                      <GraphSection nodes={result.graphData?.nodes || liveGraphData.nodes} edges={result.graphData?.edges || liveGraphData.edges} isLoading={isLoading} onRefresh={() => router.refresh()} />
+                    </motion.div>
 
                     {/* Trust */}
-                    <div>
+                    <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2, duration: 0.4 }}>
                       <TrustSection result={result} />
-                    </div>
+                    </motion.div>
 
                     {/* Tabs */}
+                    <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.3, duration: 0.4 }}>
                     <Tabs value={tabValue} onValueChange={setTabValue} className="space-y-1 md:space-y-4">
                       <div className="relative overflow-hidden sticky -top-3 z-10 md:static bg-background md:bg-transparent pt-1 md:pt-0">
                         {/* Mobile dropdown */}
@@ -489,7 +498,12 @@ export default function Dashboard() {
                         <ProgressTab result={result} />
                       </TabsContent>
                     </Tabs>
+                    </motion.div>
 
+                  </motion.div>
+                ) : isLoading ? (
+                  <motion.div key="thinking" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -20 }} transition={{ duration: 0.3 }}>
+                    <ThinkingLog stageHistory={stageHistory} progress={progress} sourcesCount={sourcesCount} />
                   </motion.div>
                 ) : (
                   <motion.div key="empty" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="flex flex-col items-center justify-center py-16 md:py-24 text-center">
@@ -501,10 +515,14 @@ export default function Dashboard() {
                     </div>
                     <h2 className="text-xl md:text-2xl font-bold mb-2" style={{ fontFamily: "var(--font-orbitron)" }}>
                       <span className="bg-gradient-to-r from-cyan-400 via-purple-400 to-pink-400 bg-clip-text text-transparent">
-                        Ready to Research
+                        {heroTitle}
+                        {subtitleTyping && <span className="inline-block w-[2px] h-[0.9em] bg-primary ml-1 align-text-bottom animate-[typewriter-cursor_1s_step-end_infinite]" />}
                       </span>
                     </h2>
-                    <p className="text-muted-foreground max-w-md text-sm md:text-base">Enter your research query to start the autonomous AI research process.</p>
+                    <p className="text-muted-foreground max-w-md text-sm md:text-base min-h-[1.5em]">
+                      {heroSubtitle}
+                      {!heroSubtitle && !subtitleTyping && "\u00A0"}
+                    </p>
                   </motion.div>
                 )}
                 </AnimatePresence>
@@ -522,6 +540,17 @@ export default function Dashboard() {
         onLoadHistory={handleLoadHistory}
         onDeleteQuery={handleDeleteQuery}
       />
+
+      {/* Full Report Dialog */}
+      {result && (
+        <FullReportDialog
+          open={reportDialogOpen}
+          onClose={() => setReportDialogOpen(false)}
+          result={result}
+          onDownloadPdf={downloadPdf}
+          onExportMarkdown={exportMarkdown}
+        />
+      )}
 
       {/* Mobile Bottom Nav */}
       <nav className="fixed bottom-0 left-0 right-0 z-50 md:hidden border-t border-white/5 bg-background/90 backdrop-blur-xl">

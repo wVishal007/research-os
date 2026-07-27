@@ -87,7 +87,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     // Step 4: Save to database
     const analysisId = await saveMLAnalysis({
       userId: userId || "anonymous",
-      id: Math.random().toString(36).substring(2, 15),
+      id: crypto.randomUUID(),
       fileName,
       analysis,
       problemType: problemAnalysis.type,

@@ -1,6 +1,3 @@
-import fs from "fs";
-import path from "path";
-
 export interface FeedbackEntry {
   query: string;
   topic: string;
@@ -20,35 +17,14 @@ export interface FeedbackMemory {
   lastUpdated: string;
 }
 
-const MEMORY_FILE = path.join(process.cwd(), "data", "feedback-memory.json");
+const MAX_ENTRIES = 1000;
+const MAX_RECENT = 100;
+const MAX_FAILURES = 5;
 
-function ensureDataDir(): void {
-  const dir = path.dirname(MEMORY_FILE);
-  if (!fs.existsSync(dir)) {
-    fs.mkdirSync(dir, { recursive: true });
-  }
-}
-
-function loadMemory(): FeedbackMemory {
-  try {
-    if (fs.existsSync(MEMORY_FILE)) {
-      const data = fs.readFileSync(MEMORY_FILE, "utf-8");
-      return JSON.parse(data);
-    }
-  } catch (error) {
-    console.warn("[FeedbackMemory] Failed to load:", error);
-  }
-  return { entries: [], lastUpdated: new Date().toISOString() };
-}
-
-function saveMemory(memory: FeedbackMemory): void {
-  try {
-    ensureDataDir();
-    fs.writeFileSync(MEMORY_FILE, JSON.stringify(memory, null, 2));
-  } catch (error) {
-    console.error("[FeedbackMemory] Failed to save:", error);
-  }
-}
+let memory: FeedbackMemory = {
+  entries: [],
+  lastUpdated: new Date().toISOString(),
+};
 
 export function recordFeedback(
   query: string,
@@ -64,8 +40,6 @@ export function recordFeedback(
   failures: string[] = [],
   correctionsMade: number = 0
 ): void {
-  const memory = loadMemory();
-  
   const entry: FeedbackEntry = {
     query: query.slice(0, 200),
     topic: topic.slice(0, 100),
@@ -81,19 +55,12 @@ export function recordFeedback(
   };
 
   memory.entries.push(entry);
-  
-  if (memory.entries.length > 1000) {
-    memory.entries = memory.entries.slice(-1000);
+
+  if (memory.entries.length > MAX_ENTRIES) {
+    memory.entries = memory.entries.slice(-MAX_ENTRIES);
   }
-  
+
   memory.lastUpdated = new Date().toISOString();
-  saveMemory(memory);
-  
-  console.log("[FeedbackMemory] Recorded:", {
-    query: entry.query.slice(0, 50),
-    trustScore: entry.trustScore,
-    success: entry.success,
-  });
 }
 
 export function getImprovements(): {
@@ -102,8 +69,6 @@ export function getImprovements(): {
   commonFailures: string[];
   avgCorrections: number;
 } {
-  const memory = loadMemory();
-  
   if (memory.entries.length === 0) {
     return {
       avgTrustScore: 0,
@@ -113,8 +78,8 @@ export function getImprovements(): {
     };
   }
 
-  const recentEntries = memory.entries.slice(-100);
-  
+  const recentEntries = memory.entries.slice(-MAX_RECENT);
+
   const totalTrust = recentEntries.reduce((sum, e) => sum + e.trustScore, 0);
   const totalPlagiarism = recentEntries.reduce((sum, e) => sum + e.plagiarismScore, 0);
   const totalCorrections = recentEntries.reduce((sum, e) => sum + e.correctionsMade, 0);
@@ -128,7 +93,7 @@ export function getImprovements(): {
 
   const commonFailures = Array.from(failureCounts.entries())
     .sort((a, b) => b[1] - a[1])
-    .slice(0, 5)
+    .slice(0, MAX_FAILURES)
     .map(([failure]) => failure);
 
   return {
@@ -145,7 +110,7 @@ export function getPromptsAdjustment(): {
   stricterChecks: boolean;
 } {
   const improvements = getImprovements();
-  
+
   return {
     extraSources: improvements.avgTrustScore < 70,
     moreValidation: improvements.commonFailures.includes("validation"),

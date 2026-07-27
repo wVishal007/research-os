@@ -1,4 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/auth";
 import { getCollection } from "@/lib/db/mongodb";
 
 export async function GET(
@@ -31,6 +33,16 @@ export async function GET(
         { success: false, error: "Research not found" },
         { status: 404 }
       );
+    }
+
+    if (!research.published) {
+      const session = await getServerSession(authOptions);
+      if (!session?.user?.id || session.user.id !== research.userId) {
+        return NextResponse.json(
+          { success: false, error: "Research not found" },
+          { status: 404 }
+        );
+      }
     }
 
     const usersCollection = await getCollection("users");

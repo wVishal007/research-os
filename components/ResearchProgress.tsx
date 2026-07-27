@@ -96,7 +96,7 @@ export default function ResearchProgress({
           <AlertCircle className="w-5 h-5" />
           <span className="font-medium">Error</span>
         </div>
-        <p className="text-sm text-red-400 mt-2">{error}</p>
+        <p className="text-sm dark:text-red-400 text-red-600 mt-2">{error}</p>
       </div>
     );
   }
@@ -135,10 +135,10 @@ export default function ResearchProgress({
               {currentStage.icon}
             </motion.div>
             <div className="flex-1">
-              <p className="text-sm font-medium text-white">
+              <p className="text-sm font-medium dark:text-white text-violet-700">
                 {currentStage.emoji} {stageMessage || currentStage.label}
               </p>
-              <p className="text-xs text-violet-300">{detail || currentStage.description}</p>
+              <p className="text-xs dark:text-violet-300 text-violet-600">{detail || currentStage.description}</p>
             </div>
             <motion.span
               animate={{ opacity: [0.5, 1, 0.5] }}

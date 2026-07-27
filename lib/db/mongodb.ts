@@ -320,7 +320,7 @@ export async function saveQuery(
   
   const document = {
     userId,
-    id: Math.random().toString(36).substring(2, 15),
+    id: crypto.randomUUID(),
     query,
     title,
     preview,
@@ -349,6 +349,14 @@ export async function deleteSavedQuery(id: string): Promise<boolean> {
   const collection = await getCollection('saved_queries');
   const result = await collection.deleteOne({ id });
   return result.deletedCount > 0;
+}
+
+/**
+ * Get a single saved query by ID
+ */
+export async function getSavedQuery(id: string): Promise<any | null> {
+  const collection = await getCollection('saved_queries');
+  return collection.findOne({ id });
 }
 
 /**
@@ -798,6 +806,8 @@ export interface AuthUser {
   provider: "google" | "email";
   otp?: string;
   otpExpiry?: Date;
+  otpAttempts?: number;
+  otpLockedUntil?: Date;
   resetToken?: string;
   resetTokenExpiry?: Date;
   faceIdEnabled?: boolean;
@@ -837,6 +847,8 @@ export async function findUserByEmail(email: string): Promise<AuthUser | null> {
     provider: doc.provider || "email",
     otp: doc.otp,
     otpExpiry: doc.otpExpiry,
+    otpAttempts: doc.otpAttempts || 0,
+    otpLockedUntil: doc.otpLockedUntil,
     resetToken: doc.resetToken,
     resetTokenExpiry: doc.resetTokenExpiry,
     createdAt: doc.createdAt,
@@ -863,6 +875,8 @@ export async function findUserById(id: string): Promise<AuthUser | null> {
       provider: doc.provider || "email",
       otp: doc.otp,
       otpExpiry: doc.otpExpiry,
+      otpAttempts: doc.otpAttempts || 0,
+      otpLockedUntil: doc.otpLockedUntil,
       resetToken: doc.resetToken,
       resetTokenExpiry: doc.resetTokenExpiry,
       createdAt: doc.createdAt,
@@ -881,6 +895,37 @@ export async function updateUserOTP(email: string, otp: string, otpExpiry: Date)
     { $set: { otp, otpExpiry, updatedAt: new Date() } }
   );
   return result.modifiedCount > 0;
+}
+
+export async function incrementOTPAttempts(email: string): Promise<{ attempts: number; lockedUntil: Date | null }> {
+  const collection = await getCollection('users');
+  const user = await collection.findOne({ email: email.toLowerCase() });
+  const attempts = ((user as any)?.otpAttempts || 0) + 1;
+  const MAX_ATTEMPTS = 5;
+  const LOCK_MINUTES = 15;
+
+  if (attempts >= MAX_ATTEMPTS) {
+    const lockedUntil = new Date(Date.now() + LOCK_MINUTES * 60 * 1000);
+    await collection.updateOne(
+      { email: email.toLowerCase() },
+      { $set: { otpAttempts: attempts, otpLockedUntil: lockedUntil, updatedAt: new Date() } }
+    );
+    return { attempts, lockedUntil };
+  }
+
+  await collection.updateOne(
+    { email: email.toLowerCase() },
+    { $set: { otpAttempts: attempts, updatedAt: new Date() } }
+  );
+  return { attempts, lockedUntil: null };
+}
+
+export async function resetOTPAttempts(email: string): Promise<void> {
+  const collection = await getCollection('users');
+  await collection.updateOne(
+    { email: email.toLowerCase() },
+    { $set: { otpAttempts: 0, otpLockedUntil: null, updatedAt: new Date() } }
+  );
 }
 
 export async function verifyUserEmail(email: string): Promise<boolean> {

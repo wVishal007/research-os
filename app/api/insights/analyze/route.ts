@@ -1,10 +1,8 @@
 export const dynamic = "force-dynamic";
 
-/**
- * POST /api/insights/analyze
- * Unified insights analysis endpoint
- */
 import { NextRequest, NextResponse } from "next/server";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/auth";
 import { parseCSVText, analyzeCSVData } from "@/lib/insights/parser";
 import { suggestModels, generateMLCode } from "@/lib/ml";
 import { generateAIInsights, generateDataSummary } from "@/lib/insights/ai";
@@ -17,6 +15,11 @@ import { DataSummary } from "@/types/insights";
 
 export async function POST(request: NextRequest) {
   try {
+    const session = await getServerSession(authOptions);
+    if (!session?.user?.id) {
+      return NextResponse.json({ success: false, error: "Unauthorized" }, { status: 401 });
+    }
+
     const formData = await request.formData();
     const file = formData.get("file") as File | null;
     const targetColumn = formData.get("targetColumn") as string | null;

@@ -7,6 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { safeRender } from "@/lib/utils/formatting";
 import { ResearchResult } from "@/lib/types/dashboard";
+import { Markdown } from "@/components/ui/markdown";
 
 interface DissertationTabProps {
   result: ResearchResult;
@@ -73,7 +74,7 @@ export function DissertationTab({ result, query, onResultUpdate }: DissertationT
               <AccordionItem value="abstract">
                 <AccordionTrigger className="border-l-2 border-purple-500/30 pl-3 text-left hover:text-purple-400 transition-colors">Abstract</AccordionTrigger>
                 <AccordionContent>
-                  <p className="text-sm text-muted-foreground leading-relaxed">{safeRender(dissertation.abstract)}</p>
+                  <Markdown content={safeRender(dissertation.abstract)} className="text-sm" />
                 </AccordionContent>
               </AccordionItem>
             )}
@@ -81,7 +82,7 @@ export function DissertationTab({ result, query, onResultUpdate }: DissertationT
               <AccordionItem value="introduction">
                 <AccordionTrigger className="border-l-2 border-purple-500/30 pl-3 text-left hover:text-purple-400 transition-colors">Introduction</AccordionTrigger>
                 <AccordionContent>
-                  <p className="text-sm text-muted-foreground leading-relaxed">{safeRender(dissertation.introduction)}</p>
+                  <Markdown content={safeRender(dissertation.introduction)} className="text-sm" />
                 </AccordionContent>
               </AccordionItem>
             )}
@@ -89,7 +90,7 @@ export function DissertationTab({ result, query, onResultUpdate }: DissertationT
               <AccordionItem value="literature">
                 <AccordionTrigger className="border-l-2 border-purple-500/30 pl-3 text-left hover:text-purple-400 transition-colors">Literature Review</AccordionTrigger>
                 <AccordionContent>
-                  <p className="text-sm text-muted-foreground leading-relaxed">{safeRender(dissertation.literatureReview)}</p>
+                  <Markdown content={safeRender(dissertation.literatureReview)} className="text-sm" />
                 </AccordionContent>
               </AccordionItem>
             )}
@@ -97,7 +98,7 @@ export function DissertationTab({ result, query, onResultUpdate }: DissertationT
               <AccordionItem value="methodology">
                 <AccordionTrigger className="border-l-2 border-purple-500/30 pl-3 text-left hover:text-purple-400 transition-colors">Methodology</AccordionTrigger>
                 <AccordionContent>
-                  <p className="text-sm text-muted-foreground leading-relaxed">{safeRender(dissertation.methodology)}</p>
+                  <Markdown content={safeRender(dissertation.methodology)} className="text-sm" />
                 </AccordionContent>
               </AccordionItem>
             )}
@@ -105,7 +106,7 @@ export function DissertationTab({ result, query, onResultUpdate }: DissertationT
               <AccordionItem value="results">
                 <AccordionTrigger className="border-l-2 border-purple-500/30 pl-3 text-left hover:text-purple-400 transition-colors">Results</AccordionTrigger>
                 <AccordionContent>
-                  <p className="text-sm text-muted-foreground leading-relaxed">{safeRender(dissertation.results)}</p>
+                  <Markdown content={safeRender(dissertation.results)} className="text-sm" />
                 </AccordionContent>
               </AccordionItem>
             )}
@@ -113,7 +114,7 @@ export function DissertationTab({ result, query, onResultUpdate }: DissertationT
               <AccordionItem value="discussion">
                 <AccordionTrigger className="border-l-2 border-purple-500/30 pl-3 text-left hover:text-purple-400 transition-colors">Discussion</AccordionTrigger>
                 <AccordionContent>
-                  <p className="text-sm text-muted-foreground leading-relaxed">{safeRender(dissertation.discussion)}</p>
+                  <Markdown content={safeRender(dissertation.discussion)} className="text-sm" />
                 </AccordionContent>
               </AccordionItem>
             )}
@@ -121,7 +122,7 @@ export function DissertationTab({ result, query, onResultUpdate }: DissertationT
               <AccordionItem value="conclusion">
                 <AccordionTrigger className="border-l-2 border-purple-500/30 pl-3 text-left hover:text-purple-400 transition-colors">Conclusion</AccordionTrigger>
                 <AccordionContent>
-                  <p className="text-sm text-muted-foreground leading-relaxed">{safeRender(dissertation.conclusion)}</p>
+                  <Markdown content={safeRender(dissertation.conclusion)} className="text-sm" />
                 </AccordionContent>
               </AccordionItem>
             )}
