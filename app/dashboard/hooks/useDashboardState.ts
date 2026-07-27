@@ -112,27 +112,15 @@ export function useDashboardState(): UseDashboardState {
                   setCurrentStatus(d.status);
                   setStageMessage(d.message || "");
                   setStageDetail(d.detail || "");
-                  setStageHistory((prev) => {
-                    const lastEntry = prev[prev.length - 1];
-                    if (lastEntry && lastEntry.status === d.status) {
-                      const updated = [...prev];
-                      updated[updated.length - 1] = {
-                        ...lastEntry,
-                        message: d.message || lastEntry.message,
-                        detail: d.detail || lastEntry.detail,
-                      };
-                      return updated;
-                    }
-                    return [
-                      ...prev,
-                      {
-                        status: d.status,
-                        message: d.message || "",
-                        detail: d.detail,
-                        timestamp: Date.now(),
-                      },
-                    ];
-                  });
+                  setStageHistory((prev) => [
+                    ...prev,
+                    {
+                      status: d.status,
+                      message: d.message || "",
+                      detail: d.detail,
+                      timestamp: Date.now(),
+                    },
+                  ]);
                   break;
                 }
                 case "progress":
