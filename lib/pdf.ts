@@ -1,16 +1,15 @@
 import path from "path";
-import { pathToFileURL } from "url";
 
 export async function extractTextFromPdf(buffer: Buffer): Promise<{ text: string; pages: number }> {
   const { getDocument, GlobalWorkerOptions } = await import(
-    "pdfjs-dist/legacy/build/pdf.mjs"
+    "pdfjs-dist/build/pdf.js"
   );
 
   const workerPath = path.join(
     process.cwd(),
-    "node_modules/pdfjs-dist/legacy/build/pdf.worker.min.mjs"
+    "node_modules/pdfjs-dist/build/pdf.worker.js"
   );
-  GlobalWorkerOptions.workerSrc = pathToFileURL(workerPath).href;
+  GlobalWorkerOptions.workerSrc = workerPath;
 
   const loadingTask = getDocument({
     data: new Uint8Array(buffer),
