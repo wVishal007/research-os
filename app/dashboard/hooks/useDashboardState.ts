@@ -3,6 +3,8 @@
 import { useState, useCallback, useEffect, useRef } from "react";
 import type { ResearchDepth, ResearchOutput, AgentStatus, GraphNode, GraphEdge, StreamEvent } from "@/lib/types/research";
 import { normalizeResearch } from "@/lib/normalizer/normalizeResearch";
+import type { ResearchTemplate } from "@/lib/templates";
+import { applyTemplateToQuery } from "@/lib/templates";
 
 export interface StageEntry {
   status: string;
@@ -30,7 +32,9 @@ export interface UseDashboardState {
   testMode: boolean;
   setTestMode: (b: boolean) => void;
   validationError: string | null;
-  handleStartResearch: () => Promise<void>;
+  activeTemplate: ResearchTemplate | null;
+  handleStartResearch: (template?: ResearchTemplate | null) => Promise<void>;
+  submitFollowUp: (parentId: string, followUpQuery: string, followUpDepth: ResearchDepth) => Promise<void>;
   loadHistory: () => Promise<void>;
   loadSavedQueries: () => Promise<void>;
   loadAnalytics: () => Promise<void>;
@@ -58,10 +62,15 @@ export function useDashboardState(): UseDashboardState {
   const [savedQueries, setSavedQueries] = useState<any[]>([]);
   const [analytics, setAnalytics] = useState<any>(null);
   const [stageHistory, setStageHistory] = useState<StageEntry[]>([]);
+  const [activeTemplate, setActiveTemplate] = useState<ResearchTemplate | null>(null);
+  const [parentResearchId, setParentResearchId] = useState<string | null>(null);
 
-  const handleStartResearch = useCallback(async () => {
+  const handleStartResearch = useCallback(async (template?: ResearchTemplate | null) => {
     if (!query.trim()) { setValidationError("Please enter a research query"); return; }
     if (query.length < 5) { setValidationError("Query must be at least 5 characters"); return; }
+
+    const effectiveTemplate = template || activeTemplate;
+    const effectiveQuery = effectiveTemplate ? applyTemplateToQuery(effectiveTemplate, query) : query;
 
     setValidationError(null);
     setIsLoading(true);
@@ -75,12 +84,20 @@ export function useDashboardState(): UseDashboardState {
     setStageDetail("");
     setLiveGraphData({ nodes: [], edges: [] });
     setStageHistory([]);
+    if (template) setActiveTemplate(template);
+
+    // Build request body
+    const requestBody: Record<string, any> = { query: effectiveQuery, depth, useCache: !testMode };
+    if (parentResearchId) {
+      requestBody.parentQueryId = parentResearchId;
+      setParentResearchId(null);
+    }
 
     try {
       const response = await fetch("/api/research/stream", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ query, depth, useCache: !testMode }),
+        body: JSON.stringify(requestBody),
       });
 
       if (!response.ok) throw new Error(`Request failed: ${response.status}`);
@@ -162,7 +179,114 @@ export function useDashboardState(): UseDashboardState {
     } finally {
       setIsLoading(false);
     }
-  }, [query, depth, testMode]);
+  }, [query, depth, testMode, activeTemplate, parentResearchId]);
+
+  const submitFollowUp = useCallback(async (parentId: string, followUpQuery: string, followUpDepth: ResearchDepth) => {
+    if (!followUpQuery.trim()) { setValidationError("Please enter a follow-up query"); return; }
+    if (followUpQuery.length < 5) { setValidationError("Query must be at least 5 characters"); return; }
+
+    setValidationError(null);
+    setIsLoading(true);
+    setError(null);
+    setResult(null);
+    setDisplayedResult(null);
+    setCurrentStatus("planning");
+    setProgress(5);
+    setSourcesCount(0);
+    setStageMessage("");
+    setStageDetail("");
+    setLiveGraphData({ nodes: [], edges: [] });
+    setStageHistory([]);
+    setQuery(followUpQuery);
+    setDepth(followUpDepth);
+
+    try {
+      const response = await fetch("/api/research/stream", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          query: followUpQuery,
+          depth: followUpDepth,
+          useCache: !testMode,
+          parentQueryId: parentId,
+        }),
+      });
+
+      if (!response.ok) throw new Error(`Request failed: ${response.status}`);
+      if (!response.headers.get("content-type")?.includes("text/event-stream")) {
+        throw new Error("Expected SSE stream but got different content type");
+      }
+      const reader = response.body?.getReader();
+      if (!reader) throw new Error("No response body");
+
+      const decoder = new TextDecoder();
+      let buffer = "";
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split("\n");
+        buffer = lines.pop() || "";
+
+        for (const line of lines) {
+          if (line.startsWith("data: ")) {
+            try {
+              const event = JSON.parse(line.slice(6)) as StreamEvent;
+
+              switch (event.type) {
+                case "stage": {
+                  const d = event.data as any;
+                  setCurrentStatus(d.status);
+                  setStageMessage(d.message || "");
+                  setStageDetail(d.detail || "");
+                  setStageHistory((prev) => [
+                    ...prev,
+                    { status: d.status, message: d.message || "", detail: d.detail, timestamp: Date.now() },
+                  ]);
+                  break;
+                }
+                case "progress":
+                  setProgress((event.data as any).progress);
+                  break;
+                case "sources":
+                  setSourcesCount((event.data as any).count);
+                  break;
+                case "graph":
+                  setLiveGraphData(event.data as any);
+                  break;
+                case "complete": {
+                  const data = event.data as any;
+                  if (data?.report) {
+                    setResult(data as ResearchOutput);
+                    setDisplayedResult(data as ResearchOutput);
+                    setCurrentStatus("complete");
+                    setProgress(100);
+                  } else {
+                    setError(data?.error || "Research failed");
+                    setCurrentStatus("error");
+                  }
+                  setIsLoading(false);
+                  break;
+                }
+                case "error":
+                  setError((event.data as any).message);
+                  setCurrentStatus("error");
+                  setIsLoading(false);
+                  break;
+              }
+            } catch (e) { console.error("Parse error:", e); }
+          }
+        }
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "An error occurred");
+      setCurrentStatus("error");
+    } finally {
+      setIsLoading(false);
+    }
+  }, [testMode]);
 
   const handleLoadHistory = useCallback(async (id: string) => {
     try {
@@ -270,7 +394,7 @@ export function useDashboardState(): UseDashboardState {
     sourcesCount, stageMessage, stageDetail,
     stageHistory,
     liveGraphData, testMode, setTestMode,
-    validationError, handleStartResearch,
+    validationError, activeTemplate, handleStartResearch, submitFollowUp,
     loadHistory, loadSavedQueries, loadAnalytics,
     handleLoadHistory,
     history, savedQueries

@@ -230,6 +230,8 @@ export async function saveResearchResult(result: any): Promise<string> {
     contradictionCount: typeof result.contradictionCount === 'number' ? result.contradictionCount : 0,
     executionTime: typeof result.executionTime === 'number' ? result.executionTime : 0,
     graphData: result.graphData || { nodes: [], edges: [] },
+    parentQueryId: result.parentQueryId || null,
+    followUpIndex: typeof result.followUpIndex === 'number' ? result.followUpIndex : 0,
     createdAt: new Date(),
     updatedAt: new Date(),
   };

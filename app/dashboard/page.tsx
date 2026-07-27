@@ -4,7 +4,7 @@ export const dynamic = "force-dynamic";
 export const fetchCache = "force-no-store";
 export const revalidate = 0;
 
-import { useEffect, useState, useRef } from "react";
+import { useEffect, useState, useRef, useCallback } from "react";
 import { useSession, signOut } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -12,7 +12,8 @@ import { motion, AnimatePresence } from "framer-motion";
 import {
   Brain, Loader2, AlertCircle, Zap, History, TrendingUp, LogOut,
   User, FileSearch, BookOpen, BarChart3, Database, Users, Globe,
-  UserPlus, MessageSquare, Settings, Home, Search, Sparkles,
+  UserPlus, MessageSquare, Settings, Home, Search, Sparkles, Command,
+  ArrowRightLeft,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -22,6 +23,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { ToastContainer, toast } from "@/components/Toast";
 import { FollowButton } from "@/components/FollowButton";
 import { ResearchDepth } from "@/lib/types/dashboard";
+import type { ResearchTemplate } from "@/lib/templates";
+import { applyTemplateToQuery } from "@/lib/templates";
 
 import { useDashboardState } from "./hooks/useDashboardState";
 import { StatsSection } from "./components/StatsSection";
@@ -45,6 +48,11 @@ import { HistoryDrawer } from "./components/HistoryDrawer";
 import { FullReportDialog } from "@/components/FullReportDialog";
 import { ThinkingLog } from "@/components/ThinkingLog";
 import { useTypewriter } from "./hooks/useTypewriter";
+import { ResearchTemplates } from "@/components/ResearchTemplates";
+import { CommandPalette } from "@/components/CommandPalette";
+import { NotificationCenter } from "@/components/NotificationCenter";
+import { ResearchComparison } from "@/components/ResearchComparison";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 
 const SIDEBAR_TABS = [
   { id: "research", icon: FileSearch, label: "Research", shortLabel: "Research" },
@@ -71,12 +79,32 @@ export default function Dashboard() {
   const [activeSideTab, setActiveSideTab] = useState("research");
   const [historyDrawerOpen, setHistoryDrawerOpen] = useState(false);
   const [reportDialogOpen, setReportDialogOpen] = useState(false);
+  const [cmdPaletteOpen, setCmdPaletteOpen] = useState(false);
+  const [comparisonOpen, setComparisonOpen] = useState(false);
+  const [comparisonResults, setComparisonResults] = useState<any[]>([]);
+  const [followUpOpen, setFollowUpOpen] = useState(false);
+  const [followUpParentId, setFollowUpParentId] = useState("");
+  const [followUpParentQuery, setFollowUpParentQuery] = useState("");
+  const [followUpParentScore, setFollowUpParentScore] = useState(0);
+  const [followUpQuery, setFollowUpQuery] = useState("");
+  const [followUpDepth, setFollowUpDepth] = useState<ResearchDepth>("medium");
   const tabsListRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const el = tabsListRef.current?.querySelector('[data-state="active"]') as HTMLElement | null;
     el?.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "center" });
   }, [tabValue]);
+
+  useEffect(() => {
+    const handler = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key === "k") {
+        e.preventDefault();
+        setCmdPaletteOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener("keydown", handler);
+    return () => window.removeEventListener("keydown", handler);
+  }, []);
 
   const {
     query, setQuery,
@@ -88,7 +116,7 @@ export default function Dashboard() {
     stageHistory,
     liveGraphData,
     testMode, setTestMode,
-    validationError, handleStartResearch,
+    validationError, activeTemplate, handleStartResearch, submitFollowUp,
     loadHistory, loadSavedQueries, loadAnalytics,
     handleLoadHistory,
     history, savedQueries
@@ -113,6 +141,12 @@ export default function Dashboard() {
     loadSavedQueries();
     if (session) { loadAnalytics(); loadHistory(); }
   }, [session, loadSavedQueries, loadAnalytics, loadHistory]);
+
+  const handleTemplateSelect = (template: ResearchTemplate, queryText: string, templateDepth: ResearchDepth) => {
+    setQuery(queryText);
+    setDepth(templateDepth);
+    setTimeout(() => handleStartResearch(template), 50);
+  };
 
   const handleDeleteQuery = async (id: string) => {
     try { await fetch(`/api/research/queries/${id}`, { method: "DELETE" }); loadSavedQueries(); }
@@ -144,6 +178,17 @@ export default function Dashboard() {
   };
 
   const openFullReport = () => setReportDialogOpen(true);
+
+  const openComparison = async () => {
+    try {
+      const res = await fetch("/api/research/history?limit=20");
+      const data = await res.json();
+      if (data.success && data.results?.length >= 2) {
+        setComparisonResults(data.results);
+        setComparisonOpen(true);
+      }
+    } catch {}
+  };
 
   const downloadPdf = async () => {
     const data = await fetchReportData();
@@ -190,17 +235,29 @@ export default function Dashboard() {
             </div>
 
             <div className="flex items-center gap-1.5 md:gap-3">
+              <button
+                onClick={() => setCmdPaletteOpen(true)}
+                className="hidden sm:flex items-center gap-2 px-3 py-1.5 text-xs text-muted-foreground bg-white/5 border border-white/10 rounded-lg hover:bg-white/10 transition-colors"
+              >
+                <Command className="w-3 h-3" />
+                <span>Search</span>
+                <kbd className="text-[10px] bg-white/5 border border-white/10 px-1 py-0.5 rounded ml-2">⌘K</kbd>
+              </button>
               <Button variant="ghost" size="icon" onClick={() => setHistoryDrawerOpen(true)} title="History" className="w-7 h-7 md:w-9 md:h-9 text-muted-foreground hover:text-cyan-400 md:hidden">
                 <History className="w-3.5 h-3.5 md:w-4 md:h-4" />
               </Button>
               <Button variant="ghost" size="icon" onClick={() => { setActiveSideTab("history"); loadAnalytics(); }} title="Analytics" className="w-7 h-7 md:w-9 md:h-9 text-muted-foreground hover:text-cyan-400">
                 <TrendingUp className="w-3.5 h-3.5 md:w-4 md:h-4" />
               </Button>
+              <Button variant="ghost" size="icon" onClick={openComparison} title="Compare Research" className="w-7 h-7 md:w-9 md:h-9 text-muted-foreground hover:text-cyan-400">
+                <ArrowRightLeft className="w-3.5 h-3.5 md:w-4 md:h-4" />
+              </Button>
               <Button variant="ghost" size="sm" onClick={() => setTestMode(!testMode)}
                 className={`text-xs h-7 md:h-9 ${testMode ? "text-emerald-400 neon-glow-green" : "text-muted-foreground"}`}>
                 <Zap className={`w-3 h-3 md:w-4 md:h-4 mr-1 ${testMode ? "text-emerald-400" : ""}`} />
                 <span className="hidden md:inline">Test</span>
               </Button>
+              <NotificationCenter />
               {session ? (
                 <div className="relative flex items-center gap-1.5 md:gap-2">
                   <button onClick={() => setMenuOpen(!menuOpen)} className="focus:outline-none">
@@ -309,7 +366,7 @@ export default function Dashboard() {
                             <SelectItem value="deep">Deep</SelectItem>
                           </SelectContent>
                         </Select>
-                        <Button onClick={handleStartResearch} disabled={isLoading || !query.trim()} size="sm"
+                        <Button onClick={() => handleStartResearch()} disabled={isLoading || !query.trim()} size="sm"
                           className="bg-gradient-to-r from-violet-600 to-purple-600 hover:from-violet-500 hover:to-purple-500 text-xs">
                           {isLoading ? <Loader2 className="w-3 h-3 animate-spin" /> : "Research"}
                         </Button>
@@ -377,7 +434,7 @@ export default function Dashboard() {
                             <SelectItem value="deep">Deep</SelectItem>
                           </SelectContent>
                         </Select>
-                        <Button onClick={handleStartResearch} disabled={isLoading || !query.trim()} size="sm"
+                        <Button onClick={() => handleStartResearch()} disabled={isLoading || !query.trim()} size="sm"
                           className="bg-gradient-to-r from-violet-600 to-purple-600 text-xs">
                           {isLoading ? <Loader2 className="w-3 h-3 animate-spin" /> : "Research"}
                         </Button>
@@ -433,7 +490,25 @@ export default function Dashboard() {
                     {/* Stats */}
                     <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0, duration: 0.4 }} className="flex items-center justify-between gap-3">
                       <StatsSection result={result} />
-                      <PublishButton result={result} />
+                      <div className="flex items-center gap-2">
+                        <Button
+                          variant="outline" size="sm"
+                          onClick={() => {
+                            setFollowUpParentId(result.id || "");
+                            setFollowUpParentQuery(result.query || query);
+                            setFollowUpParentScore(result.confidenceScore || 0);
+                            setFollowUpQuery("");
+                            setFollowUpDepth(depth);
+                            setFollowUpOpen(true);
+                          }}
+                          className="border-cyan-500/30 text-cyan-400 hover:bg-cyan-500/10 gap-1.5"
+                          disabled={isLoading}
+                        >
+                          <ArrowRightLeft className="w-3 h-3" />
+                          Follow Up
+                        </Button>
+                        <PublishButton result={result} />
+                      </div>
                     </motion.div>
 
                     {/* Agent Graph */}
@@ -506,23 +581,29 @@ export default function Dashboard() {
                     <ThinkingLog stageHistory={stageHistory} progress={progress} sourcesCount={sourcesCount} />
                   </motion.div>
                 ) : (
-                  <motion.div key="empty" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="flex flex-col items-center justify-center py-16 md:py-24 text-center">
-                    <div className="relative mb-6">
-                      <div className="w-16 h-16 md:w-20 md:h-20 rounded-2xl bg-gradient-to-br from-violet-600/20 to-purple-600/20 flex items-center justify-center border border-violet-500/20">
-                        <Brain className="w-8 h-8 md:w-10 md:h-10 text-violet-500" />
+                  <motion.div key="empty" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="space-y-6">
+                    {/* Hero */}
+                    <div className="flex flex-col items-center justify-center py-12 md:py-16 text-center">
+                      <div className="relative mb-6">
+                        <div className="w-16 h-16 md:w-20 md:h-20 rounded-2xl bg-gradient-to-br from-violet-600/20 to-purple-600/20 flex items-center justify-center border border-violet-500/20">
+                          <Brain className="w-8 h-8 md:w-10 md:h-10 text-violet-500" />
+                        </div>
+                        <div className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-cyan-400 animate-glow-pulse" />
                       </div>
-                      <div className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-cyan-400 animate-glow-pulse" />
+                      <h2 className="text-xl md:text-2xl font-bold mb-2" style={{ fontFamily: "var(--font-orbitron)" }}>
+                        <span className="bg-gradient-to-r from-cyan-400 via-purple-400 to-pink-400 bg-clip-text text-transparent">
+                          {heroTitle}
+                          {subtitleTyping && <span className="inline-block w-[2px] h-[0.9em] bg-primary ml-1 align-text-bottom animate-[typewriter-cursor_1s_step-end_infinite]" />}
+                        </span>
+                      </h2>
+                      <p className="text-muted-foreground max-w-md text-sm md:text-base min-h-[1.5em]">
+                        {heroSubtitle}
+                        {!heroSubtitle && !subtitleTyping && "\u00A0"}
+                      </p>
                     </div>
-                    <h2 className="text-xl md:text-2xl font-bold mb-2" style={{ fontFamily: "var(--font-orbitron)" }}>
-                      <span className="bg-gradient-to-r from-cyan-400 via-purple-400 to-pink-400 bg-clip-text text-transparent">
-                        {heroTitle}
-                        {subtitleTyping && <span className="inline-block w-[2px] h-[0.9em] bg-primary ml-1 align-text-bottom animate-[typewriter-cursor_1s_step-end_infinite]" />}
-                      </span>
-                    </h2>
-                    <p className="text-muted-foreground max-w-md text-sm md:text-base min-h-[1.5em]">
-                      {heroSubtitle}
-                      {!heroSubtitle && !subtitleTyping && "\u00A0"}
-                    </p>
+
+                    {/* Templates */}
+                    <ResearchTemplates onSelectTemplate={handleTemplateSelect} isLoading={isLoading} />
                   </motion.div>
                 )}
                 </AnimatePresence>
@@ -574,6 +655,99 @@ export default function Dashboard() {
       </nav>
 
       <ToastContainer />
+
+      <CommandPalette
+        isOpen={cmdPaletteOpen}
+        onClose={() => setCmdPaletteOpen(false)}
+        onNavigate={(tabId) => {
+          setActiveSideTab(tabId);
+          if (tabId === "history") loadAnalytics();
+        }}
+        onNewResearch={() => { setQuery(""); }}
+        history={history}
+        onLoadHistory={handleLoadHistory}
+      />
+
+      <ResearchComparison
+        results={comparisonResults}
+        isOpen={comparisonOpen}
+        onClose={() => setComparisonOpen(false)}
+      />
+
+      {/* Follow-Up Dialog */}
+      <Dialog open={followUpOpen} onOpenChange={setFollowUpOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>
+              <span className="flex items-center gap-2">
+                <ArrowRightLeft className="w-4 h-4 text-cyan-400" />
+                Follow Up Research
+              </span>
+            </DialogTitle>
+          </DialogHeader>
+
+          <div className="space-y-4 py-2">
+            {/* Parent context */}
+            <div className="rounded-lg border border-cyan-500/20 bg-cyan-500/5 p-3 space-y-1.5">
+              <p className="text-[10px] uppercase tracking-wider text-cyan-400 font-medium">Following up on</p>
+              <p className="text-sm font-medium line-clamp-2">{followUpParentQuery}</p>
+              <p className="text-xs text-muted-foreground">Confidence: {followUpParentScore}%</p>
+            </div>
+
+            {/* New query input */}
+            <div className="space-y-1.5">
+              <label className="text-xs font-medium text-muted-foreground">Your follow-up question</label>
+              <Input
+                placeholder="What deeper question do you want to explore?"
+                value={followUpQuery}
+                onChange={(e) => setFollowUpQuery(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && followUpQuery.trim().length >= 5 && !isLoading) {
+                    submitFollowUp(followUpParentId, followUpQuery, followUpDepth);
+                    setFollowUpOpen(false);
+                  }
+                }}
+                className="neon-input"
+                autoFocus
+                disabled={isLoading}
+              />
+            </div>
+
+            {/* Depth selector */}
+            <div className="flex items-center gap-3">
+              <label className="text-xs text-muted-foreground">Depth</label>
+              <Select value={followUpDepth} onValueChange={(v) => setFollowUpDepth(v as ResearchDepth)}>
+                <SelectTrigger className="w-[120px] h-8 text-xs bg-white/5 border-white/10">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="basic">Basic</SelectItem>
+                  <SelectItem value="medium">Medium</SelectItem>
+                  <SelectItem value="deep">Deep</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+
+          <DialogFooter>
+            <Button variant="ghost" size="sm" onClick={() => setFollowUpOpen(false)}>
+              Cancel
+            </Button>
+            <Button
+              size="sm"
+              onClick={() => {
+                submitFollowUp(followUpParentId, followUpQuery, followUpDepth);
+                setFollowUpOpen(false);
+              }}
+              disabled={isLoading || followUpQuery.trim().length < 5}
+              className="bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500"
+            >
+              {isLoading ? <Loader2 className="w-3 h-3 animate-spin mr-1" /> : <ArrowRightLeft className="w-3 h-3 mr-1" />}
+              Start Follow-Up
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
