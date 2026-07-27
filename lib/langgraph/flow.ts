@@ -268,6 +268,9 @@ function runPlannerStep(
           searchTerms: state.query.split(" ").slice(0, 10),
         };
       }
+      const sq = state.plannerOutput.subQuestions.length;
+      const st = state.plannerOutput.searchTerms.length;
+      emit("stage", { status: "planning", message: `Identified ${sq} sub-questions, ${st} search terms`, detail: `Terms: ${state.plannerOutput.searchTerms.slice(0, 4).join(", ")}${st > 4 ? "..." : ""}` });
       return state.plannerOutput;
     });
 }
@@ -295,6 +298,7 @@ function runResearchStep(
       state.sourcesCount = sources.length;
       state.sources = sources;
       emit("sources", { count: sources.length, detail: `Found ${sources.length} unique sources` });
+      emit("stage", { status: "researching", message: `${iterations} iterations complete — ${sources.length} unique sources gathered`, detail: `${result.findings.length} findings across ${sources.length} sources` });
 
       updateNodeStatus(graphData, "researcher", "complete", 0);
       emit("graph", { ...graphData });
@@ -348,6 +352,11 @@ async function runFactCheckAndContradiction(
   state.factCheckResult = factCheckResult;
   state.contradictionResult = contradictionResult;
 
+  const claimCount = factCheckResult.validatedClaims?.length || 0;
+  const reliability = Math.round(factCheckResult.overallReliability || 0);
+  const contradictions = contradictionResult.contradictions?.length || 0;
+  emit("stage", { status: "fact_checking", message: `${claimCount} claims verified — ${reliability}% reliability`, detail: `${contradictions} contradiction${contradictions !== 1 ? "s" : ""} detected` });
+
   updateNodeStatus(graphData, "fact-checker", "complete", 0);
   updateNodeStatus(graphData, "contradiction", "complete", 0);
   emit("graph", { ...graphData });
@@ -375,11 +384,12 @@ function runReflectionStep(
       reflectionScore: preliminaryConfidence,
     };
     updateNodeStatus(graphData, "reflection", "skipped", 0);
+    emit("stage", { status: "reflecting", message: `Confidence ${Math.round(preliminaryConfidence)}% — reflection skipped`, detail: "Quality threshold met, proceeding to synthesis" });
     emit("graph", { ...graphData });
     return Promise.resolve(reflectionResult);
   }
 
-  emit("stage", { status: "reflecting", message: "Reflecting on findings..." });
+  emit("stage", { status: "reflecting", message: "Reflecting on findings...", detail: `Confidence ${Math.round(preliminaryConfidence)}% — running self-critique` });
 
   return withTimeout(
     reflectionAgent(
@@ -406,7 +416,7 @@ function runSynthesisStep(
   graphData: AgentGraphData,
   emit: (type: StreamEventType, data: unknown) => void,
 ): Promise<SynthesisResult> {
-  emit("stage", { status: "synthesizing", message: "Synthesizing insights..." });
+  emit("stage", { status: "synthesizing", message: "Synthesizing insights...", detail: "Merging research threads into coherent analysis" });
 
   const ragContextPromise = ragContextManager.enhanceResearch(
     state.query,
@@ -467,7 +477,7 @@ async function runReportGeneration(
     limitations: synthesisResult.limitations,
   });
 
-  emit("stage", { status: "generating_report", message: "Writing comprehensive report..." });
+  emit("stage", { status: "generating_report", message: "Writing comprehensive report...", detail: "Composing sections: summary, analysis, findings, conclusion" });
 
   const hasContent = synthesisContent.length > 200;
 
@@ -589,6 +599,7 @@ async function runValidationStep(
   state.validationPassed = validatorResult.success;
   updatePipelineStep(state, "validator", validatorResult.success);
   updateNodeStatus(graphData, "validator", "complete", 0);
+  emit("stage", { status: "validating", message: validatorResult.success ? "Structure validation passed" : "Validation issues detected", detail: validatorResult.error || "All required sections present" });
   emit("graph", { ...graphData });
 
   console.log("[Pipeline] Validation result:", { passed: validatorResult.success, errors: validatorResult.error });
@@ -615,6 +626,7 @@ async function runPlagiarismCheck(
 
   updatePipelineStep(state, "plagiarism", true);
   updateNodeStatus(graphData, "plagiarism", "complete", 0);
+  emit("stage", { status: "checking_plagiarism", message: `Originality scan complete — ${Math.round(state.plagiarismScore)}% unique`, detail: state.needsRewrite ? "Rewrite recommended" : "Content passes originality check" });
   emit("graph", { ...graphData });
 
   console.log("[Pipeline] Plagiarism score:", state.plagiarismScore);
@@ -691,6 +703,7 @@ async function runTrustScoreStep(
 
   updatePipelineStep(state, "trust-score", true);
   updateNodeStatus(graphData, "trust-score", "complete", 0);
+  emit("stage", { status: "computing_trust_score", message: `Trust: ${state.trustScore}/100 | Confidence: ${state.confidenceScore}%`, detail: `Sources: ${state.sourcesCount} | Reliability: ${state.sourceReliability}% | Conflicts: ${state.contradictionCount}` });
   emit("graph", { ...graphData });
 
   console.log("[Pipeline] Trust score computed:", {
@@ -716,6 +729,10 @@ async function runDebateStep(
   state.debateResult = debateResult;
   updatePipelineStep(state, "debate", true);
   updateNodeStatus(graphData, "debate", "complete", 0);
+  const proCount = debateResult.forPosition?.arguments?.length || 0;
+  const conCount = debateResult.againstPosition?.arguments?.length || 0;
+  const verdict = debateResult.judgeAnalysis?.winner || "balanced";
+  emit("stage", { status: "debate_mode", message: `Debate complete — Pro: ${proCount} | Con: ${conCount} | Verdict: ${verdict}`, detail: debateResult.judgeAnalysis?.reasoning?.slice(0, 80) || "Adversarial analysis finished" });
   emit("graph", { ...graphData });
 
   console.log("[Pipeline] Debate result:", {
@@ -945,6 +962,7 @@ export async function runResearchFlow(
 
     updateNodeStatus(graphData, "output-formatter", "complete", 0);
     updatePipelineStep(state, "output-formatter", true);
+    emit("stage", { status: "formatting_output", message: "Output formatted and ready", detail: "Final structure and metadata applied" });
 
     emitProgress(emit, state, 98, "debate_mode");
     updateNodeStatus(graphData, "debate", "active", 0);

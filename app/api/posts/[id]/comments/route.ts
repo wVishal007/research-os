@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
-import { addComment, getComments, deleteComment } from "@/lib/db/mongodb";
+import { addComment, getComments, deleteComment, getCollection, findUserById } from "@/lib/db/mongodb";
+import { createNotification } from "@/lib/notifications";
 
 /**
  * GET /api/posts/[id]/comments - Get comments for a post
@@ -57,6 +58,24 @@ export async function POST(
       userId: session.user.id,
       content: content.trim(),
     });
+
+    // Notify post owner on comment
+    try {
+      const { ObjectId } = await import("mongodb");
+      const posts = await getCollection("posts");
+      const post = await posts.findOne({ _id: new ObjectId(postId) });
+      if (post && post.userId !== session.user.id) {
+        const actor = await findUserById(session.user.id);
+        createNotification({
+          userId: post.userId,
+          actorId: session.user.id,
+          actorName: actor?.name || "Someone",
+          actorImage: actor?.image,
+          type: "comment",
+          message: `commented on your post: "${content.trim().slice(0, 50)}${content.trim().length > 50 ? "..." : ""}"`,
+        });
+      }
+    } catch {}
 
     return NextResponse.json({
       success: true,

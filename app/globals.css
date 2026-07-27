@@ -483,6 +483,10 @@
   0%, 100% { opacity: 1; }
   50% { opacity: 0; }
 }
+@keyframes terminal-blink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0; }
+}
 [data-theme-preset="cyberpunk"] .typewriter-cursor::after {
   content: '|';
   animation: typewriter-cursor 1s step-end infinite;

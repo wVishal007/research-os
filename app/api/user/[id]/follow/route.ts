@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { followUser, unfollowUser, isFollowing, findUserById, findUserByEmail } from "@/lib/db/mongodb";
+import { createNotification } from "@/lib/notifications";
 
 async function resolveUserId(session: { user?: { email?: string } } | null): Promise<string | null> {
   if (!session?.user?.email) return null;
@@ -53,6 +54,18 @@ export async function POST(
         { status: 500 }
       );
     }
+
+    // Notify the target user
+    const actorUser = await findUserById(userId);
+    createNotification({
+      userId: targetUserId,
+      actorId: userId,
+      actorName: actorUser?.name || "Someone",
+      actorImage: actorUser?.image,
+      type: "follow",
+      message: "started following you",
+      link: `/user/${userId}`,
+    });
 
     return NextResponse.json({
       success: true,

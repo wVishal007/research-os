@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { runResearchFlow, StreamEvent, ProgressCallback } from '@/lib/langgraph/flow';
-import { saveResearchResult, saveCachedResearch, getCachedResearch } from '@/lib/db/mongodb';
+import { saveResearchResult, saveCachedResearch, getCachedResearch, getResearchResult } from '@/lib/db/mongodb';
 import { isTestMode } from '@/lib/config';
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth';
@@ -99,6 +99,7 @@ interface ResearchRequest {
   query: string;
   depth: 'basic' | 'medium' | 'deep';
   useCache?: boolean;
+  parentQueryId?: string;
 }
 
 export async function POST(
@@ -188,9 +189,26 @@ export async function POST(
         };
 
         try {
+          // ── Build query with follow-up context ──────────────
+          let effectiveQuery = body.query;
+          let followUpIndex = 0;
+          if (body.parentQueryId) {
+            try {
+              const parentResult = await getResearchResult(body.parentQueryId);
+              if (parentResult) {
+                const parentSummary = parentResult.report?.executiveSummary || parentResult.report?.title || '';
+                const parentQuery = parentResult.query || '';
+                effectiveQuery = `Previous research context (query: "${parentQuery}"):\n${parentSummary.slice(0, 1500)}\n\nFollow-up research question: ${body.query}`;
+                followUpIndex = (parentResult.followUpIndex || 0) + 1;
+              }
+            } catch (ctxErr) {
+              console.error('[SSE] Failed to load parent context:', ctxErr);
+            }
+          }
+
           sendEvent({ type: 'stage', data: { status: 'planning', message: 'Planning research strategy...' } });
 
-          const researchResult = await runResearchFlow(body.query, depth, onProgress);
+          const researchResult = await runResearchFlow(effectiveQuery, depth, onProgress);
 
           if (!researchResult.success) {
             sendEvent({ type: 'error', data: { message: researchResult.state.error || 'Research failed' } });
@@ -241,6 +259,8 @@ export async function POST(
               ...normalized,
               plannerOutput: researchResult.state.plannerOutput,
               executionTime: researchResult.executionTime,
+              parentQueryId: body.parentQueryId || null,
+              followUpIndex,
             });
             console.log('[SSE] Saved to MongoDB, id:', savedId);
           } catch (dbError) {
