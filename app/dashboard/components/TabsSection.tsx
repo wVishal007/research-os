@@ -18,6 +18,7 @@ interface TabsSectionProps {
   onOpenReport: () => void;
   onDownload: () => void;
   onExportMarkdown: () => void;
+  onViewHtml: () => void;
   graphNodes: any[];
   graphEdges: any[];
   onDissertationUpdate: (result: ResearchResult) => void;
@@ -31,6 +32,7 @@ export function TabsSection({
   onOpenReport,
   onDownload,
   onExportMarkdown,
+  onViewHtml,
   graphNodes,
   graphEdges,
   onDissertationUpdate,
@@ -147,7 +149,7 @@ export function TabsSection({
         </TabsList>
 
         <TabsContent value="report">
-          <ReportTab result={result} onOpenReport={onOpenReport} onDownload={onDownload} onExportMarkdown={onExportMarkdown} />
+          <ReportTab result={result} onOpenReport={onOpenReport} onDownload={onDownload} onExportMarkdown={onExportMarkdown} onViewHtml={onViewHtml} />
         </TabsContent>
 
         <TabsContent value="sources">

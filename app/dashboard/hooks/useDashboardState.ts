@@ -39,6 +39,7 @@ export interface UseDashboardState {
   loadSavedQueries: () => Promise<void>;
   loadAnalytics: () => Promise<void>;
   handleLoadHistory: (id: string) => Promise<void>;
+  resetResearch: () => void;
   history: any[];
   savedQueries: any[];
 }
@@ -288,6 +289,23 @@ export function useDashboardState(): UseDashboardState {
     }
   }, [testMode]);
 
+  const resetResearch = useCallback(() => {
+    setQuery("");
+    setResult(null);
+    setDisplayedResult(null);
+    setIsLoading(false);
+    setCurrentStatus("idle");
+    setProgress(0);
+    setError(null);
+    setValidationError(null);
+    setSourcesCount(0);
+    setStageMessage("");
+    setStageDetail("");
+    setStageHistory([]);
+    setLiveGraphData({ nodes: [], edges: [] });
+    setActiveTemplate(null);
+  }, []);
+
   const handleLoadHistory = useCallback(async (id: string) => {
     try {
       const response = await fetch(`/api/research/history?id=${id}`);
@@ -397,6 +415,7 @@ export function useDashboardState(): UseDashboardState {
     validationError, activeTemplate, handleStartResearch, submitFollowUp,
     loadHistory, loadSavedQueries, loadAnalytics,
     handleLoadHistory,
+    resetResearch,
     history, savedQueries
   };
 }

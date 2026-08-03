@@ -19,9 +19,10 @@ interface ReportTabProps {
   onOpenReport: () => void;
   onDownload: () => void;
   onExportMarkdown: () => void;
+  onViewHtml: () => void;
 }
 
-export function ReportTab({ result, onOpenReport, onDownload, onExportMarkdown }: ReportTabProps) {
+export function ReportTab({ result, onOpenReport, onDownload, onExportMarkdown, onViewHtml }: ReportTabProps) {
   const [targetLang, setTargetLang] = useState<LanguageCode>("hi");
   const [isTranslating, setIsTranslating] = useState(false);
   const [translation, setTranslation] = useState<{
@@ -95,6 +96,10 @@ export function ReportTab({ result, onOpenReport, onDownload, onExportMarkdown }
               <Download className="w-4 h-4 mr-1 md:mr-2" />
               <span className="hidden sm:inline">Download</span>
               <span className="sm:hidden">PDF</span>
+            </Button>
+            <Button variant="outline" size="sm" onClick={onViewHtml} className="hover:border-violet-400/30 hover:bg-violet-500/5 transition-all">
+              <Globe className="w-4 h-4 md:mr-1" />
+              <span className="hidden md:inline">HTML</span>
             </Button>
             <Button variant="outline" size="sm" onClick={onExportMarkdown} className="hover:border-violet-400/30 hover:bg-violet-500/5 transition-all">
               <Download className="w-4 h-4 md:mr-1" />

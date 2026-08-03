@@ -3,6 +3,9 @@ import { StringOutputParser } from "@langchain/core/output_parsers";
 import { ChatPromptTemplate } from "@langchain/core/prompts";
 import { createFastModel } from "../model";
 import { validateAndCleanOutput } from "../utils";
+import { composeMarkdownReport } from "@/lib/report/markdown";
+
+export { composeMarkdownReport };
 
 const ReportResultSchema = z.object({
   title: z.string().default(""),
@@ -57,7 +60,17 @@ CRITICAL — STRICT MINIMUM LENGTH REQUIREMENTS for every field:
 TOTAL CONTENT MUST EXCEED 4000 WORDS. Write with academic rigor and specific evidence.
 
 Use this research data: {synthesisContent}.
-Return ONLY JSON format with title, executive_summary, introduction, key_findings (array of 5-8 plain strings, NOT objects — each string is a detailed 150-250 word finding), detailed_analysis, implications, limitations, conclusion, references array, originality_score (0-100), and citation_map (object mapping [n] to source URL or name).`
+Return ONLY JSON format with title, executive_summary, introduction, key_findings (array of 5-8 plain strings, NOT objects — each string is a detailed 150-250 word finding), detailed_analysis, implications, limitations, conclusion, references array, originality_score (0-100), citation_map (object mapping [n] to source URL or name), and markdown.
+
+IMPORTANT — the markdown field MUST be a complete, standalone Markdown document of the full report, rendered for direct HTML preview:
+- Start with a "# " H1 title
+- Use "## " H2 for each major section (Executive Summary, Introduction, Key Findings, Detailed Analysis, Implications, Limitations, Conclusion, References)
+- Use "### " H3 for subheadings inside sections
+- Emphasize important terms with **bold**
+- Use numbered or bulleted lists where enumerating items
+- Add [n] inline citations tied to the references list
+- Use blank lines between paragraphs and sections (proper line breaks)
+The markdown must reproduce the ENTIRE report content, not a summary.`
 );
 
 export interface ReportResult {
@@ -132,17 +145,36 @@ function parseReportResult(text: string, fallbackQuery: string): ReportResult {
         const d = zodResult.data;
         originalityScore = d.originalityScore ?? d.originality_score ?? 75;
         citationMap = d.citationMap ?? d.citation_map ?? {};
+        const title = d.title || fallbackQuery;
+        const executiveSummary = d.executiveSummary || d.executive_summary || "";
+        const introduction = d.introduction || "";
+        const keyFindings = d.keyFindings.length > 0 ? d.keyFindings : (d.key_findings || []);
+        const detailedAnalysis = d.detailedAnalysis || d.detailed_analysis || "";
+        const implications = d.implications || "";
+        const limitations = d.limitations || "";
+        const conclusion = d.conclusion || "";
+        const references = d.references || [];
         return {
-          title: d.title || fallbackQuery,
-          executiveSummary: d.executiveSummary || d.executive_summary || "",
-          introduction: d.introduction || "",
-          keyFindings: d.keyFindings.length > 0 ? d.keyFindings : (d.key_findings || []),
-          detailedAnalysis: d.detailedAnalysis || d.detailed_analysis || "",
-          implications: d.implications || "",
-          limitations: d.limitations || "",
-          conclusion: d.conclusion || "",
-          references: d.references || [],
-          markdown: text,
+          title,
+          executiveSummary,
+          introduction,
+          keyFindings,
+          detailedAnalysis,
+          implications,
+          limitations,
+          conclusion,
+          references,
+          markdown: d.markdown || composeMarkdownReport({
+            title,
+            executiveSummary,
+            introduction,
+            keyFindings,
+            detailedAnalysis,
+            implications,
+            limitations,
+            conclusion,
+            references,
+          }),
           originalityScore,
           citationMap,
         };
@@ -161,17 +193,39 @@ function parseReportResult(text: string, fallbackQuery: string): ReportResult {
         citationMap = cleaned.citationMap as Record<string, string>;
       }
       
+      const title = (cleaned.title as string) || fallbackQuery;
+      const executiveSummary = (cleaned.executive_summary as string) || (cleaned.executiveSummary as string) || "";
+      const introduction = (cleaned.introduction as string) || "";
+      const keyFindings = Array.isArray(cleaned.key_findings) ? cleaned.key_findings as string[] : Array.isArray(cleaned.keyFindings) ? cleaned.keyFindings as string[] : [];
+      const detailedAnalysis = (cleaned.detailed_analysis as string) || (cleaned.detailedAnalysis as string) || "";
+      const implications = (cleaned.implications as string) || "";
+      const limitations = (cleaned.limitations as string) || "";
+      const conclusion = (cleaned.conclusion as string) || "";
+      const references = Array.isArray(cleaned.references) ? cleaned.references as string[] : [];
+      const markdown = typeof cleaned.markdown === "string" && cleaned.markdown.trim()
+        ? cleaned.markdown
+        : composeMarkdownReport({
+            title,
+            executiveSummary,
+            introduction,
+            keyFindings,
+            detailedAnalysis,
+            implications,
+            limitations,
+            conclusion,
+            references,
+          });
       return {
-        title: (cleaned.title as string) || fallbackQuery,
-        executiveSummary: (cleaned.executive_summary as string) || (cleaned.executiveSummary as string) || "",
-        introduction: (cleaned.introduction as string) || "",
-        keyFindings: Array.isArray(cleaned.key_findings) ? cleaned.key_findings as string[] : Array.isArray(cleaned.keyFindings) ? cleaned.keyFindings as string[] : [],
-        detailedAnalysis: (cleaned.detailed_analysis as string) || (cleaned.detailedAnalysis as string) || "",
-        implications: (cleaned.implications as string) || "",
-        limitations: (cleaned.limitations as string) || "",
-        conclusion: (cleaned.conclusion as string) || "",
-        references: Array.isArray(cleaned.references) ? cleaned.references as string[] : [],
-        markdown: text,
+        title,
+        executiveSummary,
+        introduction,
+        keyFindings,
+        detailedAnalysis,
+        implications,
+        limitations,
+        conclusion,
+        references,
+        markdown,
         originalityScore,
         citationMap,
       };
@@ -230,7 +284,17 @@ function parseReportResult(text: string, fallbackQuery: string): ReportResult {
     limitations: limitations || "Limitations include scope and available data.",
     conclusion: conclusion || "Further research is needed to explore these findings.",
     references,
-    markdown: text,
+    markdown: composeMarkdownReport({
+      title,
+      executiveSummary: executiveSummary || text.slice(0, 400),
+      introduction: introduction || text.slice(0, 800),
+      keyFindings: keyFindings.length > 0 ? keyFindings : ["Comprehensive findings from research analysis"],
+      detailedAnalysis: detailedAnalysis || text.slice(0, 1500),
+      implications: implications || "Research has significant implications for practice and policy.",
+      limitations: limitations || "Limitations include scope and available data.",
+      conclusion: conclusion || "Further research is needed to explore these findings.",
+      references,
+    }),
     originalityScore,
     citationMap,
   };
