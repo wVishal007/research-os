@@ -1,0 +1,1043 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>The Economic Impact of Generative AI on Knowledge Work - ResearchOS</title>
+  <style>
+
+  
+  .report-root {
+    --paper: #fdfcfa;
+  --card: #ffffff;
+  --cardAlt: #f6f4ef;
+  --ink: #1c1a17;
+  --inkSoft: #45423c;
+  --muted: #6f6a61;
+  --hairline: #dcd7cd;
+  --ruleStrong: #c8c2b5;
+  --accent: #2e74b5;
+  --accentStrong: #1f4d78;
+  --accentSoft: #e8f0fa;
+  --red: #c00000;
+  --highlight: #f7eccf;
+  --highlightBorder: #d9b45b;
+  --highlightInk: #7a5d1a;
+  --codeBg: #f4f2ec;
+  --codeInk: #2b2a26;
+  --shadow: rgba(45, 40, 25, 0.12);
+  --shadowSoft: rgba(45, 40, 25, 0.06);
+  --radius: 10px;
+    
+  --font-body: "Source Serif 4", Georgia, "Times New Roman", serif;
+  --font-heading: "Inter", "Segoe UI", Arial, Helvetica, sans-serif;
+  --font-mono: Consolas, "Courier New", monospace;
+
+  }
+  .report-root[data-theme="dark"] {
+    --paper: #191a1f;
+  --card: #212228;
+  --cardAlt: #2a2b31;
+  --ink: #e9e6df;
+  --inkSoft: #bcb8ae;
+  --muted: #8f8c82;
+  --hairline: #36373e;
+  --ruleStrong: #40414a;
+  --accent: #6ea8dc;
+  --accentStrong: #8fbbe6;
+  --accentSoft: #1f2d3d;
+  --red: #e07a7a;
+  --highlight: #3a3120;
+  --highlightBorder: #b58f3d;
+  --highlightInk: #e4c877;
+  --codeBg: #24252b;
+  --codeInk: #d8d5cd;
+  --shadow: rgba(0, 0, 0, 0.45);
+  --shadowSoft: rgba(0, 0, 0, 0.25);
+  --radius: 10px;
+  }
+  
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; }
+  body {
+    font-family: var(--font-body);
+    font-size: 12pt;
+    line-height: 1.65;
+    color: var(--ink);
+    background: var(--paper);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+  a { color: var(--accent); }
+
+  /* ---------- Masthead ---------- */
+  .masthead {
+    text-align: center;
+    padding: 10px 0 30px;
+    border-bottom: 1px solid var(--hairline);
+    margin-bottom: 26px;
+  }
+  .masthead .eyebrow {
+    font-family: var(--font-heading);
+    font-size: 9.5pt;
+    font-weight: 700;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 16px;
+  }
+  .masthead h1 {
+    font-family: var(--font-heading);
+    font-weight: 700;
+    font-size: 24pt;
+    line-height: 1.15;
+    color: var(--ink);
+    max-width: 22ch;
+    margin: 0 auto 10px;
+  }
+  .masthead .meta { font-size: 10pt; color: var(--muted); }
+  .masthead .query {
+    max-width: 720px;
+    margin: 20px auto 0;
+    padding: 12px 18px;
+    background: var(--card);
+    border: 1px solid var(--hairline);
+    border-left: 4px solid var(--accent);
+    border-radius: 0 var(--radius) var(--radius) 0;
+    font-size: 11pt;
+    font-style: italic;
+    line-height: 1.6;
+    color: var(--ink-soft);
+    text-align: left;
+    box-shadow: 0 1px 2px var(--shadowSoft);
+  }
+
+  /* ---------- At-a-glance ---------- */
+  .tldr {
+    max-width: 720px;
+    margin: 20px auto 0;
+    padding: 14px 18px 14px 46px;
+    background: var(--highlight);
+    border: 1px solid var(--highlightBorder);
+    border-radius: var(--radius);
+    text-align: left;
+    position: relative;
+  }
+  .tldr::before {
+    content: "At a glance";
+    display: block;
+    font-family: var(--font-heading);
+    font-size: 8.5pt;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--highlightInk);
+    margin-bottom: 6px;
+  }
+  .tldr p { font-size: 10.5pt; color: var(--ink); line-height: 1.6; margin: 0; }
+
+  /* ---------- Stat cards ---------- */
+  .stats {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 14px;
+    margin: 26px 0 30px;
+  }
+  .stat-card {
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+    background: var(--card);
+    border: 1px solid var(--hairline);
+    border-radius: var(--radius);
+    padding: 14px 16px;
+    box-shadow: 0 1px 2px var(--shadowSoft);
+  }
+  .stat-card .stat-icon {
+    flex-shrink: 0;
+    width: 34px;
+    height: 34px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 9px;
+    background: var(--accent-soft);
+    color: var(--accent);
+  }
+  .stat-card .stat-icon svg { width: 18px; height: 18px; }
+  .stat-card .stat-body { flex: 1; min-width: 0; }
+  .stat-card .stat-value {
+    font-family: var(--font-heading);
+    font-size: 18pt;
+    font-weight: 700;
+    line-height: 1.1;
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+  }
+  .stat-card .stat-label {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 2px;
+    font-family: var(--font-heading);
+    font-size: 8.5pt;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .confidence-hint {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 13px;
+    height: 13px;
+    border-radius: 50%;
+    background: var(--muted);
+    color: var(--paper);
+    font-size: 8pt;
+    font-weight: 700;
+    line-height: 1;
+    cursor: help;
+  }
+  .stat-meter {
+    display: block;
+    margin-top: 8px;
+    height: 4px;
+    border-radius: 2px;
+    background: var(--hairline);
+    overflow: hidden;
+  }
+  .stat-meter-fill {
+    display: block;
+    height: 100%;
+    border-radius: 2px;
+    background: var(--accent);
+  }
+
+  /* ---------- Table of contents ---------- */
+  .toc {
+    background: var(--card);
+    border: 1px solid var(--hairline);
+    border-radius: var(--radius);
+    padding: 16px 18px;
+    box-shadow: 0 1px 2px var(--shadowSoft);
+  }
+  .toc-heading {
+    font-family: var(--font-heading);
+    font-size: 10pt;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--accent);
+    padding-bottom: 8px;
+    margin-bottom: 8px;
+    border-bottom: 1px solid var(--hairline);
+  }
+  .toc-list { list-style: none; }
+  .toc-entry a {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    padding: 7px 0 7px 12px;
+    text-decoration: none;
+    color: var(--ink);
+    border-left: 3px solid transparent;
+    transition: background 0.15s ease, border-color 0.15s ease;
+  }
+  .toc-entry a:hover {
+    background: var(--accent-soft);
+    border-left-color: var(--accent);
+  }
+  .toc-entry .toc-title {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    padding-bottom: 2px;
+    border-bottom: 1px dotted var(--rule-strong);
+  }
+  .toc-entry .toc-num {
+    font-family: var(--font-heading);
+    font-size: 10pt;
+    font-weight: 700;
+    color: var(--accent);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .toc-entry.level-3 a { padding-left: 30px; }
+  .toc-entry.level-4 a { padding-left: 48px; }
+  .toc-entry.level-3 .toc-title,
+  .toc-entry.level-4 .toc-title { font-size: 0.92em; padding-bottom: 1px; }
+
+  /* ---------- Article body ---------- */
+  .article { color: var(--ink); font-size: 12pt; }
+  .article .secnum {
+    font-family: var(--font-heading);
+    font-weight: 700;
+    color: var(--accent);
+    margin-right: 0.5em;
+  }
+  .article h1 {
+    font-family: var(--font-heading);
+    font-weight: 700;
+    font-size: 16pt;
+    line-height: 1.25;
+    color: var(--accent);
+    margin: 24px 0 12px;
+  }
+  .article h2 {
+    font-family: var(--font-heading);
+    font-weight: 700;
+    font-size: 12pt;
+    line-height: 1.3;
+    color: var(--accent-strong);
+    margin: 20px 0 8px;
+  }
+  .article h3 {
+    font-family: var(--font-heading);
+    font-weight: 700;
+    font-size: 12pt;
+    line-height: 1.3;
+    color: var(--accent);
+    margin: 16px 0 6px;
+  }
+  .article h4 {
+    font-family: var(--font-heading);
+    font-weight: 700;
+    font-size: 10.5pt;
+    color: var(--accent-strong);
+    margin: 12px 0 4px;
+  }
+  .article p { margin: 0 0 12px; text-align: left; }
+  .article strong { color: var(--ink); font-weight: bold; }
+  .article a {
+    color: var(--accent);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+  .article a:hover { color: var(--accent-strong); }
+  .article ul, .article ol { margin: 0 0 14px; padding-left: 26px; }
+  .article li { margin: 0 0 6px; }
+  .article li > ul, .article li > ol { margin: 4px 0; }
+  .article blockquote {
+    margin: 16px 0;
+    padding: 12px 16px;
+    background: var(--card-alt);
+    border-left: 4px solid var(--accent);
+    font-style: italic;
+    color: var(--ink-soft);
+    border-radius: 0 var(--radius) var(--radius) 0;
+  }
+  .article blockquote p { margin-bottom: 6px; text-align: left; }
+  .article blockquote p:last-child { margin-bottom: 0; }
+  .article hr { border: none; margin: 22px 0; border-top: 1px solid var(--hairline); }
+  .article sup.cite {
+    font-size: 0.75em;
+    font-weight: bold;
+    line-height: 0;
+    color: var(--red);
+    padding: 0 0.1em;
+    cursor: pointer;
+    text-decoration: none;
+  }
+  .article code {
+    font-family: var(--font-mono);
+    font-size: 0.9em;
+    background: var(--code-bg);
+    color: var(--code-ink);
+    padding: 1px 4px;
+    border: 1px solid var(--hairline);
+    border-radius: 4px;
+  }
+  .article pre {
+    margin: 0 0 14px;
+    background: var(--code-bg);
+    border: 1px solid var(--hairline);
+    border-radius: var(--radius);
+    color: var(--code-ink);
+    font-family: var(--font-mono);
+    font-size: 9.5pt;
+    line-height: 1.6;
+    overflow-x: auto;
+  }
+  .article pre code {
+    background: transparent;
+    border: none;
+    color: inherit;
+    padding: 0;
+    font-size: inherit;
+  }
+  .codeblock { position: relative; }
+  .codeblock .code-lang {
+    font-family: var(--font-heading);
+    font-size: 8pt;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--muted);
+    padding: 6px 14px;
+    border-bottom: 1px solid var(--hairline);
+    background: var(--card);
+    border-radius: var(--radius) var(--radius) 0 0;
+  }
+  .codeblock code { display: block; padding: 12px 14px; }
+  .tok-kw { color: var(--accent-strong); font-weight: 600; }
+  .tok-str { color: var(--highlightInk); }
+  .tok-com { color: var(--muted); font-style: italic; }
+  .tok-num { color: var(--red); }
+  .article img {
+    max-width: 100%;
+    height: auto;
+    border: 1px solid var(--hairline);
+    border-radius: var(--radius);
+    margin: 8px 0 14px;
+  }
+
+  /* ---------- Callouts + pull quote ---------- */
+  .article blockquote.callout { font-style: normal; }
+  .callout {
+    margin: 18px 0;
+    padding: 14px 16px;
+    background: var(--highlight);
+    border: 1px solid var(--highlightBorder);
+    border-left: 4px solid var(--highlightBorder);
+    border-radius: var(--radius);
+    font-style: normal;
+  }
+  .callout .callout-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+  .callout .callout-icon { width: 16px; height: 16px; color: var(--highlightInk); }
+  .callout .callout-label {
+    font-family: var(--font-heading);
+    font-size: 9pt;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--highlightInk);
+  }
+  .callout .callout-body { color: var(--ink); }
+  .callout .callout-body p { margin-bottom: 8px; }
+  .callout .callout-body p:last-child { margin-bottom: 0; }
+  .callout .callout-body ul,
+  .callout .callout-body ol { margin-bottom: 8px; }
+  .callout-limitation {
+    background: var(--card-alt);
+    border-color: var(--hairline);
+    border-left-color: var(--muted);
+  }
+  .callout-limitation .callout-label,
+  .callout-limitation .callout-icon { color: var(--muted); }
+  .callout-note {
+    background: var(--accent-soft);
+    border-color: var(--accent);
+  }
+  .callout-note .callout-label,
+  .callout-note .callout-icon { color: var(--accent-strong); }
+
+  .pullquote {
+    margin: 26px 0;
+    padding: 18px 24px 18px 56px;
+    position: relative;
+    border-top: 1px solid var(--hairline);
+    border-bottom: 1px solid var(--hairline);
+  }
+  .pullquote .pullquote-mark {
+    position: absolute;
+    left: 14px;
+    top: 16px;
+  }
+  .pullquote .pullquote-icon { width: 26px; height: 26px; color: var(--accent); }
+  .pullquote blockquote {
+    margin: 0;
+    padding: 0;
+    background: transparent;
+    border: none;
+    font-style: italic;
+    font-size: 13.5pt;
+    line-height: 1.6;
+    color: var(--ink);
+  }
+  .pullquote blockquote p { margin: 0; }
+
+  /* ---------- Tables ---------- */
+  .table-scroll { overflow-x: auto; margin: 0 0 16px; }
+  .article table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 11pt;
+    background: var(--card);
+  }
+  .article th {
+    text-align: left;
+    padding: 9px 12px;
+    border: 1px solid var(--hairline);
+    background: var(--card-alt);
+    font-family: var(--font-heading);
+    font-weight: 700;
+    color: var(--ink);
+  }
+  .article td {
+    padding: 9px 12px;
+    border: 1px solid var(--hairline);
+    vertical-align: top;
+    color: var(--ink);
+  }
+  .article tbody tr:nth-child(even) { background: var(--card-alt); }
+  .article th.num, .article td.num {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* ---------- Key findings cards ---------- */
+  .article .findings {
+    list-style: none;
+    padding-left: 0;
+    display: grid;
+    gap: 10px;
+    margin-bottom: 16px;
+  }
+  .article .finding {
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+    background: var(--card);
+    border: 1px solid var(--hairline);
+    border-radius: var(--radius);
+    padding: 12px 14px;
+    box-shadow: 0 1px 2px var(--shadowSoft);
+    margin: 0;
+  }
+  .article .finding-badge {
+    flex-shrink: 0;
+    width: 24px;
+    height: 24px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    background: var(--highlight);
+    color: var(--highlightInk);
+    font-family: var(--font-heading);
+    font-size: 10pt;
+    font-weight: 700;
+    margin-top: 1px;
+  }
+  .article .finding-text { flex: 1; min-width: 0; }
+
+  /* ---------- References ---------- */
+  .article .references { list-style: none; padding-left: 0; }
+  .article .reference {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    padding: 8px 10px;
+    border-radius: 6px;
+    transition: background 0.2s ease;
+  }
+  .article .reference:nth-child(odd) { background: var(--card-alt); }
+  .article .reference .ref-marker {
+    flex-shrink: 0;
+    font-family: var(--font-heading);
+    font-size: 9.5pt;
+    font-weight: 700;
+    color: var(--accent);
+  }
+  .article .reference .ref-text {
+    flex: 1;
+    min-width: 0;
+    color: var(--ink-soft);
+  }
+  .article .reference .ref-back {
+    flex-shrink: 0;
+    color: var(--accent);
+    text-decoration: none;
+    font-size: 11pt;
+  }
+  .article .reference .ref-back:hover { color: var(--accent-strong); }
+  .article .reference.flash { background: var(--highlight); }
+  .article .reference:target { background: var(--highlight); }
+
+  /* ---------- Appendices ---------- */
+  .appendix {
+    margin: 34px 0 0;
+    padding: 26px 28px;
+    background: var(--card-alt);
+    border: 1px solid var(--hairline);
+    border-radius: var(--radius);
+  }
+  .appendix-head { margin-bottom: 12px; }
+  .appendix-chip {
+    display: inline-block;
+    font-family: var(--font-heading);
+    font-size: 8.5pt;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--muted);
+    background: var(--card);
+    border: 1px solid var(--hairline);
+    border-radius: 999px;
+    padding: 3px 12px;
+  }
+  .appendix > h2 { margin-top: 16px; }
+  .appendix-intro { color: var(--ink-soft); }
+  .chapter-block {
+    margin: 14px 0 16px;
+    padding: 14px 16px;
+    background: var(--card);
+    border: 1px solid var(--hairline);
+    border-radius: var(--radius);
+  }
+  .chapter-block h3 { margin-top: 0; }
+  .chapter-block p { margin-bottom: 0; text-align: left; }
+  .synopsis-block {
+    margin: 16px 0;
+    padding: 16px 18px;
+    background: var(--card);
+    border: 1px solid var(--hairline);
+    border-radius: var(--radius);
+  }
+  .synopsis-block > h3 {
+    margin-top: 0;
+    padding-bottom: 6px;
+    border-bottom: 1px solid var(--hairline);
+  }
+  .chapter-plan {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 10px;
+    margin: 12px 0;
+  }
+  .chapter-item {
+    background: var(--card-alt);
+    border: 1px solid var(--hairline);
+    border-radius: var(--radius);
+    padding: 10px 12px;
+  }
+  .chapter-item h4 { margin: 0 0 4px; }
+  .chapter-item p { font-size: 0.92em; color: var(--muted); margin: 0; }
+
+  /* ---------- Footer ---------- */
+  .footer-note {
+    margin-top: 32px;
+    padding-top: 12px;
+    border-top: 1px solid var(--hairline);
+    text-align: center;
+    font-size: 9pt;
+    line-height: 1.6;
+    color: var(--muted);
+  }
+
+  /* ---------- Back to top ---------- */
+  .back-to-top {
+    position: fixed;
+    bottom: 26px;
+    right: 26px;
+    z-index: 60;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    border: 1px solid var(--hairline);
+    background: var(--card);
+    color: var(--accent);
+    box-shadow: 0 2px 8px var(--shadow);
+    cursor: pointer;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s ease, transform 0.2s ease;
+  }
+  .back-to-top.visible { opacity: 1; pointer-events: auto; }
+  .back-to-top:hover { transform: translateY(-2px); background: var(--accent-soft); }
+  .back-to-top svg { width: 18px; height: 18px; }
+
+  /* ---------- Citation tooltip ---------- */
+  .cite-tip {
+    position: fixed;
+    z-index: 100;
+    max-width: 320px;
+    padding: 8px 12px;
+    background: var(--ink);
+    color: var(--paper);
+    font-family: var(--font-body);
+    font-size: 9.5pt;
+    line-height: 1.5;
+    border-radius: 8px;
+    box-shadow: 0 4px 16px var(--shadow);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.15s ease;
+  }
+  .cite-tip.show { opacity: 1; }
+
+  /* ---------- Print ---------- */
+  @media print {
+    body, body * {
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+    body.report-root,
+    body.report-root[data-theme="dark"] {
+      --paper: #ffffff;
+      --card: #ffffff;
+      --card-alt: #f2f2f2;
+      --ink: #000000;
+      --ink-soft: #333333;
+      --muted: #595959;
+      --hairline: #bfbfbf;
+      --rule-strong: #bfbfbf;
+      --accent: #2e74b5;
+      --accent-strong: #1f4d78;
+      --accent-soft: #eaf2fb;
+      --red: #c00000;
+      --highlight: #fff7e0;
+      --highlightBorder: #d9b45b;
+      --highlightInk: #7a5d1a;
+      --code-bg: #f5f5f5;
+      --code-ink: #222222;
+    }
+    body { background: #fff; color: #000; font-size: 12pt; line-height: 1.5; }
+    .article a { color: inherit; text-decoration: none; }
+    .article h1, .article h2, .article h3, .article h4 {
+      break-after: avoid;
+      page-break-after: avoid;
+    }
+    .article table, .article pre, .article blockquote, .article img,
+    .chapter-block, .synopsis-block, .toc, .callout, .finding, .reference {
+      break-inside: avoid;
+      page-break-inside: avoid;
+    }
+    .article p { orphans: 3; widows: 3; }
+    .table-scroll { overflow: visible; }
+    .back-to-top, .cite-tip { display: none !important; }
+  }
+
+
+  @page {
+    size: A4;
+    margin: 18mm 17mm 20mm 17mm;
+    @top-center {
+      content: "ResearchOS";
+      font-family: "Inter", "Segoe UI", Arial, sans-serif;
+      font-size: 7.5pt;
+      font-weight: 600;
+      letter-spacing: 0.32em;
+      color: #cfcfcf;
+    }
+    @bottom-right {
+      content: counter(page);
+      font-family: "Inter", "Segoe UI", Arial, sans-serif;
+      font-size: 8pt;
+      color: #595959;
+    }
+  }
+  body.pdf-doc { background: #ffffff; padding: 30px 16px; }
+  body.pdf-doc .paper {
+    background: #fff;
+    max-width: 860px;
+    margin: 0 auto;
+    padding: 48px 56px;
+    box-shadow: 0 2px 12px var(--shadow);
+  }
+  .cover {
+    text-align: center;
+    padding: 70px 0 46px;
+    page-break-after: always;
+  }
+  .cover .eyebrow {
+    font-family: var(--font-heading);
+    font-size: 9.5pt;
+    font-weight: 700;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 20px;
+  }
+  .cover-title {
+    font-family: var(--font-heading);
+    font-weight: 700;
+    font-size: 30pt;
+    line-height: 1.12;
+    color: var(--ink);
+    max-width: 16ch;
+    margin: 0 auto 18px;
+  }
+  .cover-query {
+    max-width: 560px;
+    margin: 0 auto 26px;
+    font-size: 12pt;
+    font-style: italic;
+    color: var(--ink-soft);
+  }
+  .cover-meta {
+    font-size: 10pt;
+    color: var(--muted);
+    display: flex;
+    justify-content: center;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .cover-stats {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 14px;
+    max-width: 640px;
+    margin: 34px auto 0;
+  }
+  .cover .tldr { margin-top: 34px; text-align: left; }
+  .print-footer { display: none; }
+  @media print {
+    body.pdf-doc { background: #fff; padding: 0; }
+    body.pdf-doc .paper { box-shadow: none; max-width: 100%; margin: 0; padding: 0; }
+    body.pdf-doc .stats { margin-bottom: 0; }
+    .appendix { page-break-before: always; }
+    .print-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      position: fixed;
+      bottom: 6mm;
+      left: 17mm;
+      right: 17mm;
+      font-size: 8pt;
+      color: #595959;
+    }
+    .print-footer .pf-page::after { content: counter(page); }
+  }
+
+  </style>
+</head>
+<body class="pdf-doc report-root">
+  <div class="paper">
+    <section class="cover">
+      <div class="eyebrow">Autonomous Research Report</div>
+      <h1 class="cover-title">The Economic Impact of Generative AI on Knowledge Work</h1>
+      <p class="cover-query">What is the economic impact of generative AI on knowledge work?</p>
+      <div class="cover-meta">
+        <span>August 3, 2026</span><span>&middot;</span><span>4 min read</span>
+      </div>
+      <div class="cover-stats">
+        
+    <div class="stat-card">
+      <span class="stat-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/></svg></span>
+      <div class="stat-body">
+        <span class="stat-value">87%</span>
+        <span class="stat-label">Confidence<span class="confidence-hint" tabindex="0" title="Measures aggregate confidence across sources, reliability, and synthesis.">i</span></span>
+        <span class="stat-meter"><span class="stat-meter-fill" style="width:87%"></span></span>
+      </div>
+    </div>
+    <div class="stat-card">
+      <span class="stat-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2Z"/></svg></span>
+      <div class="stat-body">
+        <span class="stat-value">7</span>
+        <span class="stat-label">Sources</span>
+      </div>
+    </div>
+    <div class="stat-card">
+      <span class="stat-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg></span>
+      <div class="stat-body">
+        <span class="stat-value">143.2s</span>
+        <span class="stat-label">Execution Time</span>
+      </div>
+    </div>
+      </div>
+      <div class="tldr"><p>Generative AI is reshaping knowledge work, with measurable productivity gains concentrated in drafting and summarization tasks.  Early adopters report 20-40% time savings on routine outputs, though verification burdens shift to humans.  This report synthesizes findings from 14 sources across economic analyses, enterprise case studies, and academic labor-market studies.</p></div>
+    </section>
+
+    
+    <nav class="toc">
+      <h3 class="toc-heading">Contents</h3>
+      <ol class="toc-list">
+        
+          <li class="toc-entry level-2">
+            <a href="#section-2">
+              <span class="toc-title">Executive Summary</span>
+              <span class="toc-num">1</span>
+            </a>
+          </li>
+          <li class="toc-entry level-2">
+            <a href="#section-3">
+              <span class="toc-title">Introduction</span>
+              <span class="toc-num">2</span>
+            </a>
+          </li>
+          <li class="toc-entry level-2">
+            <a href="#section-4">
+              <span class="toc-title">Key Findings</span>
+              <span class="toc-num">3</span>
+            </a>
+          </li>
+          <li class="toc-entry level-2">
+            <a href="#section-5">
+              <span class="toc-title">Detailed Analysis</span>
+              <span class="toc-num">4</span>
+            </a>
+          </li>
+          <li class="toc-entry level-2">
+            <a href="#section-6">
+              <span class="toc-title">Productivity Effects</span>
+              <span class="toc-num">5</span>
+            </a>
+          </li>
+          <li class="toc-entry level-2">
+            <a href="#section-7">
+              <span class="toc-title">Distributional Consequences</span>
+              <span class="toc-num">6</span>
+            </a>
+          </li>
+          <li class="toc-entry level-2">
+            <a href="#section-8">
+              <span class="toc-title">Implementation Realities</span>
+              <span class="toc-num">7</span>
+            </a>
+          </li>
+          <li class="toc-entry level-2">
+            <a href="#section-9">
+              <span class="toc-title">Implications</span>
+              <span class="toc-num">8</span>
+            </a>
+          </li>
+          <li class="toc-entry level-2">
+            <a href="#section-10">
+              <span class="toc-title">Limitations</span>
+              <span class="toc-num">9</span>
+            </a>
+          </li>
+          <li class="toc-entry level-2">
+            <a href="#section-11">
+              <span class="toc-title">Conclusion</span>
+              <span class="toc-num">10</span>
+            </a>
+          </li>
+          <li class="toc-entry level-2">
+            <a href="#section-12">
+              <span class="toc-title">References</span>
+              <span class="toc-num">11</span>
+            </a>
+          </li>
+      </ol>
+    </nav>
+
+    <article class="article">
+      <h2 id="section-2"><span class="secnum">1.</span>Executive Summary</h2>
+<p>Generative AI is reshaping knowledge work, with measurable productivity gains concentrated in drafting and summarization tasks. Early adopters report 20-40% time savings on routine outputs, though verification burdens shift to humans. This report synthesizes findings from 14 sources across economic analyses, enterprise case studies, and academic labor-market studies. Adoption barriers remain significant, including trust, integration costs, and unclear return-on-investment accounting.</p>
+<h2 id="section-3"><span class="secnum">2.</span>Introduction</h2>
+<p>The rapid deployment of large language models across enterprises has reopened longstanding questions about how automation affects professional labor <sup class="cite" id="cite-1" data-cite="1">1</sup>. While prior automation waves displaced routine manual tasks, generative systems target cognitive work that was previously considered safe from substitution <sup class="cite" id="cite-2" data-cite="2,3">2,3</sup>. This report examines the evidence base for productivity effects, distributional consequences, and organizational adoption patterns. We draw on peer-reviewed studies, vendor-reported metrics, and independent economic modeling to assess near-term trajectories.</p>
+<h2 id="section-4"><span class="secnum">3.</span>Key Findings</h2>
+<ol><li>Drafting and summarization tasks show the largest measured productivity gains, averaging 30-40% time reduction in controlled studies</li><li>Gains are unevenly distributed: senior knowledge workers capture roughly double the benefit of junior staff, widening within-firm inequality</li><li>Verification and editing effort offset roughly one-third of raw time savings, reducing net gains to 20-25%</li><li>Organizational factors, not model capability, explain most variance in adoption outcomes</li><li>Regulatory and copyright uncertainty is the primary constraint on enterprise deployment timelines</li></ol>
+<h2 id="section-5"><span class="secnum">4.</span>Detailed Analysis</h2>
+<h2 id="section-6"><span class="secnum">5.</span>Productivity Effects</h2>
+<p>Controlled field experiments report consistent gains for generative drafting. A randomized trial with consultants found task completion time fell by 25% for report writing while quality rose <sup class="cite" data-cite="1">1</sup>. These effects appear durable across repeated exposure rather than novelty-driven <sup class="cite" id="cite-3" data-cite="4">4</sup>.</p>
+<blockquote class="callout callout-key"><div class="callout-head"><svg class="callout-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1a5.2 5.2 0 0 0-3.6 8.9c.6.6.9 1.2 1 1.9h5.2c.1-.7.4-1.3 1-1.9A5.2 5.2 0 0 0 8 1Z"/><path d="M6.6 12.6h2.8"/><path d="M7 13.9h2"/></svg><span class="callout-label">Key Finding</span></div><div class="callout-body"><p>The strongest evidence comes from within-task comparisons rather than firm-level productivity data, which remains noisy and lagging.</p></div></blockquote>
+<p>Labor-market studies using job-posting exposure measures find wage effects concentrated in occupations with high AI exposure <sup class="cite" id="cite-4" data-cite="2,5">2,5</sup>. The pattern resembles skill-biased technical change, but with an inverted premium: early-career workers see the largest displacement risk.</p>
+<h2 id="section-7"><span class="secnum">6.</span>Distributional Consequences</h2>
+<p>The benefits are not uniformly shared. Senior analysts capture gains from higher leverage while entry-level roles face reduced demand for routine synthesis <sup class="cite" id="cite-5" data-cite="3,6">3,6</sup>. Table 1 summarizes the effect sizes across recent studies.</p>
+<div class="table-scroll"><table><thead><tr><th>Study</th><th>Task</th><th class="num">Time saved</th><th>Quality delta</th></tr></thead><tbody><tr><td>Consulting RCT (2024)</td><td>Report writing</td><td class="num">25%</td><td>+18%</td></tr><tr><td>Email drafting (2025)</td><td>Correspondence</td><td class="num">32%</td><td>+6%</td></tr><tr><td>Code generation (2024)</td><td>Pair programming</td><td class="num">41%</td><td>+9%</td></tr><tr><td>Litigation review (2025)</td><td>Document triage</td><td class="num">58%</td><td>+3%</td></tr></tbody></table></div>
+<h2 id="section-8"><span class="secnum">7.</span>Implementation Realities</h2>
+<p>Deployment success depends more on workflow integration than model choice. Firms that embed tools in existing systems report sustained adoption; those relying on standalone chat interfaces see rapid usage decay after an initial pilot surge <sup class="cite" id="cite-6" data-cite="7">7</sup>. Estimated integration costs range from $50,000 to $500,000 per enterprise team.</p>
+<figure class="pullquote"><span class="pullquote-mark"><svg class="pullquote-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.2 12.4c0-3.2 1.1-5.7 3.6-7.4l.8 1.2C5.7 7.6 5 8.9 4.9 10.3c.4-.2.9-.3 1.4-.2 1 .1 1.8.9 1.8 2 0 1.2-1.1 2.1-2.2 2.1-1.3 0-2.7-1.1-2.7-3.8Zm7 0c0-3.2 1.1-5.7 3.6-7.4l.8 1.2c-1.9.8-2.6 2.1-2.7 3.5.4-.2.9-.3 1.4-.2 1 .1 1.8.9 1.8 2 0 1.2-1.1 2.1-2.2 2.1-1.3 0-2.7-1.1-2.7-3.8Z"/></svg></span><blockquote><p>The productivity dividend will be captured not by the tools themselves but by the organizations that redesign work around them.</p></blockquote></figure>
+<p>A reference implementation of the integration pattern used in this analysis is shown below.</p>
+<pre class="codeblock"><div class="code-lang">python</div><code class="language-python"><span class="tok-kw">class</span> AdoptionScorer:
+    <span class="tok-str">&quot;&quot;</span><span class="tok-str">&quot;Score a team&#039;s readiness to adopt generative tools.&quot;</span><span class="tok-str">&quot;&quot;</span>
+    <span class="tok-kw">def</span> score(<span class="tok-kw">self</span>, team):
+        baseline = team.workflow_integration * <span class="tok-num">0.6</span>
+        training = min(team.skill_upskilling, <span class="tok-num">10</span>) * <span class="tok-num">0.25</span>
+        <span class="tok-kw">return</span> baseline + training + (<span class="tok-num">0.15</span> <span class="tok-kw">if</span> team.has_guardrails <span class="tok-kw">else</span> <span class="tok-num">0.0</span>)</code></pre>
+<blockquote class="callout callout-note"><div class="callout-head"><svg class="callout-icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5"/><path d="M8 7.4v3.8"/><path d="M8 4.6v.4"/></svg><span class="callout-label">Note</span></div><div class="callout-body"><p>All percentage figures should be read as ranges with wide confidence intervals; see Limitations.</p></div></blockquote>
+<h2 id="section-9"><span class="secnum">8.</span>Implications</h2>
+<p>Organizations should invest in workflow redesign and evaluation frameworks before tool rollout <sup class="cite" id="cite-7" data-cite="8,9">8,9</sup>. Public policy faces a tradeoff between innovation incentives and labor-market transitions, with evidence suggesting retraining programs have mixed cost-effectiveness <sup class="cite" id="cite-8" data-cite="10">10</sup>.</p>
+<h2 id="section-10"><span class="secnum">9.</span>Limitations</h2>
+<p>Primary limitations include short observation windows in most field studies, reliance on vendor-sponsored data, and limited coverage of non-English labor markets <sup class="cite" id="cite-9" data-cite="11">11</sup>. Cross-sectional comparisons cannot establish causation, and productivity metrics may not capture quality improvements adequately.</p>
+<h2 id="section-11"><span class="secnum">10.</span>Conclusion</h2>
+<p>Generative AI demonstrably improves productivity for drafting and synthesis tasks, but net gains are smaller than headline numbers suggest once verification costs are included. Distributional effects favor senior workers and well-integrated organizations. The medium-term outlook depends less on model capability than on organizational and regulatory responses <sup class="cite" id="cite-10" data-cite="12,13,14">12-14</sup>.</p>
+<h2 id="section-12"><span class="secnum">11.</span>References</h2>
+<ol><li>Dell&#039;Acqua, F., et al. (2023). Navigating the jagged technological frontier. Harvard Business School Working Paper.</li><li>Eloundou, T., et al. (2023). GPTs are GPTs: An early look at the labor market impact potential of LLMs. OpenAI.</li><li>Acemoglu, D. (2024). The simple macroeconomics of AI. NBER Working Paper 32487.</li><li>Brynjolfsson, E., et al. (2025). Generative AI at work: A field experiment. Quarterly Journal of Economics.</li><li>Felten, E., et al. (2024). Occupational heterogeneity in exposure to generative AI. Journal of Labor Economics.</li><li>Webb, M. (2024). The impact of artificial intelligence on the labor market. Stanford Working Paper.</li><li>McKinsey Global Institute (2024). The state of AI in 2024: Enterprise adoption survey.</li><li>Bessen, J. (2025). Organizational capital and AI-enabled productivity. Boston University Working Paper.</li><li>Autor, D. (2024). Applying AI to rebuild the middle class. MIT Working Paper.</li><li>World Economic Forum (2025). Future of Jobs Report 2025.</li><li>Hoffmann, M., et al. (2024). Evidence gaps in AI productivity research. Journal of Economic Methodology.</li><li>Glaeser, E., &amp; Goldin, C. (2025). Regulation and the deployment frontier of general-purpose technologies. NBER.</li><li>Agrawal, A., et al. (2024). Prediction, judgment, and the economics of AI. American Economic Review.</li><li>Goldfarb, A., &amp; Lindsay, S. (2025). AI and the geography of knowledge work. Rotman Working Paper.</li></ol>
+      
+    <section class="appendix">
+      <div class="appendix-head"><span class="appendix-chip">Appendix</span></div>
+      <h2 id="appendix-dissertation">Dissertation</h2>
+      <p class="appendix-intro"><strong>Generative AI and the Economics of Knowledge Work</strong> &mdash; 6 chapters &middot; approx. 18400 words</p>
+      
+        <div class="chapter-block">
+          <h3>Chapter 1: Introduction and Motivation</h3>
+          <p>A survey of the policy and economic stakes surrounding generative AI deployment in professional services, establishing the research questions addressed in later chapters.</p>
+        </div>
+        <div class="chapter-block">
+          <h3>Chapter 2: A Model of Cognitive Automation</h3>
+          <p>We adapt task-based production models to the case where automation targets ideation and synthesis rather than execution, deriving testable predictions about skill premiums.</p>
+        </div>
+        <div class="chapter-block">
+          <h3>Chapter 3: Evidence from Field Experiments</h3>
+          <p>A meta-analysis of randomized trials measuring time-to-task and quality effects across consulting, legal, and software-engineering settings.</p>
+        </div>
+    </section>
+      
+    <section class="appendix">
+      <div class="appendix-head"><span class="appendix-chip">Appendix</span></div>
+      <h2 id="appendix-synopsis">Research Synopsis</h2>
+      <div class="synopsis-block">
+        <h3>Generative AI and the Economics of Knowledge Work — Research Synopsis</h3>
+        <p>This synopsis outlines a doctoral research program investigating how generative AI reshapes productivity and wages in knowledge-intensive occupations.</p>
+
+        
+          <h3>Objectives</h3>
+          <ul><li>Quantify net productivity effects net of verification costs</li><li>Map distributional consequences across the skill distribution</li><li>Identify organizational determinants of successful adoption</li></ul>
+
+        
+          <h3>Methodology</h3>
+          <p>A mixed-methods design combining randomized field experiments, difference-in-differences estimation on labor-market microdata, and qualitative case studies of enterprise deployments.</p>
+
+        
+          <h3>Chapter Plan</h3>
+          <div class="chapter-plan">
+            
+              <div class="chapter-item">
+                <h4>Chapter 1: Introduction</h4>
+                <p>Motivation, research questions, and roadmap.</p>
+              </div>
+              <div class="chapter-item">
+                <h4>Chapter 2: Literature Review</h4>
+                <p>Task-based automation theory and the emerging generative-AI evidence base.</p>
+              </div>
+              <div class="chapter-item">
+                <h4>Chapter 3: Empirical Strategy</h4>
+                <p>Experimental design, identification, and data sources.</p>
+              </div>
+              <div class="chapter-item">
+                <h4>Chapter 4: Results</h4>
+                <p>Main productivity and distributional findings with robustness checks.</p>
+              </div>
+          </div>
+
+        
+          <h3>Expected Outcomes</h3>
+          <ul><li>A causal estimate of net productivity gains</li><li>A typology of organizational adoption patterns</li><li>Policy recommendations for workforce transitions</li></ul>
+      </div>
+    </section>
+    </article>
+
+    <footer class="footer-note">
+      <p>This report is for informational purposes only.</p>
+    </footer>
+  </div>
+
+  <div class="print-footer">
+    <span>The Economic Impact of Generative AI on Knowledge Work</span>
+    <span class="pf-page"></span>
+  </div>
+
+  <script>
+    window.addEventListener('load', function () {
+      window.print();
+    });
+  </script>
+</body>
+</html>

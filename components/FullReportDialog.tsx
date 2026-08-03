@@ -1,15 +1,18 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   X, Download, FileText, Clock, BookOpen, Target, AlertTriangle,
-  ChevronUp,
+  ChevronUp, ExternalLink,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Markdown } from "@/components/ui/markdown";
 import { ResearchResult } from "@/lib/types/dashboard";
 import { safeRender } from "@/lib/utils/formatting";
+import { markdownToHtml } from "@/lib/utils/markdownToHtml";
+import { composeMarkdownReport } from "@/lib/report/markdown";
+import { dissertationSection, synopsisSection } from "@/lib/report/html";
+import "./full-report-doc.css";
 
 interface FullReportDialogProps {
   open: boolean;
@@ -17,6 +20,7 @@ interface FullReportDialogProps {
   result: ResearchResult;
   onDownloadPdf: () => void;
   onExportMarkdown: () => void;
+  onViewHtml: () => void;
 }
 
 export function FullReportDialog({
@@ -25,9 +29,11 @@ export function FullReportDialog({
   result,
   onDownloadPdf,
   onExportMarkdown,
+  onViewHtml,
 }: FullReportDialogProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const [showScrollTop, setShowScrollTop] = useState(false);
+  const [viewMode, setViewMode] = useState<"structured" | "agent">("structured");
 
   useEffect(() => {
     if (!open) return;
@@ -47,11 +53,41 @@ export function FullReportDialog({
     return () => { document.body.style.overflow = ""; };
   }, [open]);
 
+  const report = result?.report;
+  const hasMarkdown = !!report?.markdown?.trim();
+
+  const agentMarkdown = useMemo(() => (report?.markdown || "").trim(), [report]);
+  const composedMarkdown = useMemo(
+    () =>
+      composeMarkdownReport({
+        title: report?.title || "",
+        executiveSummary: report?.executiveSummary || "",
+        introduction: report?.introduction || "",
+        keyFindings: report?.keyFindings || [],
+        detailedAnalysis: report?.detailedAnalysis || "",
+        implications: report?.implications || "",
+        limitations: report?.limitations || "",
+        conclusion: report?.conclusion || "",
+        references: report?.references || [],
+      }),
+    [report],
+  );
+  const previewMarkdown = useMemo(
+    () => (agentMarkdown.length >= composedMarkdown.length ? agentMarkdown : composedMarkdown),
+    [agentMarkdown, composedMarkdown],
+  );
+  const appendicesHtml = useMemo(
+    () =>
+      [dissertationSection(result?.dissertation ?? null), synopsisSection(result?.synopsis ?? null)]
+        .filter(Boolean)
+        .join("\n"),
+    [result],
+  );
+
   const scrollToTop = () => {
     scrollRef.current?.scrollTo({ top: 0, behavior: "smooth" });
   };
 
-  const report = result?.report;
   if (!report) return null;
 
   return (
@@ -62,19 +98,19 @@ export function FullReportDialog({
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: 0.2 }}
-          className="fixed inset-0 z-50 bg-background"
+          className="fixed inset-0 z-50 bg-white text-gray-900"
         >
           {/* Header */}
-          <header className="sticky top-0 z-10 border-b border-border bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/80">
-            <div className="mx-auto flex h-14 max-w-5xl items-center justify-between px-4 md:px-6">
+          <header className="sticky top-0 z-10 border-b border-gray-200 bg-white/95 backdrop-blur supports-[backdrop-filter]:bg-white/80">
+            <div className="mx-auto flex h-14 w-full max-w-7xl items-center justify-between px-4 md:px-8 lg:px-10">
               <div className="flex items-center gap-3 min-w-0">
                 <button
                   onClick={onClose}
-                  className="shrink-0 p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+                  className="shrink-0 p-1.5 rounded-lg text-gray-500 hover:text-gray-900 hover:bg-gray-100 transition-colors"
                 >
                   <X className="h-5 w-5" />
                 </button>
-                <h1 className="text-sm font-semibold truncate">
+                <h1 className="text-sm font-semibold text-gray-900 truncate">
                   {safeRender(report.title) || "Research Report"}
                 </h1>
               </div>
@@ -83,7 +119,7 @@ export function FullReportDialog({
                   variant="ghost"
                   size="sm"
                   onClick={onExportMarkdown}
-                  className="text-muted-foreground hover:text-foreground hidden sm:flex"
+                  className="text-gray-500 hover:text-gray-900 hidden sm:flex"
                 >
                   <FileText className="h-4 w-4 mr-1.5" />
                   Export MD
@@ -91,8 +127,18 @@ export function FullReportDialog({
                 <Button
                   variant="ghost"
                   size="sm"
+                  onClick={onViewHtml}
+                  className="text-gray-500 hover:text-gray-900"
+                >
+                  <ExternalLink className="h-4 w-4 mr-1.5" />
+                  <span className="hidden sm:inline">Open Web Report</span>
+                  <span className="sm:hidden">Web</span>
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
                   onClick={onDownloadPdf}
-                  className="text-muted-foreground hover:text-foreground"
+                  className="text-gray-500 hover:text-gray-900"
                 >
                   <Download className="h-4 w-4 mr-1.5" />
                   <span className="hidden sm:inline">Download PDF</span>
@@ -107,21 +153,21 @@ export function FullReportDialog({
             ref={scrollRef}
             className="h-[calc(100vh-3.5rem)] overflow-y-auto"
           >
-            <article className="mx-auto max-w-3xl px-4 py-8 md:px-6 md:py-12 space-y-10">
+            <article className="doc-shell mx-auto w-full max-w-7xl px-4 py-8 md:px-8 lg:px-10 md:py-12 space-y-10">
               {/* Title */}
               <div className="space-y-3">
-                <h1 className="text-2xl md:text-3xl font-bold tracking-tight">
+                <h1 className="text-[#2e74b5] text-[16pt] leading-snug font-bold tracking-tight">
                   {safeRender(report.title) || "Research Report"}
                 </h1>
                 {result.query && (
-                  <p className="text-muted-foreground text-sm md:text-base">
+                  <p className="text-gray-600 text-sm md:text-base">
                     {result.query}
                   </p>
                 )}
               </div>
 
               {/* Metadata bar */}
-              <div className="flex flex-wrap gap-4 text-xs text-muted-foreground">
+              <div className="flex flex-wrap gap-4 text-xs text-gray-500">
                 {result.confidenceScore > 0 && (
                   <div className="flex items-center gap-1.5">
                     <Target className="h-3.5 w-3.5" />
@@ -142,21 +188,61 @@ export function FullReportDialog({
                 )}
               </div>
 
-              <hr className="border-border" />
+              <hr className="border-gray-200" />
 
+              {/* Mode toggle */}
+              {hasMarkdown && (
+                <div className="flex justify-center">
+                  <div className="inline-flex rounded-lg border border-gray-300 bg-gray-100 p-1">
+                    <button
+                      onClick={() => setViewMode("structured")}
+                      className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors ${
+                        viewMode === "structured"
+                          ? "bg-[#2e74b5] text-white shadow"
+                          : "text-gray-500 hover:text-gray-900"
+                      }`}
+                    >
+                      Structured
+                    </button>
+                    <button
+                      onClick={() => setViewMode("agent")}
+                      className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors ${
+                        viewMode === "agent"
+                          ? "bg-[#2e74b5] text-white shadow"
+                          : "text-gray-500 hover:text-gray-900"
+                      }`}
+                    >
+                      Agent Preview
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {viewMode === "agent" && hasMarkdown ? (
+                <div className="space-y-6">
+                  <div className="rounded-lg border border-[#2e74b5]/30 bg-[#eaf2fb] px-4 py-3 text-xs text-gray-600">
+                    Full report preview rendered from the generated research markdown.
+                  </div>
+                  <div
+                    className="doc-article"
+                    dangerouslySetInnerHTML={{ __html: markdownToHtml(previewMarkdown) }}
+                  />
+                </div>
+              ) : (
+                <>
               {/* Executive Summary */}
               {report.executiveSummary && (
                 <Section heading="Executive Summary">
-                  <Markdown content={report.executiveSummary} />
+                  <DocHtml html={markdownToHtml(report.executiveSummary)} />
                 </Section>
               )}
 
               {/* Key Takeaways */}
               {report.keyFindings?.length > 0 && (
-                <div className="rounded-xl border border-primary/20 bg-primary/5 p-5 md:p-6 space-y-3">
-                  <h2 className="text-base font-semibold flex items-center gap-2">
-                    <span className="p-1.5 rounded-lg bg-primary/10">
-                      <Target className="h-4 w-4 text-primary" />
+                <div className="rounded-xl border border-[#2e74b5]/30 bg-[#eaf2fb] p-5 md:p-6 space-y-3">
+                  <h2 className="text-[#1f4d78] text-[12pt] font-bold flex items-center gap-2">
+                    <span className="p-1.5 rounded-lg bg-[#2e74b5]/10">
+                      <Target className="h-4 w-4 text-[#2e74b5]" />
                     </span>
                     Key Takeaways
                   </h2>
@@ -166,10 +252,10 @@ export function FullReportDialog({
                         key={i}
                         className="flex items-start gap-2.5 text-sm leading-relaxed"
                       >
-                        <span className="font-mono text-xs text-primary mt-0.5 shrink-0">
+                        <span className="font-mono text-xs text-[#2e74b5] mt-0.5 shrink-0">
                           {i + 1}.
                         </span>
-                        <span className="text-foreground">{safeRender(finding)}</span>
+                        <span className="text-gray-900">{safeRender(finding)}</span>
                       </li>
                     ))}
                   </ol>
@@ -179,7 +265,7 @@ export function FullReportDialog({
               {/* Introduction */}
               {report.introduction && (
                 <Section heading="Introduction">
-                  <Markdown content={report.introduction} />
+                  <DocHtml html={markdownToHtml(report.introduction)} />
                 </Section>
               )}
 
@@ -190,12 +276,12 @@ export function FullReportDialog({
                     {report.keyFindings.map((finding, i) => (
                       <div
                         key={i}
-                        className="flex items-start gap-3 p-4 rounded-lg bg-muted/30 border border-border"
+                        className="flex items-start gap-3 p-4 rounded-lg bg-gray-50 border border-gray-200"
                       >
-                        <span className="shrink-0 flex items-center justify-center w-6 h-6 rounded-full bg-primary/10 text-primary text-xs font-semibold mt-0.5">
+                        <span className="shrink-0 flex items-center justify-center w-6 h-6 rounded-full bg-[#2e74b5]/10 text-[#2e74b5] text-xs font-semibold mt-0.5">
                           {i + 1}
                         </span>
-                        <p className="text-sm leading-relaxed">{safeRender(finding)}</p>
+                        <p className="text-sm leading-relaxed text-gray-900">{safeRender(finding)}</p>
                       </div>
                     ))}
                   </div>
@@ -205,26 +291,26 @@ export function FullReportDialog({
               {/* Detailed Analysis */}
               {report.detailedAnalysis && (
                 <Section heading="Detailed Analysis">
-                  <Markdown content={report.detailedAnalysis} />
+                  <DocHtml html={markdownToHtml(report.detailedAnalysis)} />
                 </Section>
               )}
 
               {/* Implications */}
               {report.implications && (
                 <Section heading="Implications">
-                  <Markdown content={report.implications} />
+                  <DocHtml html={markdownToHtml(report.implications)} />
                 </Section>
               )}
 
               {/* Limitations */}
               {report.limitations && (
                 <Section heading="Limitations">
-                  <div className="rounded-lg border border-yellow-500/20 bg-yellow-500/5 p-5">
+                  <div className="rounded-lg border border-yellow-400/40 bg-yellow-50 p-5">
                     <div className="flex items-center gap-2 mb-3">
-                      <AlertTriangle className="h-4 w-4 text-yellow-600 dark:text-yellow-400" />
-                      <span className="text-sm font-medium">Research Limitations</span>
+                      <AlertTriangle className="h-4 w-4 text-yellow-700" />
+                      <span className="text-sm font-medium text-gray-900">Research Limitations</span>
                     </div>
-                    <Markdown content={report.limitations} />
+                    <DocHtml html={markdownToHtml(report.limitations)} />
                   </div>
                 </Section>
               )}
@@ -232,7 +318,7 @@ export function FullReportDialog({
               {/* Conclusion */}
               {report.conclusion && (
                 <Section heading="Conclusion">
-                  <Markdown content={report.conclusion} />
+                  <DocHtml html={markdownToHtml(report.conclusion)} />
                 </Section>
               )}
 
@@ -243,9 +329,9 @@ export function FullReportDialog({
                     {report.references.map((ref, i) => (
                       <li
                         key={i}
-                        className="flex items-start gap-2.5 text-sm text-muted-foreground"
+                        className="flex items-start gap-2.5 text-sm text-gray-600"
                       >
-                        <span className="font-mono text-xs text-muted-foreground/60 mt-0.5 shrink-0">
+                        <span className="font-mono text-xs text-gray-400 mt-0.5 shrink-0">
                           [{i + 1}]
                         </span>
                         <span>{safeRender(ref)}</span>
@@ -253,6 +339,20 @@ export function FullReportDialog({
                     ))}
                   </ol>
                 </Section>
+              )}
+
+                </>
+              )}
+
+              {/* Dissertation + Synopsis appendices */}
+              {appendicesHtml && (
+                <>
+                  <hr className="border-gray-300 my-8" />
+                  <div
+                    className="doc-article"
+                    dangerouslySetInnerHTML={{ __html: appendicesHtml }}
+                  />
+                </>
               )}
 
               {/* Bottom padding */}
@@ -268,7 +368,7 @@ export function FullReportDialog({
                 animate={{ opacity: 1, scale: 1 }}
                 exit={{ opacity: 0, scale: 0.9 }}
                 onClick={scrollToTop}
-                className="fixed bottom-6 right-6 z-20 p-2.5 rounded-full bg-primary text-primary-foreground shadow-lg hover:bg-primary/90 transition-colors"
+                className="fixed bottom-6 right-6 z-20 p-2.5 rounded-full bg-[#2e74b5] text-white shadow-lg hover:bg-[#1f4d78] transition-colors"
               >
                 <ChevronUp className="h-5 w-5" />
               </motion.button>
@@ -289,8 +389,17 @@ function Section({
 }) {
   return (
     <section className="space-y-3">
-      <h2 className="text-lg font-semibold tracking-tight">{heading}</h2>
+      <h2 className="text-[#1f4d78] text-[12pt] font-bold tracking-tight">{heading}</h2>
       {children}
     </section>
+  );
+}
+
+function DocHtml({ html }: { html: string }) {
+  return (
+    <div
+      className="doc-article"
+      dangerouslySetInnerHTML={{ __html: html }}
+    />
   );
 }

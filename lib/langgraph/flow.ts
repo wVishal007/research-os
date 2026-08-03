@@ -4,7 +4,7 @@ import { factCheckerAgent, FactCheckResult } from "@/lib/agents/factChecker";
 import { contradictionAgent, ContradictionResult } from "@/lib/agents/contradiction";
 import { reflectionAgent, ReflectionResult } from "@/lib/agents/reflection";
 import { synthesisAgent, SynthesisResult } from "@/lib/agents/synthesis";
-import { reportAgent, ReportResult } from "@/lib/agents/report";
+import { reportAgent, composeMarkdownReport, ReportResult } from "@/lib/agents/report";
 import { generateDissertation, Dissertation } from "@/lib/generator/dissertation";
 import { generateSynopsis, Synopsis } from "@/lib/generator/synopsis";
 import { generateProgressReports, ProgressReports } from "@/lib/generator/progress";
@@ -498,7 +498,17 @@ async function runReportGeneration(
       limitations: "Limited due to synthesis step failure",
       conclusion: `This research explored "${state.query}" across ${sources.length} sources. Further investigation may provide deeper insights.`,
       references: sources,
-      markdown: body,
+      markdown: composeMarkdownReport({
+        title: state.query,
+        executiveSummary: `Research summary for "${state.query}" based on ${sources.length} web sources. ${synthesisResult.executiveSummary || ""}`,
+        introduction: body.slice(0, 2000),
+        keyFindings: snippets.slice(0, 5),
+        detailedAnalysis: body.slice(0, 4000),
+        implications: "",
+        limitations: "Limited due to synthesis step failure",
+        conclusion: `This research explored "${state.query}" across ${sources.length} sources. Further investigation may provide deeper insights.`,
+        references: sources,
+      }),
       originalityScore: 70,
       citationMap: {},
     };

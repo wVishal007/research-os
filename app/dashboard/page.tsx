@@ -118,7 +118,7 @@ export default function Dashboard() {
     testMode, setTestMode,
     validationError, activeTemplate, handleStartResearch, submitFollowUp,
     loadHistory, loadSavedQueries, loadAnalytics,
-    handleLoadHistory,
+    handleLoadHistory, resetResearch,
     history, savedQueries
   } = useDashboardState();
 
@@ -151,6 +151,17 @@ export default function Dashboard() {
   const handleDeleteQuery = async (id: string) => {
     try { await fetch(`/api/research/queries/${id}`, { method: "DELETE" }); loadSavedQueries(); }
     catch (err) { console.error("Delete error:", err); }
+  };
+
+  const handleNewResearch = () => {
+    resetResearch();
+    setTabValue("report");
+    setFollowUpOpen(false);
+    setFollowUpParentId("");
+    setFollowUpParentQuery("");
+    setFollowUpParentScore(0);
+    setFollowUpQuery("");
+    window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
   const exportMarkdown = () => {
@@ -193,6 +204,11 @@ export default function Dashboard() {
   const downloadPdf = async () => {
     const data = await fetchReportData();
     if (data?.success) window.open(URL.createObjectURL(new Blob([data.pdfHtml], { type: "text/html" })), "_blank");
+  };
+
+  const viewHtmlReport = async () => {
+    const data = await fetchReportData();
+    if (data?.success) window.open(URL.createObjectURL(new Blob([data.html], { type: "text/html" })), "_blank");
   };
 
   if (status === "loading") {
@@ -513,7 +529,7 @@ export default function Dashboard() {
 
                     {/* Agent Graph */}
                     <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1, duration: 0.4 }}>
-                      <GraphSection nodes={result.graphData?.nodes || liveGraphData.nodes} edges={result.graphData?.edges || liveGraphData.edges} isLoading={isLoading} onRefresh={() => router.refresh()} />
+                      <GraphSection nodes={result.graphData?.nodes || liveGraphData.nodes} edges={result.graphData?.edges || liveGraphData.edges} isLoading={isLoading} onNewResearch={handleNewResearch} />
                     </motion.div>
 
                     {/* Trust */}
@@ -555,7 +571,7 @@ export default function Dashboard() {
                       </div>
 
                       <TabsContent value="report" className="mt-1 md:mt-2">
-                        <ReportTab result={result} onOpenReport={openFullReport} onDownload={downloadPdf} onExportMarkdown={exportMarkdown} />
+                        <ReportTab result={result} onOpenReport={openFullReport} onDownload={downloadPdf} onExportMarkdown={exportMarkdown} onViewHtml={viewHtmlReport} />
                       </TabsContent>
                       <TabsContent value="sources" className="mt-1 md:mt-2">
                         <SourcesTab result={result} />
@@ -630,6 +646,7 @@ export default function Dashboard() {
           result={result}
           onDownloadPdf={downloadPdf}
           onExportMarkdown={exportMarkdown}
+          onViewHtml={viewHtmlReport}
         />
       )}
 
@@ -663,7 +680,7 @@ export default function Dashboard() {
           setActiveSideTab(tabId);
           if (tabId === "history") loadAnalytics();
         }}
-        onNewResearch={() => { setQuery(""); }}
+        onNewResearch={handleNewResearch}
         history={history}
         onLoadHistory={handleLoadHistory}
       />

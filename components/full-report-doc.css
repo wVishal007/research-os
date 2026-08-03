@@ -1,0 +1,224 @@
+/* Full Report dialog — classic Word-like document styling.
+   Mirrors the /api/report export design system (.article + appendix
+   blocks in lib/report/html.ts) so the in-app page matches the exports. */
+
+.doc-shell {
+  font-family: Calibri, "Segoe UI", Arial, Helvetica, sans-serif;
+}
+
+.doc-article {
+  color: #000000;
+  font-family: Calibri, "Segoe UI", Arial, Helvetica, sans-serif;
+  font-size: 12pt;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+.doc-article h1 {
+  font-weight: bold;
+  font-size: 16pt;
+  line-height: 1.25;
+  color: #2e74b5;
+  margin: 22px 0 12px;
+}
+
+.doc-article h2 {
+  font-weight: bold;
+  font-size: 12pt;
+  line-height: 1.3;
+  color: #1f4d78;
+  margin: 18px 0 8px;
+}
+
+.doc-article h3 {
+  font-weight: bold;
+  font-size: 12pt;
+  line-height: 1.3;
+  color: #2e74b5;
+  margin: 14px 0 6px;
+}
+
+.doc-article h4 {
+  font-weight: bold;
+  font-size: 10.5pt;
+  color: #1f4d78;
+  margin: 12px 0 4px;
+}
+
+.doc-article p {
+  margin: 0 0 10px;
+  text-align: left;
+}
+
+.doc-article strong {
+  color: #000000;
+  font-weight: bold;
+}
+
+.doc-article a {
+  color: #2e74b5;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.doc-article a:hover {
+  color: #1f4d78;
+}
+
+.doc-article ul,
+.doc-article ol {
+  margin: 0 0 12px;
+  padding-left: 26px;
+}
+
+.doc-article li {
+  margin: 0 0 4px;
+}
+
+.doc-article li > ul,
+.doc-article li > ol {
+  margin: 4px 0;
+}
+
+.doc-article blockquote {
+  margin: 14px 0;
+  padding: 10px 14px;
+  background: #f2f2f2;
+  border-left: 4px solid #2e74b5;
+  font-style: italic;
+  color: #333333;
+}
+
+.doc-article blockquote p {
+  margin-bottom: 6px;
+  text-align: left;
+}
+
+.doc-article blockquote p:last-child {
+  margin-bottom: 0;
+}
+
+.doc-article hr {
+  border: none;
+  margin: 20px 0;
+  border-top: 1px solid #bfbfbf;
+}
+
+.doc-article sup.cite {
+  font-size: 0.75em;
+  font-weight: bold;
+  line-height: 0;
+  color: #c00000;
+  padding: 0 0.1em;
+}
+
+.doc-article code {
+  font-family: Consolas, "Courier New", monospace;
+  font-size: 0.9em;
+  background: #f2f2f2;
+  color: #333333;
+  padding: 1px 4px;
+  border: 1px solid #bfbfbf;
+}
+
+.doc-article pre {
+  margin: 0 0 12px;
+  padding: 12px 14px;
+  overflow-x: auto;
+  background: #f2f2f2;
+  border: 1px solid #bfbfbf;
+  color: #222222;
+  font-family: Consolas, "Courier New", monospace;
+  font-size: 10pt;
+  line-height: 1.5;
+}
+
+.doc-article pre code {
+  background: transparent;
+  border: none;
+  color: inherit;
+  padding: 0;
+  font-size: inherit;
+}
+
+.doc-article img {
+  max-width: 100%;
+  height: auto;
+  border: 1px solid #bfbfbf;
+  margin: 8px 0 14px;
+}
+
+.doc-article table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 0 0 14px;
+  font-size: 11pt;
+}
+
+.doc-article th {
+  text-align: left;
+  padding: 6px 10px;
+  border: 1px solid #bfbfbf;
+  background: #f2f2f2;
+  font-weight: bold;
+  color: #000000;
+}
+
+.doc-article td {
+  padding: 6px 10px;
+  border: 1px solid #bfbfbf;
+  vertical-align: top;
+}
+
+.doc-article .chapter-block {
+  margin: 14px 0 16px;
+  padding: 14px 16px;
+  background: #ffffff;
+  border: 1px solid #bfbfbf;
+}
+
+.doc-article .chapter-block h3 {
+  margin-top: 0;
+}
+
+.doc-article .chapter-block p {
+  margin-bottom: 0;
+  text-align: left;
+}
+
+.doc-article .synopsis-block {
+  margin: 16px 0;
+  padding: 16px 18px;
+  background: #ffffff;
+  border: 1px solid #bfbfbf;
+}
+
+.doc-article .synopsis-block > h3 {
+  margin-top: 0;
+  padding-bottom: 6px;
+  border-bottom: 1px solid #bfbfbf;
+}
+
+.doc-article .chapter-plan {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 10px;
+  margin: 12px 0;
+}
+
+.doc-article .chapter-item {
+  background: #fafafa;
+  border: 1px solid #bfbfbf;
+  padding: 10px 12px;
+}
+
+.doc-article .chapter-item h4 {
+  margin: 0 0 4px;
+}
+
+.doc-article .chapter-item p {
+  font-size: 0.92em;
+  color: #595959;
+  margin: 0;
+}
