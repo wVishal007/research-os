@@ -5,12 +5,12 @@ export const dynamic = "force-dynamic";
 import { useEffect, useState, useCallback } from "react";
 import { useSession } from "next-auth/react";
 import { useRouter, useParams } from "next/navigation";
+import Image from "next/image";
 import Link from "next/link";
 import { motion } from "framer-motion";
 import { User, Mail, Loader2, ArrowLeft, TrendingUp, Globe, Users, BookOpen, UserPlus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { ToastContainer } from "@/components/Toast";
 import { FollowButton } from "@/components/FollowButton";
 
 export default function UserProfilePage() {
@@ -128,9 +128,11 @@ export default function UserProfilePage() {
             <div className="p-6 md:p-8">
               <div className="flex flex-col md:flex-row items-center gap-6">
                 {profile.image ? (
-                  <img
+                  <Image
                     src={profile.image}
                     alt={profile.name}
+                    width={128}
+                    height={128}
                     className="w-24 h-24 md:w-32 md:h-32 rounded-full object-cover border-4 border-violet-500/20"
                   />
                 ) : (
@@ -236,7 +238,7 @@ export default function UserProfilePage() {
                     <div className="p-4">
                       <div className="flex items-center gap-4">
                         {user.image ? (
-                          <img src={user.image} className="w-12 h-12 rounded-full object-cover" alt="" />
+                          <Image src={user.image} width={48} height={48} className="w-12 h-12 rounded-full object-cover" alt="" />
                         ) : (
                           <div className="w-12 h-12 rounded-full bg-violet-600 flex items-center justify-center">
                             <User className="w-6 h-6 text-white" />
@@ -267,7 +269,7 @@ export default function UserProfilePage() {
                     <div className="p-4">
                       <div className="flex items-center gap-4">
                         {user.image ? (
-                          <img src={user.image} className="w-12 h-12 rounded-full object-cover" alt="" />
+                          <Image src={user.image} width={48} height={48} className="w-12 h-12 rounded-full object-cover" alt="" />
                         ) : (
                           <div className="w-12 h-12 rounded-full bg-violet-600 flex items-center justify-center">
                             <User className="w-6 h-6 text-white" />
@@ -292,7 +294,6 @@ export default function UserProfilePage() {
         </motion.div>
       </main>
 
-      <ToastContainer />
     </div>
   );
 }

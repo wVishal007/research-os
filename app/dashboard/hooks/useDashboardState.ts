@@ -2,7 +2,6 @@
 
 import { useState, useCallback, useEffect, useRef } from "react";
 import type { ResearchDepth, ResearchOutput, AgentStatus, GraphNode, GraphEdge, StreamEvent } from "@/lib/types/research";
-import { normalizeResearch } from "@/lib/normalizer/normalizeResearch";
 import type { ResearchTemplate } from "@/lib/templates";
 import { applyTemplateToQuery } from "@/lib/templates";
 
@@ -368,7 +367,9 @@ export function useDashboardState(): UseDashboardState {
           contradictionCount: raw.contradictionCount,
         };
 
-        const normalized = normalizeResearch(rawData);
+        const normalized = await import("@/lib/normalizer/normalizeResearch").then((m) =>
+          m.normalizeResearch(rawData),
+        );
         setResult(normalized);
         setDisplayedResult(normalized);
         setQuery(normalized.query || raw.query || "");
@@ -382,7 +383,7 @@ export function useDashboardState(): UseDashboardState {
 
   const loadHistory = useCallback(async () => {
     try {
-      const response = await fetch("/api/research/history");
+      const response = await fetch("/api/research/history?limit=50");
       const data = await response.json();
       if (data.success) setHistory(data.results || []);
     } catch (err) { console.error("Load history error:", err); }

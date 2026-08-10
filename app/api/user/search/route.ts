@@ -2,6 +2,7 @@ export const dynamic = "force-dynamic";
 
 import { NextRequest, NextResponse } from "next/server";
 import { connectToDatabase } from "@/lib/db/mongodb";
+import { escapeRegex } from "@/lib/utils";
 
 export async function GET(request: NextRequest) {
   try {
@@ -15,13 +16,21 @@ export async function GET(request: NextRequest) {
       );
     }
 
+    if (username.trim().length > 100) {
+      return NextResponse.json(
+        { success: false, error: "Search term is too long" },
+        { status: 400 }
+      );
+    }
+
     const db = await connectToDatabase();
 
+    const term = new RegExp(escapeRegex(username.trim()), "i");
     const users = await db.collection("users").find({
       $or: [
-        { name: { $regex: username, $options: "i" } },
-        { email: { $regex: username, $options: "i" } },
-        { id: { $regex: username, $options: "i" } },
+        { name: term },
+        { email: term },
+        { id: term },
       ],
     }).limit(20).toArray();
 

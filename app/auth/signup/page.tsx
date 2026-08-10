@@ -3,12 +3,13 @@
 import { useState, useRef, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { Brain, ArrowRight, Loader2, Eye, EyeOff, Check, X } from "lucide-react";
+import { ArrowRight, Loader2, Eye, EyeOff, Check, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { motion, AnimatePresence } from "framer-motion";
 import { toast } from "@/components/Toast";
+import { AuthShell } from "@/components/auth/AuthShell";
 
 function getPasswordStrength(pw: string): { label: string; color: string; score: number } {
   const score =
@@ -94,214 +95,166 @@ export default function SignUpPage() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-violet-900/20 via-background to-blue-900/20 p-4 relative overflow-hidden">
-      <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_50%,rgba(139,92,246,0.15),transparent)]" />
-      <div className="absolute top-1/3 right-1/3 w-80 h-80 bg-purple-600/10 rounded-full blur-3xl" />
-      <div className="absolute bottom-1/3 left-1/3 w-64 h-64 bg-blue-600/10 rounded-full blur-3xl" />
+    <AuthShell title="Create your account" subtitle="Start researching with verified AI reports">
+      <form onSubmit={handleSubmit} className="space-y-4">
+        <div>
+          <Label htmlFor="name">Full Name</Label>
+          <Input
+            ref={nameRef}
+            id="name"
+            type="text"
+            placeholder="John Doe"
+            value={formData.name}
+            onChange={(e) => updateField("name", e.target.value)}
+            required
+            className="mt-1.5"
+            disabled={loading}
+          />
+        </div>
 
-      <div className="w-full max-w-md relative z-10">
-        <motion.div
-          initial={{ opacity: 0, y: 20, scale: 0.98 }}
-          animate={{ opacity: 1, y: 0, scale: 1 }}
-          transition={{ duration: 0.4, ease: "easeOut" }}
-          className="glass-card border-white/20 bg-card/80 backdrop-blur-xl rounded-2xl p-6 md:p-8 shadow-2xl"
-        >
-          <Link href="/" className="flex items-center justify-center gap-3 mb-6 md:mb-8 group">
-            <motion.div
-              whileHover={{ scale: 1.05, rotate: -5 }}
-              className="w-10 h-10 md:w-12 md:h-12 rounded-xl bg-gradient-to-br from-violet-600 to-purple-600 flex items-center justify-center shadow-lg shadow-violet-500/25 group-hover:shadow-violet-500/40 transition-shadow"
+        <div>
+          <Label htmlFor="email">Email</Label>
+          <Input
+            id="email"
+            type="email"
+            placeholder="john@example.com"
+            value={formData.email}
+            onChange={(e) => updateField("email", e.target.value)}
+            required
+            className="mt-1.5"
+            disabled={loading}
+          />
+        </div>
+
+        <div>
+          <Label htmlFor="password">Password</Label>
+          <div className="relative mt-1.5">
+            <Input
+              id="password"
+              type={showPassword ? "text" : "password"}
+              placeholder="••••••••"
+              value={formData.password}
+              onChange={(e) => updateField("password", e.target.value)}
+              required
+              className="pr-10"
+              disabled={loading}
+              minLength={6}
+            />
+            <button
+              type="button"
+              onClick={() => setShowPassword(!showPassword)}
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
+              tabIndex={-1}
             >
-              <Brain className="w-5 h-5 md:w-6 md:h-6 text-white" />
-            </motion.div>
-          </Link>
-
-          <div className="text-center mb-6 md:mb-8">
-            <h1 className="text-xl md:text-2xl font-bold mb-2">Create Account</h1>
-            <p className="text-sm md:text-base text-muted-foreground">
-              Sign up with your email and password
-            </p>
+              {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+            </button>
           </div>
 
-          <form onSubmit={handleSubmit} className="space-y-4">
-            <div>
-              <Label htmlFor="name">Full Name</Label>
-              <Input
-                ref={nameRef}
-                id="name"
-                type="text"
-                placeholder="John Doe"
-                value={formData.name}
-                onChange={(e) => updateField("name", e.target.value)}
-                required
-                className="mt-1 transition-all duration-200 focus:ring-2 focus:ring-violet-500/50"
-                disabled={loading}
-              />
-            </div>
+          <AnimatePresence>
+            {formData.password.length > 0 && (
+              <motion.div
+                initial={{ opacity: 0, height: 0 }}
+                animate={{ opacity: 1, height: "auto" }}
+                exit={{ opacity: 0, height: 0 }}
+                className="mt-2 space-y-1 overflow-hidden"
+              >
+                <div className="flex gap-1">
+                  {[...Array(5)].map((_, i) => (
+                    <div
+                      key={i}
+                      className={`h-1 flex-1 rounded-full transition-colors duration-300 ${
+                        i < passwordStrength.score ? passwordStrength.color : "bg-muted"
+                      }`}
+                    />
+                  ))}
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  Strength: <span className={passwordStrength.color.replace("bg-", "text-")}>{passwordStrength.label}</span>
+                </p>
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </div>
 
-            <div>
-              <Label htmlFor="email">Email</Label>
-              <Input
-                id="email"
-                type="email"
-                placeholder="john@example.com"
-                value={formData.email}
-                onChange={(e) => updateField("email", e.target.value)}
-                required
-                className="mt-1 transition-all duration-200 focus:ring-2 focus:ring-violet-500/50"
-                disabled={loading}
-              />
-            </div>
-
-            <div>
-              <Label htmlFor="password">Password</Label>
-              <div className="relative mt-1">
-                <Input
-                  id="password"
-                  type={showPassword ? "text" : "password"}
-                  placeholder="••••••••"
-                  value={formData.password}
-                  onChange={(e) => updateField("password", e.target.value)}
-                  required
-                  className="pr-10 transition-all duration-200 focus:ring-2 focus:ring-violet-500/50"
-                  disabled={loading}
-                  minLength={6}
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
-                  tabIndex={-1}
+        <div>
+          <Label htmlFor="confirmPassword">Confirm Password</Label>
+          <div className="relative mt-1.5">
+            <Input
+              id="confirmPassword"
+              type={showConfirmPassword ? "text" : "password"}
+              placeholder="••••••••"
+              value={formData.confirmPassword}
+              onChange={(e) => updateField("confirmPassword", e.target.value)}
+              required
+              className="pr-10"
+              disabled={loading}
+            />
+            <button
+              type="button"
+              onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
+              tabIndex={-1}
+            >
+              {showConfirmPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+            </button>
+            <AnimatePresence>
+              {passwordsMatch && (
+                <motion.div
+                  initial={{ opacity: 0, scale: 0.5 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  exit={{ opacity: 0, scale: 0.5 }}
+                  className="absolute right-10 top-1/2 -translate-y-1/2"
                 >
-                  {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                </button>
-              </div>
-
-              <AnimatePresence>
-                {formData.password.length > 0 && (
-                  <motion.div
-                    initial={{ opacity: 0, height: 0 }}
-                    animate={{ opacity: 1, height: "auto" }}
-                    exit={{ opacity: 0, height: 0 }}
-                    className="mt-2 space-y-1 overflow-hidden"
-                  >
-                    <div className="flex gap-1">
-                      {[...Array(5)].map((_, i) => (
-                        <div
-                          key={i}
-                          className={`h-1 flex-1 rounded-full transition-colors duration-300 ${
-                            i < passwordStrength.score ? passwordStrength.color : "bg-white/10"
-                          }`}
-                        />
-                      ))}
-                    </div>
-                    <p className="text-xs text-muted-foreground">
-                      Strength: <span className={passwordStrength.color.replace("bg-", "text-")}>{passwordStrength.label}</span>
-                    </p>
-                  </motion.div>
-                )}
-              </AnimatePresence>
-            </div>
-
-            <div>
-              <Label htmlFor="confirmPassword">Confirm Password</Label>
-              <div className="relative mt-1">
-                <Input
-                  id="confirmPassword"
-                  type={showConfirmPassword ? "text" : "password"}
-                  placeholder="••••••••"
-                  value={formData.confirmPassword}
-                  onChange={(e) => updateField("confirmPassword", e.target.value)}
-                  required
-                  className="pr-10 transition-all duration-200 focus:ring-2 focus:ring-violet-500/50"
-                  disabled={loading}
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
-                  tabIndex={-1}
-                >
-                  {showConfirmPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                </button>
-                <AnimatePresence>
-                  {passwordsMatch && (
-                    <motion.div
-                      initial={{ opacity: 0, scale: 0.5 }}
-                      animate={{ opacity: 1, scale: 1 }}
-                      exit={{ opacity: 0, scale: 0.5 }}
-                      className="absolute right-10 top-1/2 -translate-y-1/2"
-                    >
-                      <Check className="w-4 h-4 text-green-500" />
-                    </motion.div>
-                  )}
-                  {passwordsMismatch && (
-                    <motion.div
-                      initial={{ opacity: 0, scale: 0.5 }}
-                      animate={{ opacity: 1, scale: 1 }}
-                      exit={{ opacity: 0, scale: 0.5 }}
-                      className="absolute right-10 top-1/2 -translate-y-1/2"
-                    >
-                      <X className="w-4 h-4 text-red-500" />
-                    </motion.div>
-                  )}
-                </AnimatePresence>
-              </div>
-              <AnimatePresence>
-                {passwordsMismatch && (
-                  <motion.p
-                    initial={{ opacity: 0, y: -4 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: -4 }}
-                    className="text-xs text-red-400 mt-1"
-                  >
-                    Passwords do not match
-                  </motion.p>
-                )}
-              </AnimatePresence>
-            </div>
-
-            <Button type="submit" className="w-full" disabled={loading}>
-              {loading ? (
-                <Loader2 className="w-4 h-4 animate-spin" />
-              ) : (
-                <>
-                  Continue <ArrowRight className="ml-2 w-4 h-4" />
-                </>
+                  <Check className="w-4 h-4 text-green-500" />
+                </motion.div>
               )}
-            </Button>
-          </form>
-
-          <div className="relative my-6 md:my-8">
-            <div className="absolute inset-0 flex items-center">
-              <div className="w-full border-t border-white/10" />
-            </div>
-            <div className="relative flex justify-center text-xs uppercase">
-              <span className="bg-card px-2 text-muted-foreground">Already have an account?</span>
-            </div>
+              {passwordsMismatch && (
+                <motion.div
+                  initial={{ opacity: 0, scale: 0.5 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  exit={{ opacity: 0, scale: 0.5 }}
+                  className="absolute right-10 top-1/2 -translate-y-1/2"
+                >
+                  <X className="w-4 h-4 text-red-500" />
+                </motion.div>
+              )}
+            </AnimatePresence>
           </div>
+          <AnimatePresence>
+            {passwordsMismatch && (
+              <motion.p
+                initial={{ opacity: 0, y: -4 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -4 }}
+                className="text-xs text-destructive mt-1"
+              >
+                Passwords do not match
+              </motion.p>
+            )}
+          </AnimatePresence>
+        </div>
 
-          <Link href="/auth/signin">
-            <Button variant="outline" className="w-full hover:bg-white/5 transition-all">
-              Sign In
-            </Button>
-          </Link>
+        <Button type="submit" variant="premium" className="w-full" disabled={loading}>
+          {loading ? (
+            <Loader2 className="w-4 h-4 animate-spin" />
+          ) : (
+            <>
+              Continue <ArrowRight className="ml-2 w-4 h-4" />
+            </>
+          )}
+        </Button>
+      </form>
 
-          <p className="text-center text-xs text-muted-foreground mt-5 md:mt-6">
-            By signing up, you agree to our Terms of Service and Privacy Policy
-          </p>
-        </motion.div>
+      <p className="text-center text-sm text-muted-foreground mt-6">
+        Already have an account?{" "}
+        <Link href="/auth/signin" className="text-primary hover:text-primary/80 transition-colors font-medium">
+          Sign In
+        </Link>
+      </p>
 
-        <motion.p
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ delay: 0.3 }}
-          className="text-center text-sm text-muted-foreground mt-5 md:mt-6"
-        >
-          <Link href="/" className="hover:text-foreground transition-colors">
-            ← Back to Home
-          </Link>
-        </motion.p>
-      </div>
-    </div>
+      <p className="text-center text-xs text-muted-foreground mt-4">
+        By signing up, you agree to our Terms of Service and Privacy Policy
+      </p>
+    </AuthShell>
   );
 }

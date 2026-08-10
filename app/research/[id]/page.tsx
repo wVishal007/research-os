@@ -4,6 +4,7 @@ export const dynamic = "force-dynamic";
 
 import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
+import Image from "next/image";
 import Link from "next/link";
 import { motion } from "framer-motion";
 import {
@@ -30,6 +31,7 @@ import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { BarChart, Bar, XAxis, YAxis, ResponsiveContainer, Cell } from "recharts";
+import { ErrorBoundary } from "@/components/ErrorBoundary";
 
 const staggerContainer = {
   hidden: { opacity: 0 },
@@ -178,6 +180,7 @@ export default function ResearchDetailPage() {
   const reportSections = report?.sections || [];
 
   return (
+    <ErrorBoundary>
     <div className="min-h-screen particle-field">
       <div className="fixed inset-0 bg-[#050510] pointer-events-none" />
       <div className="fixed inset-0 neon-grid-overlay pointer-events-none" />
@@ -233,7 +236,7 @@ export default function ResearchDetailPage() {
                     {research.author ? (
                       <div className="flex items-center gap-2">
                         {research.author.image ? (
-                          <img src={research.author.image} alt={research.author.name} className="w-6 h-6 rounded-full object-cover" />
+                          <Image src={research.author.image} alt={research.author.name} width={24} height={24} className="w-6 h-6 rounded-full object-cover" />
                         ) : (
                           <div className="w-6 h-6 rounded-full bg-cyan-600 flex items-center justify-center">
                             <User className="w-3 h-3 text-white" />
@@ -575,5 +578,6 @@ export default function ResearchDetailPage() {
         </motion.div>
       </main>
     </div>
+    </ErrorBoundary>
   );
 }

@@ -1,4 +1,5 @@
 import { getCollection } from "@/lib/db/mongodb";
+import { escapeRegex } from "@/lib/utils";
 import type {
   AdminStats,
   AdminUser,
@@ -41,10 +42,6 @@ interface RawResearchDoc {
 interface MonthGroup {
   _id: string;
   count: number;
-}
-
-function escapeRegex(value: string): string {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
 function toDate(value: Date | string | undefined | null): Date | null {
@@ -107,7 +104,7 @@ export async function getAllUsers(params: {
   const docs = await collection
     .find(filter)
     .project({ id: 1, name: 1, email: 1, image: 1, provider: 1, isVerified: 1, faceIdEnabled: 1, followers: 1, following: 1, createdAt: 1 })
-    .sort({ createdAt: -1 })
+    .sort({ createdAt: -1, _id: -1 })
     .skip((page - 1) * pageSize)
     .limit(pageSize)
     .toArray();
@@ -169,7 +166,7 @@ export async function getAllResearch(params: {
     .aggregate<Record<string, unknown>>([
       { $match: match },
       { $lookup: { from: "users", localField: "userId", foreignField: "id", as: "user" } },
-      { $sort: { createdAt: -1 } },
+      { $sort: { createdAt: -1, _id: -1 } },
       { $skip: (page - 1) * pageSize },
       { $limit: pageSize },
     ])

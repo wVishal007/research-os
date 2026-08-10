@@ -1,4 +1,5 @@
 import * as React from "react";
+import Image from "next/image";
 import { cn } from "@/lib/utils";
 
 export interface AvatarProps extends React.HTMLAttributes<HTMLDivElement> {}
@@ -19,15 +20,23 @@ const Avatar = React.forwardRef<HTMLDivElement, AvatarProps>(
 );
 Avatar.displayName = "Avatar";
 
-export interface AvatarImageProps extends React.ImgHTMLAttributes<HTMLImageElement> {}
+export interface AvatarImageProps {
+  src?: string | null;
+  alt?: string;
+  className?: string;
+}
 
 const AvatarImage = React.forwardRef<HTMLImageElement, AvatarImageProps>(
-  ({ className = "", ...props }, ref) => {
+  ({ className = "", src, alt = "" }, ref) => {
+    if (!src) return null;
     return (
-      <img
+      <Image
         ref={ref}
-        className={cn("aspect-square h-full w-full object-cover", className)}
-        {...props}
+        src={src}
+        alt={alt}
+        fill
+        sizes="100%"
+        className={cn("object-cover", className)}
       />
     );
   }

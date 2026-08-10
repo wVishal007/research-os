@@ -22,6 +22,10 @@ export function generateId(): string {
   return crypto.randomUUID();
 }
 
+export function escapeRegex(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
 export function validateAndCleanOutput(obj: Record<string, unknown>, preserveNulls = false): Record<string, unknown> {
   const cleaned: Record<string, unknown> = {};
   

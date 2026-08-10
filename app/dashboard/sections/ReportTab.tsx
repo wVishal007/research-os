@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { FileText, Download, Globe } from "lucide-react";
+import { FileText, Download, Globe, Bookmark, Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
@@ -20,14 +20,28 @@ interface ReportTabProps {
   onDownload: () => void;
   onExportMarkdown: () => void;
   onViewHtml: () => void;
+  onSaveQuery: () => Promise<void>;
 }
 
-export function ReportTab({ result, onOpenReport, onDownload, onExportMarkdown, onViewHtml }: ReportTabProps) {
+export function ReportTab({ result, onOpenReport, onDownload, onExportMarkdown, onViewHtml, onSaveQuery }: ReportTabProps) {
   const [targetLang, setTargetLang] = useState<LanguageCode>("hi");
   const [isTranslating, setIsTranslating] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
+  const [saved, setSaved] = useState(false);
   const [translation, setTranslation] = useState<{
     summary: string; findings: string[]; analysis: string; conclusion: string;
   } | null>(null);
+
+  const handleSaveQuery = async () => {
+    if (saved || isSaving) return;
+    setIsSaving(true);
+    try {
+      await onSaveQuery();
+      setSaved(true);
+    } finally {
+      setIsSaving(false);
+    }
+  };
 
   const getTextToTranslate = () => ({
     summary: result.report?.executiveSummary || "",
@@ -104,6 +118,11 @@ export function ReportTab({ result, onOpenReport, onDownload, onExportMarkdown, 
             <Button variant="outline" size="sm" onClick={onExportMarkdown} className="hover:border-violet-400/30 hover:bg-violet-500/5 transition-all">
               <Download className="w-4 h-4 md:mr-1" />
               <span className="hidden md:inline">Markdown</span>
+            </Button>
+            <Button variant="outline" size="sm" onClick={handleSaveQuery} disabled={saved || isSaving}
+              className={saved ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-400" : "hover:border-cyan-400/30 hover:bg-cyan-500/5 transition-all"}>
+              {saved ? <Check className="w-4 h-4 mr-1 md:mr-2" /> : <Bookmark className="w-4 h-4 mr-1 md:mr-2" />}
+              <span className="hidden md:inline">{saved ? "Saved" : "Save Query"}</span>
             </Button>
           </div>
         </div>

@@ -7,8 +7,11 @@ export const revalidate = 0;
 import { useEffect, useState, useRef, useCallback } from "react";
 import { useSession, signOut } from "next-auth/react";
 import { useRouter } from "next/navigation";
+import Image from "next/image";
 import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
+import dynamicLoader from "next/dynamic";
+import { ErrorBoundary } from "@/components/ErrorBoundary";
 import {
   Brain, Loader2, AlertCircle, Zap, History, TrendingUp, LogOut,
   User, FileSearch, BookOpen, BarChart3, Database, Users, Globe,
@@ -20,7 +23,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { ToastContainer, toast } from "@/components/Toast";
+import { toast } from "@/components/Toast";
 import { FollowButton } from "@/components/FollowButton";
 import { ResearchDepth } from "@/lib/types/dashboard";
 import type { ResearchTemplate } from "@/lib/templates";
@@ -28,30 +31,11 @@ import { applyTemplateToQuery } from "@/lib/templates";
 
 import { useDashboardState } from "./hooks/useDashboardState";
 import { StatsSection } from "./components/StatsSection";
-import { GraphSection } from "./components/GraphSection";
 import { TrustSection } from "./components/TrustSection";
 import { SavedQueriesSection } from "./components/SavedQueriesSection";
 import { HistoryList } from "./components/HistoryList";
-import ResearchProgress from "@/components/ResearchProgress";
-import { PaperFinder } from "@/components/dashboard/PaperFinder";
-import DebateMode from "./components/DebateMode";
-import { ReportTab } from "./sections/ReportTab";
-import { SourcesTab } from "./sections/SourcesTab";
-import { DissertationTab } from "./sections/DissertationTab";
-import { SynopsisTab } from "./sections/SynopsisTab";
 import { ProgressTab } from "./sections/ProgressTab";
-import { InsightsTab } from "./components/InsightsTab";
-import { CommunitySection } from "./components/CommunitySection";
-import { PdfChatSection } from "@/components/PdfChatSection";
-import { WebScraper } from "@/components/WebScraper";
-import { HistoryDrawer } from "./components/HistoryDrawer";
-import { FullReportDialog } from "@/components/FullReportDialog";
-import { ThinkingLog } from "@/components/ThinkingLog";
 import { useTypewriter } from "./hooks/useTypewriter";
-import { ResearchTemplates } from "@/components/ResearchTemplates";
-import { CommandPalette } from "@/components/CommandPalette";
-import { NotificationCenter } from "@/components/NotificationCenter";
-import { ResearchComparison } from "@/components/ResearchComparison";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 
 const SIDEBAR_TABS = [
@@ -69,6 +53,32 @@ const SIDEBAR_TABS = [
 const BOTTOM_NAV_TABS = SIDEBAR_TABS.filter(t =>
   ["research", "insights", "community", "papers", "history"].includes(t.id)
 );
+
+const DynamicLoader = () => (
+  <div className="flex items-center justify-center py-8">
+    <div className="w-8 h-8 rounded-full border-2 border-violet-500/30 border-t-violet-500 animate-spin" />
+  </div>
+);
+
+const GraphSection = dynamicLoader(() => import("./components/GraphSection").then((m) => m.GraphSection), { ssr: false, loading: DynamicLoader });
+const InsightsTab = dynamicLoader(() => import("./components/InsightsTab").then((m) => m.InsightsTab), { ssr: false, loading: DynamicLoader });
+const ReportTab = dynamicLoader(() => import("./sections/ReportTab").then((m) => m.ReportTab), { ssr: false, loading: DynamicLoader });
+const SourcesTab = dynamicLoader(() => import("./sections/SourcesTab").then((m) => m.SourcesTab), { ssr: false, loading: DynamicLoader });
+const DissertationTab = dynamicLoader(() => import("./sections/DissertationTab").then((m) => m.DissertationTab), { ssr: false, loading: DynamicLoader });
+const SynopsisTab = dynamicLoader(() => import("./sections/SynopsisTab").then((m) => m.SynopsisTab), { ssr: false, loading: DynamicLoader });
+const FullReportDialog = dynamicLoader(() => import("@/components/FullReportDialog").then((m) => m.FullReportDialog), { ssr: false });
+const ThinkingLog = dynamicLoader(() => import("@/components/ThinkingLog").then((m) => m.ThinkingLog), { ssr: false, loading: DynamicLoader });
+const ResearchProgress = dynamicLoader(() => import("@/components/ResearchProgress"), { ssr: false });
+const PaperFinder = dynamicLoader(() => import("@/components/dashboard/PaperFinder").then((m) => m.PaperFinder), { ssr: false });
+const DebateMode = dynamicLoader(() => import("./components/DebateMode"), { ssr: false });
+const CommunitySection = dynamicLoader(() => import("./components/CommunitySection").then((m) => m.CommunitySection), { ssr: false });
+const PdfChatSection = dynamicLoader(() => import("@/components/PdfChatSection").then((m) => m.PdfChatSection), { ssr: false });
+const WebScraper = dynamicLoader(() => import("@/components/WebScraper").then((m) => m.WebScraper), { ssr: false });
+const HistoryDrawer = dynamicLoader(() => import("./components/HistoryDrawer").then((m) => m.HistoryDrawer), { ssr: false });
+const CommandPalette = dynamicLoader(() => import("@/components/CommandPalette").then((m) => m.CommandPalette), { ssr: false });
+const NotificationCenter = dynamicLoader(() => import("@/components/NotificationCenter").then((m) => m.NotificationCenter), { ssr: false });
+const ResearchComparison = dynamicLoader(() => import("@/components/ResearchComparison").then((m) => m.ResearchComparison), { ssr: false });
+const ResearchTemplates = dynamicLoader(() => import("@/components/ResearchTemplates").then((m) => m.ResearchTemplates), { ssr: false });
 
 export default function Dashboard() {
   const { data: session, status } = useSession();
@@ -148,10 +158,27 @@ export default function Dashboard() {
     setTimeout(() => handleStartResearch(template), 50);
   };
 
-  const handleDeleteQuery = async (id: string) => {
+  const handleDeleteQuery = useCallback(async (id: string) => {
     try { await fetch(`/api/research/queries/${id}`, { method: "DELETE" }); loadSavedQueries(); }
     catch (err) { console.error("Delete error:", err); }
-  };
+  }, [loadSavedQueries]);
+
+  const handleSaveQuery = useCallback(async () => {
+    if (!result?.report) return;
+    try {
+      await fetch("/api/research/queries", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          query: result.query,
+          title: result.report.title || result.query,
+          preview: result.report.executiveSummary || "",
+          confidenceScore: result.confidenceScore || 0,
+        }),
+      });
+      loadSavedQueries();
+    } catch (err) { console.error("Save query error:", err); }
+  }, [result, loadSavedQueries]);
 
   const handleNewResearch = () => {
     resetResearch();
@@ -223,6 +250,7 @@ export default function Dashboard() {
   }
 
   return (
+    <ErrorBoundary>
     <div className="min-h-screen bg-background flex flex-col">
       {/* Header */}
       <header className="border-b border-white/5 bg-background/60 backdrop-blur-xl sticky top-0 z-50 scanline-overlay">
@@ -278,7 +306,7 @@ export default function Dashboard() {
                 <div className="relative flex items-center gap-1.5 md:gap-2">
                   <button onClick={() => setMenuOpen(!menuOpen)} className="focus:outline-none">
                     {session.user?.image ? (
-                      <img src={session.user.image} className="w-7 h-7 md:w-8 md:h-8 rounded-full ring-1 ring-purple-500/50 hover:ring-2 transition-all" alt="Profile" />
+                      <Image src={session.user.image} alt="Profile" width={32} height={32} className="w-7 h-7 md:w-8 md:h-8 rounded-full ring-1 ring-purple-500/50 hover:ring-2 transition-all" />
                     ) : (
                       <div className="w-7 h-7 md:w-8 md:h-8 rounded-full bg-gradient-to-br from-violet-600 to-purple-600 flex items-center justify-center ring-1 ring-purple-500/50">
                         <User className="w-3.5 h-3.5 md:w-4 md:h-4 text-white" />
@@ -571,7 +599,7 @@ export default function Dashboard() {
                       </div>
 
                       <TabsContent value="report" className="mt-1 md:mt-2">
-                        <ReportTab result={result} onOpenReport={openFullReport} onDownload={downloadPdf} onExportMarkdown={exportMarkdown} onViewHtml={viewHtmlReport} />
+                        <ReportTab result={result} onOpenReport={openFullReport} onDownload={downloadPdf} onExportMarkdown={exportMarkdown} onViewHtml={viewHtmlReport} onSaveQuery={handleSaveQuery} />
                       </TabsContent>
                       <TabsContent value="sources" className="mt-1 md:mt-2">
                         <SourcesTab result={result} />
@@ -671,12 +699,10 @@ export default function Dashboard() {
         </div>
       </nav>
 
-      <ToastContainer />
-
       <CommandPalette
         isOpen={cmdPaletteOpen}
         onClose={() => setCmdPaletteOpen(false)}
-        onNavigate={(tabId) => {
+        onNavigate={(tabId: string) => {
           setActiveSideTab(tabId);
           if (tabId === "history") loadAnalytics();
         }}
@@ -766,6 +792,7 @@ export default function Dashboard() {
         </DialogContent>
       </Dialog>
     </div>
+    </ErrorBoundary>
   );
 }
 
@@ -856,7 +883,7 @@ function DiscoverSection() {
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-3 min-w-0">
                   {user.image ? (
-                    <img src={user.image} className="w-10 h-10 rounded-full object-cover ring-1 ring-purple-500/30" alt="" />
+                    <Image src={user.image} alt="" width={40} height={40} className="w-10 h-10 rounded-full object-cover ring-1 ring-purple-500/30" />
                   ) : (
                     <div className="w-10 h-10 rounded-full bg-gradient-to-br from-violet-600 to-purple-600 flex items-center justify-center">
                       <User className="w-5 h-5 text-white" />
@@ -930,7 +957,7 @@ function PublishedContent() {
             {item.author && (
               <div className="flex items-center gap-2 mb-3">
                 {item.author.image ? (
-                  <img src={item.author.image} className="w-6 h-6 rounded-full ring-1 ring-purple-500/30" alt="" />
+                  <Image src={item.author.image} alt="" width={24} height={24} className="w-6 h-6 rounded-full ring-1 ring-purple-500/30" />
                 ) : (
                   <div className="w-6 h-6 rounded-full bg-gradient-to-br from-violet-600 to-purple-600 flex items-center justify-center text-[10px] text-white font-medium">
                     {item.author.name?.[0] || "?"}
