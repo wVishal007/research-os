@@ -58,23 +58,55 @@ export async function connectToDatabase(): Promise<Db> {
 /**
  * Create database indexes
  * Indexes help speed up queries - like a book table of contents
+ * Each index is created independently so a single failure (e.g. a unique
+ * constraint that existing data violates) never blocks the others.
  */
 async function createIndexes(database: Db) {
+  const researchCollection = database.collection('research_results');
+  const queriesCollection = database.collection('saved_queries');
+  const usersCollection = database.collection('users');
+  const cachedCollection = database.collection('cached_research');
+  const notificationsCollection = database.collection('notifications');
+  const postsCollection = database.collection('posts');
+  const commentsCollection = database.collection('comments');
+  const documentsCollection = database.collection('documents');
+  const chunksCollection = database.collection('document_chunks');
+  const mlCollection = database.collection('ml_analyses');
+  const insightsCollection = database.collection('insights_analyses');
+
+  const createIndex = async (collection: Collection, keys: any, options: any = {}) => {
+    try {
+      await collection.createIndex(keys, options);
+    } catch (error) {
+      console.error(`Error creating index on ${collection.collectionName}:`, error);
+    }
+  };
+
+  await createIndex(researchCollection, { userId: 1, createdAt: -1 });
+  await createIndex(researchCollection, { published: 1, publishedAt: -1 });
+  await createIndex(researchCollection, { userId: 1, published: 1, publishedAt: -1 });
+  await createIndex(queriesCollection, { userId: 1, createdAt: -1 });
+  await createIndex(cachedCollection, { query: 1, depth: 1 });
+  await createIndex(usersCollection, { id: 1 }, { unique: true });
+  await createIndex(usersCollection, { email: 1 }, { unique: true });
+  await createIndex(notificationsCollection, { userId: 1, createdAt: -1 });
+  await createIndex(postsCollection, { createdAt: -1 });
+  await createIndex(postsCollection, { userId: 1, createdAt: -1 });
+  await createIndex(commentsCollection, { postId: 1, createdAt: 1 });
+  await createIndex(documentsCollection, { userId: 1, createdAt: -1 });
+  await createIndex(chunksCollection, { documentId: 1, userId: 1 });
+  await createIndex(mlCollection, { userId: 1, createdAt: -1 });
+  await createIndex(insightsCollection, { userId: 1, createdAt: -1 });
+
+  // The legacy { query, depth } index on research_results was pure write
+  // overhead — cache reads hit cached_research instead.
   try {
-    const researchCollection = database.collection('research_results');
-    const queriesCollection = database.collection('saved_queries');
-    
-    // Index for finding user's research history
-    await researchCollection.createIndex({ userId: 1, createdAt: -1 });
-    // Index for searching by query text
-    await researchCollection.createIndex({ query: 1, depth: 1 });
-    // Index for user's saved queries
-    await queriesCollection.createIndex({ userId: 1, createdAt: -1 });
-    
-    console.log('Database indexes created');
-  } catch (error) {
-    console.error('Error creating indexes:', error);
+    await researchCollection.dropIndex('query_1_depth_1');
+  } catch {
+    // Index may not exist yet; nothing to drop.
   }
+
+  console.log('Database indexes created');
 }
 
 /**
@@ -217,9 +249,15 @@ interface CachedResearch extends BaseDocument {
 export async function saveResearchResult(result: any): Promise<string> {
   const collection = await getCollection('research_results');
 
-  // Ensure normalized fields exist
+  // Explicit field allowlist — never spread arbitrary input into the document
   const document = {
-    ...result,
+    id: result.id,
+    userId: result.userId || null,
+    parentQueryId: result.parentQueryId || null,
+    followUpIndex: typeof result.followUpIndex === 'number' ? result.followUpIndex : 0,
+    query: typeof result.query === 'string' ? result.query : '',
+    depth: typeof result.depth === 'string' ? result.depth : 'medium',
+    status: typeof result.status === 'string' ? result.status : 'completed',
     report: result.report || null,
     debate: result.debate || null,
     sources: Array.isArray(result.sources) ? result.sources : [],
@@ -230,8 +268,10 @@ export async function saveResearchResult(result: any): Promise<string> {
     contradictionCount: typeof result.contradictionCount === 'number' ? result.contradictionCount : 0,
     executionTime: typeof result.executionTime === 'number' ? result.executionTime : 0,
     graphData: result.graphData || { nodes: [], edges: [] },
-    parentQueryId: result.parentQueryId || null,
-    followUpIndex: typeof result.followUpIndex === 'number' ? result.followUpIndex : 0,
+    dissertation: result.dissertation || null,
+    synopsis: result.synopsis || null,
+    progressReports: result.progressReports || null,
+    plannerOutput: result.plannerOutput || null,
     createdAt: new Date(),
     updatedAt: new Date(),
   };
@@ -304,7 +344,7 @@ function ensureNormalized(doc: any): any {
 export async function getRecentResearch(userId?: string, limit: number = 10): Promise<any[]> {
   const collection = await getCollection('research_results');
   const filter = userId ? { userId } : {};
-  const docs = await collection.find(filter).sort({ createdAt: -1 }).limit(limit).toArray();
+  const docs = await collection.find(filter).sort({ createdAt: -1, _id: -1 }).limit(limit).toArray();
   return docs.map(ensureNormalized);
 }
 
@@ -341,7 +381,7 @@ export async function saveQuery(
 export async function getSavedQueries(userId?: string): Promise<any[]> {
   const collection = await getCollection('saved_queries');
   const filter = userId ? { userId } : {};
-  return collection.find(filter).sort({ createdAt: -1 }).toArray();
+  return collection.find(filter).sort({ createdAt: -1, _id: -1 }).toArray();
 }
 
 /**
@@ -410,7 +450,7 @@ export async function getCachedResearch(
  */
 export async function getAllCachedResearch(): Promise<any[]> {
   const collection = await getCollection('cached_research');
-  return collection.find({}).sort({ createdAt: -1 }).toArray();
+  return collection.find({}).sort({ createdAt: -1, _id: -1 }).toArray();
 }
 
 /**
@@ -470,7 +510,7 @@ export async function getPublishedResearch(limit: number = 20, offset: number = 
     const collection = await getCollection('research_results');
     return collection
       .find({ published: true })
-      .sort({ publishedAt: -1 })
+      .sort({ publishedAt: -1, _id: -1 })
       .skip(offset)
       .limit(limit)
       .toArray();
@@ -485,7 +525,7 @@ export async function getUserPublishedResearch(userId: string, limit: number = 2
     const collection = await getCollection('research_results');
     return collection
       .find({ userId, published: true })
-      .sort({ publishedAt: -1 })
+      .sort({ publishedAt: -1, _id: -1 })
       .limit(limit)
       .toArray();
   } catch (error) {
@@ -564,7 +604,7 @@ export async function getMLAnalysis(id: string): Promise<any | null> {
 export async function getUserMLAnalyses(userId?: string, limit: number = 20): Promise<any[]> {
   const collection = await getCollection('ml_analyses');
   const filter = userId ? { userId } : {};
-  return collection.find(filter).sort({ createdAt: -1 }).limit(limit).toArray();
+  return collection.find(filter).sort({ createdAt: -1, _id: -1 }).limit(limit).toArray();
 }
 
 /**
@@ -632,7 +672,7 @@ export async function getPosts(userId?: string, limit: number = 50, offset: numb
   const filter = userId ? { userId } : {};
   return collection
     .find(filter)
-    .sort({ createdAt: -1 })
+    .sort({ createdAt: -1, _id: -1 })
     .skip(offset)
     .limit(limit)
     .toArray();
@@ -1151,7 +1191,7 @@ export async function getUserDocuments(userId: string): Promise<DocumentRecord[]
   const collection = await getCollection("documents");
   const docs = await collection
     .find({ userId })
-    .sort({ createdAt: -1 })
+    .sort({ createdAt: -1, _id: -1 })
     .toArray();
   return docs as unknown as DocumentRecord[];
 }

@@ -5,12 +5,12 @@ export const dynamic = "force-dynamic";
 import { useEffect, useState } from "react";
 import { useSession } from "next-auth/react";
 import { useRouter } from "next/navigation";
+import Image from "next/image";
 import Link from "next/link";
 import { motion } from "framer-motion";
 import { BookOpen, Loader2, ArrowLeft, Globe, TrendingUp, User, Eye } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { ToastContainer } from "@/components/Toast";
 import { FollowButton } from "@/components/FollowButton";
 
 export default function PublishedResearchPage() {
@@ -97,9 +97,11 @@ export default function PublishedResearchPage() {
                       <div className="flex items-center gap-4 text-sm text-muted-foreground">
                         <div className="flex items-center gap-2">
                           {item.author?.image ? (
-                            <img
+                            <Image
                               src={item.author.image}
                               alt={item.author.name}
+                              width={24}
+                              height={24}
                               className="w-6 h-6 rounded-full object-cover"
                             />
                           ) : (
@@ -155,7 +157,6 @@ export default function PublishedResearchPage() {
         </motion.div>
       </main>
 
-      <ToastContainer />
     </div>
   );
 }

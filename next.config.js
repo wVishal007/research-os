@@ -1,9 +1,13 @@
 /** @type {import('next').NextConfig} */
+const withBundleAnalyzer = require("@next/bundle-analyzer")({
+  enabled: process.env.ANALYZE === "true",
+});
+
 const nextConfig = {
   experimental: {
     serverComponentsExternalPackages: ["@langchain/core"],
   },
-  poweredBy: false,
+  poweredByHeader: false,
   webpack: (config, { isServer }) => {
     if (isServer) {
       config.externals.push("canvas");
@@ -25,11 +29,13 @@ const nextConfig = {
     ];
   },
   images: {
+    formats: ["image/avif", "image/webp"],
     remotePatterns: [
       { protocol: "https", hostname: "**.googleusercontent.com" },
       { protocol: "https", hostname: "**.githubusercontent.com" },
+      { protocol: "https", hostname: "res.cloudinary.com" },
     ],
   },
 };
 
-module.exports = nextConfig;
+module.exports = withBundleAnalyzer(nextConfig);

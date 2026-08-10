@@ -48,7 +48,7 @@ export async function getNotifications(
   const collection = await getCollection("notifications");
   const docs = await collection
     .find({ userId })
-    .sort({ createdAt: -1 })
+    .sort({ createdAt: -1, _id: -1 })
     .skip(skip)
     .limit(limit)
     .toArray();

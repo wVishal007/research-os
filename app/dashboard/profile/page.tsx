@@ -5,6 +5,7 @@ export const dynamic = "force-dynamic";
 import { useEffect, useState } from "react";
 import { useSession } from "next-auth/react";
 import { useRouter } from "next/navigation";
+import Image from "next/image";
 import Link from "next/link";
 import { motion } from "framer-motion";
 import { User, Mail, Edit2, Save, X, Camera, Loader2, ArrowLeft, Users, BookOpen, TrendingUp } from "lucide-react";
@@ -12,7 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { ToastContainer, toast } from "@/components/Toast";
+import { toast } from "@/components/Toast";
 
 export default function ProfilePage() {
   const { data: session, status, update } = useSession();
@@ -170,9 +171,11 @@ export default function ProfilePage() {
               <div className="flex flex-col items-center gap-4">
                 <div className="relative">
                   {formData.image ? (
-                    <img
+                    <Image
                       src={formData.image}
                       alt="Profile"
+                      width={128}
+                      height={128}
                       className="w-32 h-32 rounded-full object-cover border-4 border-violet-500/20"
                     />
                   ) : (
@@ -261,7 +264,6 @@ export default function ProfilePage() {
         </motion.div>
       </main>
 
-      <ToastContainer />
     </div>
   );
 }

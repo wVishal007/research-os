@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, memo } from "react";
 import { FileText, Trash2, Clock } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogHeader, DialogTitle, DialogContent, DialogFooter } from "@/components/ui/dialog";
@@ -16,7 +16,7 @@ interface SavedQueriesSectionProps {
   onDelete?: (id: string) => Promise<void>;
 }
 
-export function SavedQueriesSection({ onDelete }: SavedQueriesSectionProps) {
+export const SavedQueriesSection = memo(function SavedQueriesSection({ onDelete }: SavedQueriesSectionProps) {
   const [savedQueries, setSavedQueries] = useState<SavedQuery[]>([]);
   const [deleteTarget, setDeleteTarget] = useState<SavedQuery | null>(null);
 
@@ -88,4 +88,5 @@ export function SavedQueriesSection({ onDelete }: SavedQueriesSectionProps) {
       </Dialog>
     </div>
   );
-}
+});
+SavedQueriesSection.displayName = "SavedQueriesSection";

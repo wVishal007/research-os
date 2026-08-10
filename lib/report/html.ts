@@ -1317,6 +1317,7 @@ export function generateAgentHTML(data: ReportData): string {
 
   const { articleHtml, toc, stats } = buildArticle(data);
   const pdfContent = generateProfessionalPDFHTML(data);
+  const pdfJson = JSON.stringify(pdfContent).replace(/<\/script/gi, "<\\/script");
   const title = report.title || "Research Report";
 
   return `<!DOCTYPE html>
@@ -1373,7 +1374,7 @@ ${webStyles}
   <button class="back-to-top" onclick="scrollTopSmooth()" aria-label="Back to top">${ICON_CHEVRON_UP}</button>
 
   <script>
-    var pdfHtml = ${JSON.stringify(pdfContent)};
+    var pdfHtml = ${pdfJson};
 
     function downloadPDF() {
       var win = window.open('', '_blank');

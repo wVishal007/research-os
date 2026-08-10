@@ -20,13 +20,15 @@ export async function GET(request: NextRequest) {
 
     const analyses = await db
       .collection("insights_analyses")
-      .find({}, { projection: { charts: 0, aiInsights: 0, patterns: 0 } })
-      .sort({ createdAt: -1 })
+      .find({ userId: session.user.id }, { projection: { charts: 0, aiInsights: 0, patterns: 0 } })
+      .sort({ createdAt: -1, _id: -1 })
       .skip(skip)
       .limit(limit)
       .toArray();
 
-    const total = await db.collection("insights_analyses").countDocuments();
+    const total = await db
+      .collection("insights_analyses")
+      .countDocuments({ userId: session.user.id });
 
     return NextResponse.json({
       success: true,
@@ -75,7 +77,7 @@ export async function DELETE(request: NextRequest) {
 
     const result = await db
       .collection("insights_analyses")
-      .deleteOne({ id });
+      .deleteOne({ id, userId: session.user.id });
 
     if (result.deletedCount === 0) {
       return NextResponse.json(

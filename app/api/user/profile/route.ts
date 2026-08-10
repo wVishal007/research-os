@@ -75,7 +75,7 @@ export async function PUT(request: NextRequest): Promise<NextResponse> {
     return NextResponse.json({
       success: true,
       user: {
-        id: updatedUser?._id?.toString(),
+        id: updatedUser?.id || updatedUser?._id?.toString(),
         name: updatedUser?.name,
         email: updatedUser?.email,
         image: updatedUser?.image,

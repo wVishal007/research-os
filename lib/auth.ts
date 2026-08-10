@@ -68,11 +68,18 @@ export const authOptions: NextAuthOptions = {
     },
     async jwt({ token, user, trigger }) {
       if (user) {
-        token.id = user.id;
         token.name = user.name;
         token.email = user.email;
         if (user.image) token.image = user.image;
         (token as any).dbFetchAt = Date.now();
+
+        // Resolve the stored user id by email. Google/other providers pass a
+        // provider `sub` as user.id, which differs from the UUID stored in the
+        // users collection; the DB id is the canonical key for all user data.
+        if (token.email) {
+          const dbUser = await findUserByEmail(token.email as string);
+          token.id = dbUser?.id || (user.id as string);
+        }
       }
 
       const DB_STALENESS_MS = 5 * 60 * 1000;
@@ -82,6 +89,7 @@ export const authOptions: NextAuthOptions = {
       if (token.email && isStale) {
         const dbUser = await findUserByEmail(token.email as string);
         if (dbUser) {
+          token.id = dbUser.id;
           token.image = dbUser.image;
           token.name = dbUser.name;
           (token as any).faceIdEnabled = dbUser.faceIdEnabled || false;

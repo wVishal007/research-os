@@ -5,6 +5,7 @@ import {
   Upload, FileText, Trash2, Loader2, BarChart3, Lightbulb, AlertTriangle,
   Copy, Check, ChevronDown, ChevronUp, Database, Brain, Code, X, FileSpreadsheet,
   Filter, TrendingUp, Hash, Tags, Table, Activity, Maximize2, Minimize2, Target,
+  Download,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -68,6 +69,25 @@ export function InsightsTab() {
       if (data.success) setHistory(data.analyses || []);
     } catch (err) { console.error("Failed to load history:", err); }
   }, [setHistory]);
+
+  const exportCSV = useCallback(() => {
+    if (!csvData) return;
+    const escapeCell = (value: string) => {
+      const v = String(value ?? "");
+      return /[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v;
+    };
+    const lines = [
+      csvData.headers.map(escapeCell).join(","),
+      ...csvData.rows.map((row) => row.map(escapeCell).join(",")),
+    ];
+    const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = (csvData.fileName || "insights").replace(/\.csv$/i, "");
+    link.click();
+    URL.revokeObjectURL(url);
+  }, [csvData]);
 
   const handleFileSelect = (file: File) => {
     if (!file.name.endsWith(".csv")) {
@@ -395,6 +415,12 @@ export function InsightsTab() {
           </h2>
           <p className="text-xs sm:text-sm text-muted-foreground mt-1">Upload CSV, analyze data, discover patterns & insights</p>
         </div>
+        {csvData && (
+          <Button variant="outline" size="sm" onClick={exportCSV} className="self-start sm:self-center border-white/10 hover:border-cyan-500/50">
+            <Download className="w-4 h-4 mr-2" />
+            <span className="hidden xs:inline">Export CSV</span>
+          </Button>
+        )}
         <Button variant="outline" size="sm" onClick={() => setShowHistory(!showHistory)} className="self-start sm:self-center border-white/10 hover:border-cyan-500/50">
           <FileText className="w-4 h-4 mr-2" />
           <span className="hidden xs:inline">History</span> ({history.length})

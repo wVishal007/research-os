@@ -109,6 +109,7 @@ export async function POST(request: NextRequest) {
 
     const insightDoc = {
       id: uuidv4(),
+      userId: session.user.id,
       fileName: file.name,
       fileSize: file.size,
       rowCount: csvData.rowCount,

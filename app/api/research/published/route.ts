@@ -1,7 +1,9 @@
+export const dynamic = "force-dynamic";
+
 import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
-import { getPublishedResearch, getCollection } from "@/lib/db/mongodb";
+import { getCollection } from "@/lib/db/mongodb";
 
 export async function GET(request: NextRequest): Promise<NextResponse> {
   try {
@@ -14,46 +16,46 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     }
 
     const { searchParams } = new URL(request.url);
-    const limit = parseInt(searchParams.get("limit") || "20");
-    const offset = parseInt(searchParams.get("offset") || "0");
+    const limit = Math.min(Math.max(parseInt(searchParams.get("limit") || "20") || 20, 1), 100);
+    const offset = Math.max(parseInt(searchParams.get("offset") || "0") || 0, 0);
 
-    const research = await getPublishedResearch(limit, offset);
+    const collection = await getCollection("research_results");
+    const docs = await collection
+      .aggregate<Record<string, unknown>>([
+        { $match: { published: true } },
+        { $lookup: { from: "users", localField: "userId", foreignField: "id", as: "author" } },
+        { $sort: { publishedAt: -1 } },
+        { $skip: offset },
+        { $limit: limit },
+      ])
+      .toArray();
 
-    const usersCollection = await getCollection("users");
-
-    const researchWithAuthor = await Promise.all(
-      research.map(async (r: any) => {
-        const author = r.userId
-          ? await usersCollection.findOne(
-              { id: r.userId },
-              { projection: { name: 1, image: 1, email: 1, id: 1 } }
-            )
-          : null;
-
-        return {
-          id: r.id || r._id.toString(),
-          query: r.query,
-          title: r.report?.title || r.synthesisResult?.title || r.query,
-          summary: r.report?.executiveSummary || r.synthesisResult?.executiveSummary || "",
-          confidenceScore: r.confidenceScore || 0,
-          authorId: r.userId,
-          author: author
-            ? {
-                id: author.id,
-                name: author.name,
-                image: author.image,
-              }
-            : null,
-          publishedAt: r.publishedAt,
-          createdAt: r.createdAt,
-        };
-      })
-    );
+    const research = docs.map((doc) => {
+      const r = doc as any;
+      const author = Array.isArray(r.author) ? r.author[0] : undefined;
+      return {
+        id: r.id || r._id?.toString(),
+        query: r.query,
+        title: r.report?.title || r.synthesisResult?.title || r.query,
+        summary: r.report?.executiveSummary || r.synthesisResult?.executiveSummary || "",
+        confidenceScore: r.confidenceScore || 0,
+        authorId: r.userId,
+        author: author
+          ? {
+              id: author.id,
+              name: author.name,
+              image: author.image,
+            }
+          : null,
+        publishedAt: r.publishedAt,
+        createdAt: r.createdAt,
+      };
+    });
 
     return NextResponse.json({
       success: true,
-      research: researchWithAuthor,
-      count: researchWithAuthor.length,
+      research,
+      count: research.length,
     });
   } catch (error) {
     console.error("Error fetching published research:", error);
