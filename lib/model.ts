@@ -1,5 +1,4 @@
-import { getMistralApiKey, getGeminiApiKey, isTestMode } from './config';
-import { ChatMistralAI } from '@langchain/mistralai';
+import { getGeminiApiKey, isTestMode } from './config';
 import { ChatGoogleGenerativeAI } from '@langchain/google-genai';
 import { BaseChatModel } from '@langchain/core/language_models/chat_models';
 import type { BaseMessage } from '@langchain/core/messages';
@@ -76,6 +75,12 @@ class MultiProviderChatModel extends BaseChatModel {
           const isRateLimit = status == 429;
           const isServiceDown = status == 503;
 
+          // Model unavailable for this key: try the next provider
+          if (status == 402 || status == 404) {
+            exhausted = true;
+            break;
+          }
+
           if (!isRateLimit && !isServiceDown) {
             throw err;
           }
@@ -110,22 +115,6 @@ class MultiProviderChatModel extends BaseChatModel {
   }
 }
 
-function createMistralProvider(modelName: string, temperature: number): () => BaseChatModel {
-  return () => {
-    const apiKey = getMistralApiKey();
-    if (!apiKey) {
-      throw new Error('MISTRAL_API_KEY not set');
-    }
-    return new ChatMistralAI({
-      apiKey,
-      modelName,
-      temperature,
-      maxRetries: 0,
-      maxConcurrency: 3,
-    }) as unknown as BaseChatModel;
-  };
-}
-
 function createGeminiProvider(modelName: string, temperature: number): () => BaseChatModel {
   return () => {
     const apiKey = getGeminiApiKey();
@@ -142,41 +131,28 @@ function createGeminiProvider(modelName: string, temperature: number): () => Bas
 }
 
 function buildFastProviders(temperature: number): ProviderEntry[] {
-  const geminiKey = getGeminiApiKey();
-  const providers: ProviderEntry[] = [];
-
-  if (geminiKey) {
-    providers.push(
-      { name: 'Gemini 3.1 Flash Lite', factory: createGeminiProvider('gemini-3.1-flash-lite', temperature), consecutiveRateLimits: 0 },
-      { name: 'Gemma 4 26B', factory: createGeminiProvider('gemma-4-26b-it', temperature), consecutiveRateLimits: 0 },
-      { name: 'Gemini 2.5 Flash Lite', factory: createGeminiProvider('gemini-2.5-flash-lite', temperature), consecutiveRateLimits: 0 },
-      { name: 'Gemini 2.5 Flash', factory: createGeminiProvider('gemini-2.5-flash', temperature), consecutiveRateLimits: 0 },
-    );
+  if (!getGeminiApiKey()) {
+    throw new Error('GEMINI_API_KEY not set');
   }
 
-  providers.push(
-    { name: 'Mistral Small', factory: createMistralProvider('mistral-small-latest', temperature), consecutiveRateLimits: 0 },
-  );
-
-  return providers;
+  return [
+      { name: 'Gemini 3.5 Flash Lite', factory: createGeminiProvider('gemini-3.5-flash-lite', temperature), consecutiveRateLimits: 0 },
+      { name: 'Gemini 3.1 Flash Lite', factory: createGeminiProvider('gemini-3.1-flash-lite', temperature), consecutiveRateLimits: 0 },
+      { name: 'Gemma 4 26B', factory: createGeminiProvider('gemma-4-26b-it', temperature), consecutiveRateLimits: 0 },
+      { name: 'Gemini 3.1 Flash Lite', factory: createGeminiProvider('gemini-3.1-flash-lite', temperature), consecutiveRateLimits: 0 },
+  ];
 }
 
 function buildLargeProviders(temperature: number): ProviderEntry[] {
-  const geminiKey = getGeminiApiKey();
-  const providers: ProviderEntry[] = [];
-
-  if (geminiKey) {
-    providers.push(
-      { name: 'Gemini 3.1 Flash Lite', factory: createGeminiProvider('gemini-3.1-flash-lite', temperature), consecutiveRateLimits: 0 },
-      { name: 'Gemini 2.5 Flash', factory: createGeminiProvider('gemini-2.5-flash', temperature), consecutiveRateLimits: 0 },
-    );
+  if (!getGeminiApiKey()) {
+    throw new Error('GEMINI_API_KEY not set');
   }
 
-  providers.push(
-    { name: 'Mistral Large', factory: createMistralProvider('mistral-large-latest', temperature), consecutiveRateLimits: 0 },
-  );
-
-  return providers;
+  return [
+      { name: 'Gemini 3.1 Flash Lite', factory: createGeminiProvider('gemini-3.1-flash-lite', temperature), consecutiveRateLimits: 0 },
+      { name: 'Gemini 3.5 Flash Lite', factory: createGeminiProvider('gemini-3.5-flash-lite', temperature), consecutiveRateLimits: 0 },
+      { name: 'Gemini 3.1 Flash Lite', factory: createGeminiProvider('gemini-3.1-flash-lite', temperature), consecutiveRateLimits: 0 },
+  ];
 }
 
 function createTestModel(_temperature: number = 0.5): BaseChatModel {
@@ -226,26 +202,15 @@ export function createLargeModel(temperature: number = 0.7): BaseChatModel {
 }
 
 export function createModel(
-  modelName: string = 'mistral-small-latest',
+  modelName: string = 'gemini-3.5-flash-lite',
   temperature: number = 0.7,
 ): BaseChatModel {
   if (isTestMode()) {
     return createTestModel(temperature);
   }
-  const geminiKey = getGeminiApiKey();
-  const providers: ProviderEntry[] = [];
-
-  if (geminiKey) {
-    providers.push(
-      { name: `Gemini (${modelName})`, factory: createGeminiProvider(modelName, temperature), consecutiveRateLimits: 0 },
-    );
-  }
-
-  providers.push(
-    { name: `Mistral (${modelName})`, factory: createMistralProvider(modelName, temperature), consecutiveRateLimits: 0 },
-  );
-
-  return new MultiProviderChatModel(providers);
+  return new MultiProviderChatModel([
+    { name: `Gemini (${modelName})`, factory: createGeminiProvider(modelName, temperature), consecutiveRateLimits: 0 },
+  ]);
 }
 
 function getTestResponse(prompt: string): string {

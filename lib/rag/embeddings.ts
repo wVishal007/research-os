@@ -1,22 +1,25 @@
-import { MistralAIEmbeddings } from "@langchain/mistralai";
-import { getMistralApiKey } from "../config";
+import { GoogleGenerativeAIEmbeddings } from "@langchain/google-genai";
+import { getGeminiApiKey } from "../config";
 
 const BATCH_SIZE = 10;
 
-let embeddings: MistralAIEmbeddings | null = null;
+let embeddings: GoogleGenerativeAIEmbeddings | null = null;
 
-function getEmbeddings(): MistralAIEmbeddings | null {
+function getEmbeddings(): GoogleGenerativeAIEmbeddings | null {
   if (embeddings) return embeddings;
-  const apiKey = getMistralApiKey();
+  const apiKey = getGeminiApiKey();
   if (!apiKey) {
-    console.warn("MISTRAL_API_KEY not set — embeddings disabled");
+    console.warn("GEMINI_API_KEY not set — embeddings disabled");
     return null;
   }
   try {
-    embeddings = new MistralAIEmbeddings({ apiKey });
+    embeddings = new GoogleGenerativeAIEmbeddings({
+      apiKey,
+      modelName: "gemini-embedding-001",
+    });
     return embeddings;
   } catch (error) {
-    console.error("Failed to initialize MistralAIEmbeddings:", error);
+    console.error("Failed to initialize GoogleGenerativeAIEmbeddings:", error);
     return null;
   }
 }
